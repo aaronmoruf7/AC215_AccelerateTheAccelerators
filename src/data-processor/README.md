@@ -15,10 +15,10 @@ Reads `INPUT_PATH` (default `/data/raw/GALI_External_DataRelease_2020.xlsx`) and
 
 | | rows | positive |
 |---|---|---|
-| train, applied 2013–2017 | 6,410 | 43% |
-| test, applied 2018–2019 | 3,157 | 47% |
+| train, applied 2013–2017 | 6,410 | 39% |
+| test, applied 2018–2019 | 3,157 | 42% |
 
-191 feature columns, plus `label` and `application_year`.
+183 feature columns, plus `label` and `application_year`.
 
 ## The decisions, and why
 
@@ -33,16 +33,28 @@ survey, so the ones we learn from are disproportionately survivors who stayed in
 ### The label: grew, and not losing money
 
 ```
-grew        revenue OR full-time headcount higher one year later
+grew        revenue at least DOUBLED, or full-time headcount increased
 and         profit margin positive, OR a nonprofit where profit does not apply
 ```
 
-- grew: **6,645**
-- grew and profitable: **3,827**
-- grew, nonprofit: **439**
-- **label positive: 4,266 (45%)**
+- revenue doubled: **3,954**
+- headcount grew: **4,279**
+- either: **6,064**
+- and profitable: **3,441**
+- and nonprofit: **405**
+- **label positive: 3,846 (40%)**
 
-**Why not growth alone.** 2,060 ventures grew while still losing money. Growth by itself would score
+**Why doubling rather than any increase.** A threshold costs almost nothing here — any-increase is
+35% positive, doubling is 26% (revenue only). Early-stage growth is lumpy: ventures go from nothing
+to something, or from $500 to $5,000. Almost none grow by 3%. So we get a far more defensible claim
+for nine percentage points.
+
+Where revenue starts at zero the multiple is undefined, so any revenue at all counts.
+
+**Why headcount still counts.** It lets through ventures that hired before they monetised. Without
+it, a venture that went from two people to eight on grant funding is a failure.
+
+**Why not growth alone.** 2,218 ventures grew while still losing money. Growth by itself would score
 those as wins.
 
 **Why nonprofits count.** Profit is recorded as "Not applicable" for them, so strictly they can never
@@ -60,8 +72,12 @@ Dropped:
 - **7 sparse columns.** `inv_plans_*` is 20–50% populated; `impact_socioecon_group` is 9%.
 - **2 identifiers.** `New_External_ID` has no meaning, and `program_id` would let the model match the
   cohort instead of reading the founder.
+- **8 programme columns** — region, duration, sector focus, whether it funds, demo day and so on.
+  These describe the accelerator, not the venture. Together they fingerprint a single programme,
+  which is the cohort leak the year split exists to prevent. And in use every applicant to one
+  accelerator shares identical values, so they carry nothing at decision time.
 
-191 remain. We feed all of them and let the model show which matter — that shortlist is also what the
+183 remain. We feed all of them and let the model show which matter — that shortlist is also what the
 real application form should ask for.
 
 ### Outliers are capped, not deleted

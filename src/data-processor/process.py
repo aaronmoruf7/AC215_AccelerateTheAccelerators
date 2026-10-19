@@ -24,6 +24,11 @@ OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/data/processed"))
 # and lets it see outcomes that would not exist at decision time.
 TRAIN_THROUGH_YEAR = 2017
 
+# Revenue has to at least double. A smaller threshold makes almost no difference
+# (any-increase is 35% positive, doubling is 26%) because early-stage growth is
+# lumpy — ventures go from nothing to something, not from 100 to 103.
+REVENUE_MULTIPLE = 2.0
+
 # Profit is a category, not a number.
 PROFIT_POSITIVE = {"0% - 5%", "6% - 10%", "11% - 15%", "16% - 20%", "More than 20%"}
 PROFIT_NONPROFIT_PREFIX = "Not applicable"
@@ -36,6 +41,16 @@ DROP_COLUMNS = [
 ]
 # Identifiers: no predictive meaning, and programme ID would leak the cohort.
 DROP_IDENTIFIERS = ["New_External_ID", "program_id"]
+
+# Columns describing the accelerator rather than the venture. Dropped for two
+# reasons: together they fingerprint a single programme, which is the cohort leak
+# the year split exists to avoid; and in use every applicant to one accelerator
+# shares the same values, so they carry nothing at decision time.
+DROP_PROGRAMME = [
+    "program_year", "program_region", "program_duration", "program_sector_focus_yes",
+    "program_impact_area_yes", "program_curric_struct_yes", "program_ben_ginv_yes",
+    "program_demo_day_yes",
+]
 
 OUTLIER_QUANTILE = 0.99
 
@@ -53,9 +68,12 @@ def load(path: Path) -> pd.DataFrame:
 def build_label(df: pd.DataFrame) -> pd.DataFrame:
     """A venture succeeded if it grew and was not losing money.
 
-    Grew       revenue or full-time headcount higher one year later
+    Grew       revenue at least doubled, OR full-time headcount increased
     Not losing a positive profit margin, or a nonprofit for which profit
                does not apply
+
+    Headcount counts as an alternative to revenue so that ventures which hired
+    before they monetised are not scored as failures.
 
     Only ventures that answered the first follow-up can be labelled.
     """
@@ -64,9 +82,14 @@ def build_label(df: pd.DataFrame) -> pd.DataFrame:
     print(f"labellable (answered follow-up): {len(df):,} of {before:,}")
 
     num = lambda c: pd.to_numeric(df[c], errors="coerce")
-    grew_revenue = num("fu1fins_revenues_m1") > num("fins_revenues_m1")
-    grew_staff = num("fu1fins_ft_employees_m1") > num("fins_ft_employees_m1")
-    grew = grew_revenue | grew_staff
+    rev_before, rev_after = num("fins_revenues_m1"), num("fu1fins_revenues_m1")
+    # Starting from zero, any revenue at all counts: the multiple is undefined.
+    doubled = (
+        ((rev_before == 0) & (rev_after > 0))
+        | ((rev_before > 0) & (rev_after >= rev_before * REVENUE_MULTIPLE))
+    )
+    hired = num("fu1fins_ft_employees_m1") > num("fins_ft_employees_m1")
+    grew = doubled | hired
 
     profit = df["fu1fins_profit_m1"].astype(str).str.strip()
     profitable = profit.isin(PROFIT_POSITIVE)
@@ -74,7 +97,9 @@ def build_label(df: pd.DataFrame) -> pd.DataFrame:
 
     df["label"] = (grew & (profitable | nonprofit)).astype(int)
 
-    print(f"  grew:                {int(grew.sum()):,}")
+    print(f"  revenue doubled:     {int(doubled.sum()):,}")
+    print(f"  headcount grew:      {int(hired.sum()):,}")
+    print(f"  either:              {int(grew.sum()):,}")
     print(f"  grew and profitable: {int((grew & profitable).sum()):,}")
     print(f"  grew, nonprofit:     {int((grew & nonprofit).sum()):,}")
     print(f"  LABEL positive:      {int(df['label'].sum()):,}  ({100 * df['label'].mean():.0f}%)")
@@ -87,12 +112,13 @@ def select_features(df: pd.DataFrame) -> pd.DataFrame:
     Everything recorded at follow-up is the answer, not a clue, so it has to go.
     """
     follow_up = [c for c in df.columns if c.startswith(("fu1", "fu2", "fu3", "fu4"))]
-    drop = set(follow_up) | set(DROP_COLUMNS) | set(DROP_IDENTIFIERS)
+    drop = set(follow_up) | set(DROP_COLUMNS) | set(DROP_IDENTIFIERS) | set(DROP_PROGRAMME)
     keep = [c for c in df.columns if c not in drop]
     print(f"features: {len(keep) - 2} (+ label, application_year) "
           f"— dropped {len(follow_up)} follow-up, "
           f"{len([c for c in DROP_COLUMNS if c in df.columns])} sparse, "
-          f"{len([c for c in DROP_IDENTIFIERS if c in df.columns])} identifiers")
+          f"{len([c for c in DROP_IDENTIFIERS if c in df.columns])} identifiers, "
+          f"{len([c for c in DROP_PROGRAMME if c in df.columns])} programme")
     return df[keep]
 
 
