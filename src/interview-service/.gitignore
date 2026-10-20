@@ -1,0 +1,56 @@
+# Environment and machine-local tooling (keep the reviewed example template).
+.env*
+!.env.example
+.venv/
+.venv-*/
+venv/
+.tools/
+.uv-cache/
+.cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.pyc
+*.pyo
+
+# Package builds and source-only handoff exports.
+dist/
+build/
+*.egg-info/
+node_modules/
+
+# Downloaded sources, model caches and applicant/session state.
+data/raw/
+data/normalized/
+data/runtime/
+data/cache/
+data/manifest.json
+data/ingestion_report.json
+*.sqlite*
+*.db
+*.db-shm
+*.db-wal
+*.db.locks/
+*.sqlite.locks/
+*.lockfile
+.DS_Store
+
+# Generated local evidence is opt-in for a separately reviewed submission.
+/evidence/
+
+# User-provided implementation brief remains local; it is not project source.
+docs/implementation-brief.txt
+VC_Interviewer_MS2_Codex_Brief.txt
+
+
+# Team repository policy: all component data stays outside Git.
+/data/
+/evidence/
+
+# The parent ignores every uv.lock; allow only this component lockfile.
+!/uv.lock

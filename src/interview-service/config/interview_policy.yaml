@@ -1,0 +1,21 @@
+policy_id: bounded_evidence_interview
+version: 1.0.0
+origin: team_operationalization
+initial_targets_min: 3
+initial_targets_max: 5
+max_targets: 12
+max_context_nodes: 24
+max_candidates: 3
+retrieval_top_k: 3
+max_guidance_queries_per_turn: 1
+max_venture_queries_per_turn: 1
+selection_order: [blocking_ambiguity, mandate_relevance, criterion_priority, discrimination, answerability, burden, stable_id]
+pending_answer_grace: true
+new_question_after_expiry: false
+allow_untimed: true
+allow_autonomous_web_research: false
+close_reasons: [adequately_characterized, not_applicable]
+park_reasons: [needs_external_evidence, founder_unavailable_or_declined, deferred_low_priority]
+reopen_requires: [material_trigger, change_reason, trigger_claim_ids]
+finish_reasons: [explicit_user_request, turn_limit, elapsed_target, sufficiently_characterized, no_feasible_material_action]
+text_clock_limit: Elapsed text time includes reading, typing, retrieval and model latency; it does not reproduce an oral interview or measure founder speaking speed.

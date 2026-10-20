@@ -1,0 +1,17 @@
+.git
+.venv
+.tools
+.uv-cache
+.env
+.env.*
+!.env.example
+dist
+build
+__pycache__
+.pytest_cache
+.ruff_cache
+data/raw
+data/normalized
+data/runtime
+data/cache
+evidence

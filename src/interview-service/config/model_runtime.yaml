@@ -1,0 +1,17 @@
+runtime_id: responses_baseline
+version: 1.0.0
+provider: openai
+endpoint: https://api.openai.com/v1
+updater_model: gpt-6.1-sol
+planner_model: gpt-6.1-sol
+summarizer_model: gpt-6.1-sol
+reasoning_effort: medium
+supported_reasoning_efforts: [low, medium, high, xhigh, max]
+max_output_tokens: 14000
+timeout_seconds: 90
+max_retries: 1
+decision_experiment_mode: 'off'
+provider_failure_policy: visible_error_and_retry_successful_stages_only
+store_responses: false
+reviewed_at: '2026-10-18'
+model_basis: Official model feature support checked during implementation; this baseline has not been established as an optimum by evaluation.
