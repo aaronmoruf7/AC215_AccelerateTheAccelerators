@@ -59,6 +59,14 @@ uv.lock
 *.env
 
 # Secrets and credentials
+#
+# *.json is deliberately blanket-ignored. GCP service account keys download with
+# names nobody can predict (ac215-aaron-4f8c21.json), so catching them by name is
+# not possible — this is the rule that stops one being committed by accident.
+#
+# The cost is that a JSON file you DO want is skipped silently: git add says
+# nothing and the file simply never appears. If that happens, add an exception
+# below rather than removing the rule.
 secrets/
 *.json
 !package.json
@@ -126,7 +134,8 @@ infrastructure/Pulumi.*.yaml
 .DS_Store
 Thumbs.db
 
-# Recorded pipeline evidence is a deliverable, not build noise.
-# The blanket *.log and *.json rules above would otherwise swallow it.
+# Exceptions, opted in deliberately.
+# Recorded pipeline evidence is a deliverable, not build noise — the blanket
+# *.log and *.json rules above would otherwise swallow it.
 !docs/evidence/*.log
 !docs/evidence/*.json

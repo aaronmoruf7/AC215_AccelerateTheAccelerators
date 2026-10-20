@@ -31,6 +31,11 @@ Someone else glances at it and merges. Takes a minute and means the graded branc
   shape; the real `.env` stays local.
 - If you think something is an exception, ask the team first.
 
+**`.gitignore` will ignore your file without telling you.** `*.json` and `*.log` are blanket-ignored
+— the first because GCP key files have unpredictable names and that rule is what stops one being
+committed. If a file you want is missing after `git add`, that is why. Add a `!` exception next to
+the others rather than deleting the rule. Check with `git check-ignore -v <file>`.
+
 ## Structure
 
 - One component per folder under `src/`. Don't create new top-level folders.
