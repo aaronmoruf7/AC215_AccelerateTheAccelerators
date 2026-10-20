@@ -2,8 +2,8 @@
 
 This is an additive component under `src/interview-service`; its Python package
 remains `interviewer`. The shared root `docker-compose.yml`, existing services,
-and team root instructions are unchanged. This checkout is local preparation,
-not a validated team deployment or a push-ready change.
+and team root instructions are unchanged. This is a source contribution for draft review,
+not a validated team deployment. The integration gates below remain open.
 
 ## Data and asset prerequisite
 
@@ -91,14 +91,15 @@ There is no Chroma retrieval adapter in this implementation. The team's Chroma
 service cannot be substituted by changing `DATABASE_URL`. Use the existing
 retrieval/storage ports to add such an adapter explicitly if the team selects it.
 
-## What remains before a PR
+## MS2 integration gates before merge
 
 Provision assets outside Git, review the source-only candidate and secret/size
 scan, reproduce installation/tests, and test the component Docker build and
 health endpoint where Docker is available. Decide with the team how it joins
 their shared stack. Live execution evidence is local and ignored; it is not a
-general semantic-quality guarantee. Local authored commits may be created for review; publishing remains pending
-explicit user authorization. Follow the parent `AGENTS.md` and `CLAUDE.md` before publishing.
+general semantic-quality guarantee. Local authored commits preserve the component contribution. Publish through a
+draft PR and complete these integration gates before merge. Follow the parent
+`AGENTS.md` and `CLAUDE.md` for team review and publishing.
 
 ## Latest verification and remaining repair work
 

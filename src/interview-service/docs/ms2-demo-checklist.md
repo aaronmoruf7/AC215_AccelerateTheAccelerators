@@ -46,7 +46,7 @@ applicable** as distinct statuses. Link the actual evidence when completing a ro
 
 | Requirement / check | Current status and evidence | Next action / responsible role |
 |---|---|---|
-| Repository and graded branch | Local contribution branch based on the inspected `milestone2`; no direct graded-branch change | Component owner reviews diff; teammate reviews the eventual PR. No push is authorized yet. |
+| Repository and graded branch | Local contribution branch based on the inspected `milestone2`; no direct graded-branch change | Publish the contribution branch as a draft PR; teammate review and integration evidence are required before merging into `milestone2`. |
 | Docker environment on laptop/VM | Reported in the team's `docs/environment-setup.md`; not re-executed by this check | Environment owner supplies setup screenshots/logs and verifies Compose v2 availability. |
 | Dependency reproducibility | Verified locally: new empty-cache Python 3.10.14 environment installed all locked extras/dev dependencies; 639 tests, Ruff, dependency consistency and offline lock checks passed | Evidence: `evidence/prepush-ms2-02/validation-summary.json`. Tests still used approved local asset sidecars; this is not a container pass. |
 | Approved asset delivery | Pending. Team Git candidate excludes all data/evidence; no DVC pointers/configuration are currently present | Data/environment owner agrees on the bucket/DVC or other approved versioned delivery mechanism. |
