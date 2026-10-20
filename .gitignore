@@ -125,3 +125,8 @@ infrastructure/Pulumi.*.yaml
 # OS
 .DS_Store
 Thumbs.db
+
+# Recorded pipeline evidence is a deliverable, not build noise.
+# The blanket *.log and *.json rules above would otherwise swallow it.
+!docs/evidence/*.log
+!docs/evidence/*.json

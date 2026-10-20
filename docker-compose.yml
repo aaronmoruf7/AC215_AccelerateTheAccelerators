@@ -1,112 +1,71 @@
-version: '3.8'
+# One command runs the whole project:
+#
+#     docker compose up --build
+#
+# Two things start from this file. They are independent on purpose.
+#
+#   1. The ML pipeline — three batch containers that run in order and exit.
+#      Each one reads what the previous one wrote, through the shared ./data folder.
+#
+#        data-collector  →  data/raw/        fetch the raw GALI file from the bucket
+#        data-processor  →  data/processed/  label it, select features, split by year
+#        model-training  →  data/models/     train the ranker, write metrics
+#
+#   2. The interview service — a long-running web app with its own database,
+#      pulled in from src/interview-service/compose.yaml rather than copied here,
+#      so that component stays the owner of its own configuration.
+#
+# ./data is in .gitignore. Nothing the pipeline writes is ever committed.
+
+name: accelerate-the-accelerators
+
+# Uncomment the moment PR #5 (src/interview-service) is merged. It is commented
+# only because the file it points at is not on this branch yet.
+# include:
+#   - src/interview-service/compose.yaml
+
+# Every pipeline stage mounts the same folder, which is how one stage hands
+# its output to the next.
+x-pipeline-stage: &pipeline-stage
+  volumes:
+    - ./data:/data
+  restart: "no"
 
 services:
-  # PostgreSQL Database
-  postgres:
-    image: postgres:16-alpine
-    container_name: mlops-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-mlops_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_password}
-      POSTGRES_DB: ${POSTGRES_DB:-mlops_db}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mlops_user}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - mlops-network
+  # --- stage 1: ingestion -------------------------------------------------
+  # Owned by issue #1. Uncomment when src/data-collector/Dockerfile exists,
+  # and add the depends_on block to data-processor below.
+  #
+  # data-collector:
+  #   build: ./src/data-collector
+  #   <<: *pipeline-stage
+  #   environment:
+  #     GCS_BUCKET: ${GCS_BUCKET_DATA:-ac215-accelerator-data}
+  #     OUTPUT_DIR: /data/raw
+  #   # Credentials come from the machine, never from a key file in the repo.
+  #   # On the VM nothing is needed. Locally, gcloud auth application-default
+  #   # login once, then mount the resulting file read-only:
+  #   #   - ${HOME}/.config/gcloud/application_default_credentials.json:/creds.json:ro
+  #   # and set GOOGLE_APPLICATION_CREDENTIALS=/creds.json
 
-  # ChromaDB Vector Database
-  chromadb:
-    image: chromadb/chroma:latest
-    container_name: mlops-chromadb
-    restart: unless-stopped
+  # --- stage 2: preprocessing ---------------------------------------------
+  data-processor:
+    build: ./src/data-processor
+    <<: *pipeline-stage
     environment:
-      - IS_PERSISTENT=TRUE
-      - ANONYMIZED_TELEMETRY=${ANONYMIZED_TELEMETRY:-FALSE}
-    ports:
-      - "${CHROMA_PORT:-8001}:8000"
-    volumes:
-      - chroma_data:/chroma/chroma
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - mlops-network
+      INPUT_PATH: /data/raw/GALI_External_DataRelease_2020.xlsx
+      OUTPUT_DIR: /data/processed
+    # depends_on:
+    #   data-collector:
+    #     condition: service_completed_successfully
 
-  # API Service
-  api-service:
-    build:
-      context: ./src/api-service
-      dockerfile: Dockerfile
-    container_name: mlops-api-service
-    restart: unless-stopped
-    env_file:
-      - .env
+  # --- stage 3: training --------------------------------------------------
+  model-training:
+    build: ./src/model-training
+    <<: *pipeline-stage
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-mlops_user}:${POSTGRES_PASSWORD:-change_this_password}@postgres:5432/${POSTGRES_DB:-mlops_db}
-      - CHROMA_HOST=chromadb
-      - CHROMA_PORT=8000
-    ports:
-      - "${API_PORT:-8000}:8000"
+      DATA_DIR: /data/processed
+      OUTPUT_DIR: /data/models
     depends_on:
-      postgres:
-        condition: service_healthy
-      chromadb:
-        condition: service_healthy
-    volumes:
-      - ./src/api-service:/app
-    networks:
-      - mlops-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
-  # MCP Server
-  mcp-server:
-    build:
-      context: ./src/mcp-server
-      dockerfile: Dockerfile
-    container_name: mlops-mcp-server
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      - MCP_PORT=8080
-      - API_SERVICE_URL=http://api-service:8000
-    ports:
-      - "${MCP_PORT:-8080}:8080"
-    depends_on:
-      - api-service
-    volumes:
-      - ./src/mcp-server:/app
-    networks:
-      - mlops-network
-    healthcheck:
-      test: ["CMD", "pgrep", "-f", "python.*server.py"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
-volumes:
-  postgres_data:
-    driver: local
-  chroma_data:
-    driver: local
-
-networks:
-  mlops-network:
-    driver: bridge
+      data-processor:
+        condition: service_completed_successfully
