@@ -333,20 +333,20 @@ commands. See `evidence/README.md` for opt-in sharing of reviewed run outputs.
 
 No commit, remote configuration, or push is part of export. In the intended
 repository, later review the diff and stage the source paths needed for the
-chosen integration. A possible branch workflow is:
+chosen integration. For this team contribution, the branch workflow is:
 
 ```sh
 git status --short --ignored
-git switch -c codex/interviewer-integration
+git switch yicheng/interview-service
 # Stage the reviewed source subproject or individual implementation paths.
-git add components/accelerator-interviewer
+git add src/interview-service
 git diff --cached --check
 git diff --cached --stat
 git diff --cached
 git commit -m "Add modular accelerator interview pipeline"
 git remote -v
 # After confirming the team's intended remote and branch:
-git push -u origin codex/interviewer-integration
+git push -u origin yicheng/interview-service
 ```
 
 Use the actual chosen subproject path; when working in this standalone checkout,
