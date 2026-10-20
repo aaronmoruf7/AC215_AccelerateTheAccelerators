@@ -1,0 +1,223 @@
+# Accelerator Interviewer
+
+[Contribution record](CONTRIBUTIONS.md) · [MS2 demo and integration checklist](docs/ms2-demo-checklist.md)
+
+A runnable AC215 MS2 interview pipeline: prepare an application, inspect a materials-only venture assessment, conduct a bounded text interview, and compare an evidence-linked post-interview assessment. The reasoning provider, retrieval backend, persistence adapter, program profile and UI have separate interfaces so the demo can grow without replacing the orchestration loop.
+
+The opt-in [Gemini investigation loop](docs/investigation.md) adds model-led strategy, Google Search research, evidence review, and reviewed graph updates. New sessions separate evidence sufficiency from interview attention, check each consequential change, and trace correction dependencies. The latest full live test exposed repair failures: one interview finished with its second answer unassessed; a fresh retest stopped during preparation. The graph preserves accepted state and rejected proposals, but **a complete live integration pass is still outstanding**. See [recorded results and remaining fixes](docs/verification.md). The default local demo below uses scripted rules.
+
+For the current milestone demo, use the [local stage runbook](docs/local-demo.md).
+`make local-stage` verifies the frozen v2 corpus (20 originals, 6 cards, 199
+chunks), checks broad semantic retrieval, and runs RAG plus the
+synthetic interview traces, contrasting-answer branches, and before/after
+evolution exports. `make demo-pinned` opens the
+same release in the app. These commands require the matching local snapshots
+and embedding setup described in the runbook; source-only ZIPs omit downloaded
+data. Container/VM execution remains the teammate's stage.
+
+**Team checkout setup:** first read [team integration preparation](docs/team-integration.md).
+This Git candidate excludes every `data/` and `evidence/` file. Provision the
+approved inventory/cards and any pinned corpus snapshots outside Git before
+running the commands below; a fresh clone alone cannot build the current image
+or reproduce corpus retrieval. Generated evidence links refer to retained local
+artifacts and will be absent from a fresh clone. The component uses port **8002**
+and does not modify the team's shared Compose stack.
+
+For your team's workflow, start with the [integration and trimming guide](docs/integration.md).
+Contributors and coding assistants can use [AGENTS.md](AGENTS.md) for the module
+map and invariants. The [checkpointed live interview runbook](docs/live-walkthrough.md)
+shows how to run actual Gemini-selected questions one step at a time and inspect
+rejected proposals, repairs and final evaluations.
+The [post-MS2 backlog](docs/post-ms2-backlog.md) records deferred live-loop
+deficiencies, supporting evidence and completion criteria separately from MS2
+asset/container integration work.
+You can reuse the Python controller, mount the API in an existing FastAPI app, or keep
+the whole demo. `make api PORT=8002` runs without the demo UI. `make handoff` creates a
+source-only ZIP under ignored `dist/`;
+`make handoff HANDOFF_ARGS='--headless --name interviewer-headless'` omits the UI.
+Both leave this working copy intact. Generated evidence, sessions, caches and local
+environment files stay outside the default Git/export contents.
+
+Two profiles run through the same core:
+
+- **YC public guidance:** a team interpretation of public sources, **not YC's internal rubric or admissions model**. The ten-minute target derives from public interview guidance; the text clock and twelve-turn cap are implementation choices.
+- **Generic accelerator demo:** entirely team-authored, prioritizing an illustrative three-month milestone and useful program resources. It does not represent a real institution.
+
+There are no admission decisions or founder-quality scores. This is an unauthenticated local demonstration; keep it on localhost and use synthetic applications for shared demonstrations.
+
+## Run the demo
+
+Use Python 3.10–3.13 and [uv](https://docs.astral.sh/uv/getting-started/installation/). If uv is not installed, one installation option is `python3 -m pip install --user uv`.
+
+```sh
+uv sync --frozen
+make demo PORT=8002
+```
+
+Open [localhost:8002](http://localhost:8002). No API key or Docker is required for this path. It uses SQLite, deterministic token-hash vectors, and explicitly labeled scripted interview rules. After the approved asset sidecars are provisioned, this path indexes six project-authored cards. The team Git checkout does not contain those cards. Previously collected source snapshots are also indexed when present; missing originals are not invented.
+
+1. Select a profile and a synthetic example, or paste a proposition. Optional team, sector and stage are separate inputs.
+2. Choose **Prepare**, view the pre-interview assessment once ready, then **Start**. The materials-only assessment stays fixed; preparation does not consume interview time.
+3. Answer, skip unavailable information, or finish. Open **Reviewer** to inspect claims, contracts, target dispositions, retrieval and selected-question rationale.
+4. **Finish**, inspect the post-interview assessment and comparison, then download the review or trace. Refresh restores the saved session; it does not reset the server clock.
+
+The two venture assessments use the same qualitative format and show how the
+recorded evidence changed. Resolving a key question is separate from supporting
+its business hypothesis: a clear negative answer can fully characterize a target.
+There are no numeric scores or final admission recommendations. The assessment
+builder makes no additional model calls; actual live semantic quality remains
+unverified. See [pre/post venture assessments](docs/venture-evaluations.md) for
+evidence boundaries, historical reconstruction, and the read-only API.
+
+Use **Why this question?** or **Why this assessment?** to inspect the recorded
+evidence, competing hypotheses, requirements, coverage, and decision reasons.
+Reviewer controls also explain target status and why the interview stopped.
+Historical explanations use the state saved at that moment, so later corrections
+do not rewrite earlier justifications. Opening one makes no model call; the
+active interview clock continues. See [explanation behavior](docs/explanations.md).
+
+Open the graph from Interview or Reviewer at any saved stage. **What changed**
+shows added, changed and superseded records against the displayed earlier
+revision. **Recorded interview strategy** shows the selected question, its
+information needs, the stored rationale, and candidate ordering; a processing
+stage clearly says when the next strategy has not yet been accepted. Select a
+historical revision or focus on one inquiry target to inspect the exact records.
+The RAG trail shows the queries and passages that were actually saved.
+
+Use **Play replay** or the previous/next controls to step through saved
+milestones; **Include processing stages** exposes answer-received and
+evidence-updated saves. **Follow latest saved state** refreshes the visible
+graph as new saves arrive. Playback creates no answers or decisions. Corrections
+keep superseded evidence visible, and earlier revisions retain what was known
+then. Viewing or exporting the graph makes no model call or state change.
+See [graph semantics and API](docs/graph.md).
+
+In the demo's setup panel, choose **Compare answer branches** to create four
+saved synthetic branches from one common industrial application, preparation,
+opening question and budget. It uses its own fixture rather than your draft.
+Each branch has a replay link and records the controller's actual next question:
+
+| Branch | Synthetic answer | Expected scripted behavior |
+|---|---|---|
+| Concrete reuse | “We reused the same connector on three comparable projects. Logged work fell from 80 hours to 20 hours.” | Close the evidence target for now and move to another inquiry; retain attribution and verification limits. |
+| Explicit adverse finding | “Every installation remains bespoke and no components have transferred.” | Adequately resolve the same target with a challenged reuse condition, then move on. |
+| Calendar and staffing only | “Delivery went from six weeks with two staff to two weeks with six staff. The calendar is faster.” | Keep the gap active and ask for a reused component and logged effort. |
+| Later correction | First the positive answer, then “Correction: the connector was rebuilt for each customer, not reused.” | Preserve the earlier claim, add a superseding correction, reopen the target and ask what changed in the comparison. |
+
+Favorable and unfavorable findings can both be adequate answers; they may lead
+to the same next inquiry. The ambiguous answer leaves an information gap. The
+correction is explicitly a two-answer sequence, not another single-answer
+comparison. Separately, an explicit statement that information is unavailable
+can park a target. These are development fixtures implemented by visible rules,
+not general model intelligence or validated interview quality.
+
+`make contrast-demo` runs the same four branches against the pinned release and
+writes `evidence/contrast-demo-ms2-local-v2.json`. It uses real local MiniLM
+retrieval and scripted reasoning, with **no paid LLM calls**. Existing output is
+not overwritten by default; the [runbook](docs/local-demo.md) shows how to choose
+another output. The optional demo route is rejected in live mode and is absent
+from the default headless app; the read-only evolution API remains available.
+
+After collecting sources, use `make demo-semantic` to run the same no-key interview demo with real SentenceTransformer embeddings. The first run downloads the pinned model; later runs reuse `data/cache/`. This path was also verified locally.
+
+## Collect and inspect actual sources
+
+```sh
+make collect       # Fetch public originals, normalize/chunk, index with demo vectors.
+make evidence      # Write synthetic interview traces and query-to-context examples.
+make test
+make lint
+```
+
+Collection fetched and parsed all twenty registered original sources. The expansion adds metric definitions, SaaS and marketplace fundamentals, a public investor question framework, and four founder/investment cases, including a shutdown. Raw and normalized snapshots remain ignored local data. The [v2 release manifest](data/releases/ms2-local-v2.json) pins source hashes, chunk settings and the embedding model. [Broad retrieval checks](evidence/local-stage-v2/corpus-checks.json) and [RAG examples](evidence/local-stage-v2/rag.json) retain the actual query-to-context output. Generated evidence is excluded from Git and handoff archives by default; [evidence notes](evidence/README.md) explain selective inclusion. See [corpus documentation](docs/corpus.md) for source identities, coverage, rights and interpretation limits.
+
+`make ingest` reindexes already downloaded snapshots without another network fetch. `make evidence` writes [the demo run summary](evidence/demo/run_summary.json), branch traces, a multi-turn generic-profile run, and a projection of the same canonical evidence under the other profile. These are synthetic development demonstrations; they are not held-out or expert-labeled evaluations.
+
+`uv run --frozen python scripts/compare_baseline.py` compares the adaptive demo with a fixed checklist under identical facts and a four-turn budget. See [evaluation notes](docs/evaluation.md): this small comparison does not establish a quality advantage. [Desktop and mobile screenshots](evidence/screenshots/) and [browser verification](evidence/browser_smoke.json) show the working interface.
+
+## Container pipeline and live mode
+
+The optional [Gemini investigation loop](docs/investigation.md) adds bounded online
+research, model-selected strategy, a separate evidence-review gate, and saved
+research/review events in graph replay. Enable `INTERVIEWER_ORCHESTRATION=investigation_v1`
+with the Google live provider for new sessions. Older sessions retain their pinned
+legacy behavior. See the linked guide for local commands, source boundaries,
+recovery, module interfaces and current verification limits.
+
+Google inference is also available through an optional **Vertex AI Gemini**
+adapter selected by `INTERVIEWER_LLM_PROVIDER=google_vertex`. The same application
+can run locally or on GCP. Hosting on GCP and paying for model inference are
+separate; course credits depend on the project's Cloud Billing account and grant.
+See the [GCP setup guide](docs/gcp.md) for the `google` dependency extra, credentials,
+provider configuration, VM/Compose path, and Cloud Run integration requirements.
+Real Gemini inference through `ac215-aaron` now runs the local preparation,
+answer update, follow-up planning and report pipeline. Saved graph/replay views
+were checked against real model state. The first live audit also found semantic
+overstatement and premature closure, so execution success is not interview-quality
+validation. See [verification](docs/verification.md) for the separate RAG result,
+retained failed attempts and remaining deployment checks.
+
+The component Compose commands below must run from `src/interview-service`
+after external asset provisioning. Its default host binding is
+`127.0.0.1:${INTERVIEWER_PORT:-8002}:8000`; override `INTERVIEWER_PORT` only when
+needed. The shared team Compose file is unchanged. Docker/Compose execution has
+not yet been verified in this environment.
+
+The supplied Compose configuration has exactly three services: **db** (PostgreSQL/pgvector), **ingest** (one-shot collection and indexing), and **app** (FastAPI/UI and orchestration). The app waits for database health and successful ingestion. Compose uses real SentenceTransformers embeddings even when interview mode is the scripted demo.
+
+Linux uses PyTorch's explicit CPU wheel index in the lockfile to avoid downloading unnecessary CUDA libraries. This follows the [uv PyTorch integration guidance](https://docs.astral.sh/uv/guides/integration/pytorch/).
+
+```sh
+cp .env.example .env
+# Edit .env locally if needed; it is ignored by Git.
+docker compose up --build
+```
+
+Open [localhost:8002](http://localhost:8002). The default `INTERVIEW_MODE=demo` still makes no LLM requests. First use downloads the pinned embedding weights and fetches source documents; allow time and network access for both. Named volumes preserve PostgreSQL data, source snapshots and embedding caches. Raw and normalized sources mount into their own subdirectories, leaving the image's inventory and cards available. `docker compose down` preserves these volumes; adding `--volumes` deletes them.
+
+For live interviews, configure `INTERVIEW_MODE=live` and your `OPENAI_API_KEY` in the local `.env`, then recreate the services with `docker compose up --build`. The baseline runtime uses the official OpenAI Responses API, structured outputs, `gpt-6.1-sol`, and medium reasoning effort. Access depends on the API project. Failed calls produce visible retryable errors; they never silently substitute scripted answers.
+
+The optional live smoke command exercises a synthetic application and one answer
+through Finish against the configured index. Its artifact contains `session`,
+explicit `checks`, and `passed`; it exits nonzero unless the complete live flow,
+original-source retrieval, frozen evaluations and report are verified:
+
+```sh
+docker compose exec app python scripts/live_smoke.py
+docker compose cp app:/app/evidence/live_smoke.json evidence/live_smoke.json
+```
+
+For direct host execution, install extras with `uv sync --frozen --extra postgres --extra embeddings` and explicitly export `OPENAI_API_KEY`, `INTERVIEW_MODE=live`, `EMBEDDING_BACKEND=sentence_transformers`, and a reachable `DATABASE_URL`. Then run ingestion and `uv run --frozen --extra postgres --extra embeddings python scripts/live_smoke.py`. **Direct uv commands do not load `.env` automatically.** The Compose database is internal to its network and does not publish a host port.
+
+Docker is unavailable in this environment, and no OpenAI API key was supplied. The supplied containerized PostgreSQL/pgvector path and live OpenAI calls remain **unverified here**. The optional Google adapter has now made real Gemini calls from the local application; this does not verify container hosting. A separate [semantic retrieval smoke run](evidence/semantic_retrieval.json) successfully used the pinned MiniLM model with real 384-dimensional SentenceTransformers embeddings on SQLite, indexing twelve originals and six cards. See [verification results](docs/verification.md) for actual checks, blockers and evidence. The default interactive demo still uses token hashing; a semantic smoke run does not establish general retrieval quality.
+
+## Structure and extension points
+
+| Location | Responsibility |
+|---|---|
+| `src/interviewer/models.py` | Typed evidence, inquiry, graph, assessment and action contracts. |
+| `src/interviewer/controller.py` | Prepare/start/update/retrieve/plan/select/finish loop, timing and recovery. |
+| `src/interviewer/state.py` | ID remapping, provenance/reference checks, contract transitions and deterministic selection. |
+| `src/interviewer/ports.py` | Shared reasoning and retrieval interfaces for team adapters. |
+| `src/interviewer/providers.py`, `demo_provider.py`, `live_provider.py`, `google_provider.py` | Lazy provider factory and separately removable scripted/OpenAI/Google adapters. |
+| `src/interviewer/explanations.py` | Read-only, historical evidence and decision explanations. |
+| `src/interviewer/graph_view.py`, `static/graph.js` | Exact saved-state graph projection and independently removable explorer. |
+| `src/interviewer/evolution.py`, `static/evolution.js` | Read-only changes, saved selection strategy and timeline playback. |
+| `src/interviewer/contrast_demo.py`, `demo_api.py`, `scripts/contrast_demo.py` | Optional synthetic branches sharing one preparation; separate from the reusable interview API. |
+| `src/interviewer/evaluation.py` | Pure qualitative pre/post venture assessments and comparison, without additional model calls. |
+| `src/interviewer/retrieval.py`, `ingest.py` | Source collection, compatible document/query embeddings and scoped retrieval. |
+| `src/interviewer/corpus_release.py`, `scripts/rag_demo.py` | Immutable public corpus releases, fail-closed replay, and query-to-context evidence. |
+| `src/interviewer/storage.py` | SQLite/PostgreSQL persistence, revision compare-and-swap and session serialization. |
+| `config/`, `prompts/` | Versioned operator configuration and prompt templates. |
+| `src/interviewer/bootstrap.py`, `paths.py` | Replaceable adapter wiring and explicit asset/data paths. |
+| `src/interviewer/api.py`, `static/` | Prefixable HTTP router and optional founder/reviewer UI. |
+
+Profiles, rubric, policy, runtime, lenses and prompts are snapshotted and hashed per session. Editing configuration affects new sessions; existing interviews keep their original configuration. Pre/post assessments and the final report are deterministic projections of stored evidence. The completed report includes the assessment comparison; saved but unassessed answers remain explicitly unassessed. Decisions experiments are off and were not exercised.
+
+The [architecture guide](docs/architecture.md) describes how to add a profile, reasoning adapter, retrieval backend or evidence type while preserving provenance, budgets and recovery. The [wireframe](docs/wireframe.md) documents the UI. Interactive API documentation is available at [localhost:8002/docs](http://localhost:8002/docs) while the app runs.
+
+## MS2 handoff
+
+The source includes a uv lockfile, Dockerfile/Compose pipeline, source inventory, tests and UI wireframe. This working copy also retains generated source manifests, synthetic traces and retrieval examples as ignored local artifacts. The implementation follows the [AC215 MS2 requirements](https://harvard-iacs.github.io/2026-AC215/milestone2/), with outstanding live/container verification stated above. No submission branch, commit hash or external submission is claimed by this README; inspect the actual Git state before preparing the course handoff.
+
+Engineering references: [Responses structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses), [GPT-6.1 Sol model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-sol), and [reasoning configuration](https://developers.openai.com/api/docs/guides/reasoning). These implementation references are separate from the interview retrieval corpus.
