@@ -1,6 +1,6 @@
 # Verification and remaining prerequisites
 
-Updated with the confirmed local and live checkpoints on 19 October 2026. All applicant examples are synthetic. This document distinguishes code and data-flow checks from live model judgment quality. Subsequent prompt changes and additional live/browser checks are not counted until their evidence is recorded.
+Updated with the confirmed local and live checkpoints on 20 October 2026. All applicant examples are synthetic. This document distinguishes code and data-flow checks from live model judgment quality. Subsequent prompt changes and additional live/browser checks are not counted until their evidence is recorded.
 
 The user has deferred the live-loop deficiencies until after MS2; the
 [post-MS2 backlog](post-ms2-backlog.md) records the work and completion criteria.
@@ -9,6 +9,33 @@ This deferral does not replace the milestone's reproducible data/container setup
 Evidence links below refer to retained local run outputs. These generated files
 are ignored by Git and excluded from source-only exports; see [evidence notes](../evidence/README.md)
 for regeneration and deliberate inclusion in a team or milestone review.
+
+## Tracked corpus resources — 20 October 2026
+
+The public-source catalog and six project-authored guidance cards now ship under
+`resources/corpus/`. Docker, runtime resolution and the source exporter use that
+tracked directory. Downloaded sources, frozen releases, caches and session state
+remain outside Git; default legacy `data/` copies cannot override tracked inputs.
+Explicit external paths and legacy roots remain supported.
+
+A temporary checkout extracted with `git archive` from the staged team tree
+contained no component `data/` or `evidence/` directory. Its own source passed
+**652 tests**, Ruff and `uv lock --check --offline`, reusing the previously
+installed locked Python 3.10.14 environment. This was a Git-only source check,
+not another fresh dependency installation. New regressions verify Docker COPY
+inputs, resource precedence, exporter inclusion, unchanged frozen-release bytes,
+and a network-denied scripted Prepare → Start → answer → Finish flow with graph,
+replay and pre/post/comparison evaluation. Local records:
+`evidence/resource-packaging-01/clean-validation.json` and
+`evidence/resource-packaging-01/git-only-snapshot.json`.
+
+The existing `ms2-local-v2` release also verified without mutation: 20 originals,
+6 cards, 199 chunks, digest
+`7902fd94e78fde13c9be87fcebae292600300d53127d27f1fef3b0cadd203c74`.
+No source fetches or paid model calls ran. Docker is unavailable on this host;
+image build, current collection, pgvector and Compose execution remain pending.
+These checks resolve the missing tracked build-input dependency, not the deferred
+live judgment deficiencies or the external assets needed for exact frozen replay.
 
 ## MS2 pre-push checks — 19 October 2026
 

@@ -56,6 +56,47 @@ def test_freeze_is_deterministic_and_snapshot_independent_of_working_inputs(data
     assert releases.verify_release(path) == result
 
 
+def test_resource_migration_preserves_frozen_layout_bytes_and_digest(dataset, monkeypatch):
+    path, original = freeze(dataset)
+    root = dataset.parent
+    resources = root / "resources/corpus"
+    resources.mkdir(parents=True)
+    shutil.move(str(dataset / "sources.yaml"), resources / "sources.yaml")
+    shutil.move(str(dataset / "cards"), resources / "cards")
+    # The new canonical inputs must beat stale copies in default root/data.
+    (dataset / "sources.yaml").write_text("stale inventory")
+    (dataset / "cards").mkdir()
+    (dataset / "cards/stale.yaml").write_text("stale cards")
+    monkeypatch.setenv("INTERVIEWER_ROOT", str(root / "wrong-root"))
+    monkeypatch.delenv("INTERVIEWER_DATA_DIR", raising=False)
+    assert releases.freeze_release(release_id="fixture-v1", root=root) == original
+    new = releases.freeze_release(release_id="fixture-v2", root=root)
+    assert new["release_digest"] == original["release_digest"]
+    assert new["spec"] == original["spec"]
+    assert "inventory/sources.yaml" in {entry["path"] for entry in new["spec"]["files"]}
+    assert releases.verify_release(path)["manifest"] == original
+    service, summary = releases.replay_release(path, database_url="sqlite:///:memory:",
+                                               demo=True, root=root)
+    assert summary["chunks"] == len([chunk for document in releases.verify_release(path)["documents"]
+                                    for chunk in releases.chunk_document(document)])
+    assert service.root == root
+    assert service.search("prototype", "shared_knowledge")
+
+
+def test_explicit_freeze_inputs_override_canonical_resources(dataset):
+    _, original = freeze(dataset)
+    root = dataset.parent
+    resources = root / "resources/corpus"
+    (resources / "cards").mkdir(parents=True)
+    (resources / "sources.yaml").write_text("different canonical inventory")
+    (resources / "cards/operational.yaml").write_text("different canonical cards")
+    result = releases.freeze_release(
+        release_id="fixture-v1", root=root, inventory_path=dataset / "sources.yaml",
+        cards_dir=dataset / "cards",
+    )
+    assert result == original
+
+
 @pytest.mark.parametrize("relative", ["raw/HW01.html", "normalized/HW01.json", "cards/cards.yaml", "inventory/sources.yaml"])
 def test_tamper_fails_before_model_or_database_construction(dataset, monkeypatch, relative):
     path, _ = freeze(dataset)

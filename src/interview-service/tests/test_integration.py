@@ -15,7 +15,7 @@ import interviewer.api as api_module
 from interviewer.api import create_app, create_router
 from interviewer.bootstrap import build_controller
 from interviewer.configuration import Configuration
-from interviewer.paths import SOURCE_ROOT, database_location
+from interviewer.paths import SOURCE_ROOT, corpus_cards_path, database_location
 from interviewer.retrieval import RetrievalService
 
 APPLICATION = "We build industrial quotation software for machine shops."
@@ -64,8 +64,9 @@ def test_prefixed_router_owns_errors_without_changing_host(controller):
 
 def test_relocated_assets_and_separate_writable_data(tmp_path, monkeypatch):
     assets, data = tmp_path / "team/interviewer", tmp_path / "state"
-    for directory in ("config", "prompts", "data/cards"):
+    for directory in ("config", "prompts"):
         shutil.copytree(SOURCE_ROOT / directory, assets / directory)
+    shutil.copytree(corpus_cards_path(root=SOURCE_ROOT), assets / "resources/corpus/cards")
     monkeypatch.setenv("INTERVIEWER_ROOT", str(assets))
     monkeypatch.setenv("INTERVIEWER_DATA_DIR", str(data))
     monkeypatch.delenv("DATABASE_URL", raising=False)
@@ -85,6 +86,25 @@ def test_relocated_assets_and_separate_writable_data(tmp_path, monkeypatch):
     retrieval = RetrievalService("sqlite:///:memory:", data_dir=tmp_path / "override")
     assert retrieval.data_dir == tmp_path / "override"
     assert retrieval.ingest_cards()["documents"] == 6
+
+
+def test_explicit_root_bootstrap_uses_resource_cards_from_unrelated_cwd(tmp_path, monkeypatch):
+    assets = tmp_path / "component"
+    for directory in ("config", "prompts"):
+        shutil.copytree(SOURCE_ROOT / directory, assets / directory)
+    shutil.copytree(corpus_cards_path(root=SOURCE_ROOT), assets / "resources/corpus/cards")
+    # Stale local compatibility files must not shadow tracked resources.
+    (assets / "data/cards").mkdir(parents=True)
+    (assets / "data/cards/stale.yaml").write_text("invalid legacy cards")
+    monkeypatch.setenv("INTERVIEWER_ROOT", str(tmp_path / "wrong-root"))
+    monkeypatch.delenv("INTERVIEWER_DATA_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+    ctl = build_controller(root=assets, database_url="sqlite:///:memory:",
+                           mode="demo", embedding_backend="hash")
+    assert ctl.retrieval.root == assets
+    assert ctl.retrieval.data_dir == assets / "data"
+    chunks = ctl.retrieval.search("deployment reusable integration", scope="shared_knowledge")
+    assert chunks and all(chunk["original_or_derived"] == "derived" for chunk in chunks)
 
 
 @pytest.mark.parametrize("empty_static_directory", [False, True])

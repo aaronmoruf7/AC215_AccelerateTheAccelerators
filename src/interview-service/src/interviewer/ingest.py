@@ -13,7 +13,7 @@ import urllib.request
 from html import unescape
 from pathlib import Path
 
-from .paths import asset_root, data_root, database_location
+from .paths import data_root, database_location, source_inventory_path
 from .retrieval import RetrievalService, digest, utc_now
 
 
@@ -116,15 +116,15 @@ def extract_pdf(payload: bytes, source: dict) -> list[dict]:
     return sections
 
 
-def collect_sources(data_dir: Path | None = None, inventory_path: Path | None = None) -> dict:
+def collect_sources(
+    data_dir: Path | None = None, inventory_path: Path | None = None,
+    *, root: Path | str | None = None,
+) -> dict:
     """Failures are per source, persisted, and never replaced with fabricated text."""
     import yaml
 
-    data_dir = data_root(data_dir)
-    if inventory_path is None:
-        inventory_path = data_dir / "sources.yaml"
-        if not inventory_path.exists():
-            inventory_path = asset_root() / "data/sources.yaml"
+    data_dir = data_root(data_dir, root=root)
+    inventory_path = source_inventory_path(inventory_path, data_dir=data_dir, root=root)
     inventory = yaml.safe_load(inventory_path.read_text())
     sources = inventory["sources"]
     raw_dir, normalized_dir = data_dir / "raw", data_dir / "normalized"
@@ -261,10 +261,7 @@ def main() -> int:
             )
     elif not args.demo:
         raise RuntimeError("Live ingestion needs actual source snapshots; run with --collect")
-    cards_dir = args.data_dir / "cards"
-    if not cards_dir.exists():
-        cards_dir = asset_root() / "data/cards"
-    results["cards"] = retrieval.ingest_cards(cards_dir)
+    results["cards"] = retrieval.ingest_cards()
     query = "10-minute conversations over Zoom: all founders present, interviewers have read the application"
     examples = retrieval.search(query, "program_guidance", profile_id="yc_public_guidance", top_k=3)
     results["retrieval_example"] = {

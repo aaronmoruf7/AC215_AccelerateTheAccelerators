@@ -23,6 +23,14 @@ The first semantic run needs network access to download the pinned MiniLM
 weights. With those weights cached, `HF_HUB_OFFLINE=1` prevents model downloads.
 Public-source collection is a separate, explicit operation.
 
+A fresh clone includes the tracked source inventory at
+`resources/corpus/sources.yaml` and authored cards at
+`resources/corpus/cards/operational.yaml`. After dependency setup, `make demo`
+runs the scripted hash-vector/card demonstration without an inventory/card
+handoff. The current-collection container path also builds from those tracked
+inputs, then downloads originals and embedding weights as needed. Neither path
+requires the old frozen snapshot merely to build or start the basic demo.
+
 The default local release is `data/releases/ms2-local-v2.json`: 20 original
 documents, 6 labeled team-authored cards, and 199 selected chunks. Its matching
 snapshot is `data/runtime/corpus-releases/ms2-local-v2/`. The earlier v1 release
@@ -62,8 +70,9 @@ its saved retrieval version and cannot silently query the new corpus. Historical
 graphs and assessments remain readable. To continue an old interview's public
 retrieval, run the app with that interview's matching release.
 
-A source-only export intentionally does not contain downloaded documents or
-model weights. In a new checkout, choose either:
+A source-only export includes the durable inventory/cards but intentionally
+omits downloaded documents and model weights. To run the semantic frozen-release
+pipeline in a new checkout, choose either:
 
 - Restore the reviewed matching snapshot subtree with its manifest, preserving
   their paths, to replay the same release. Verify before starting the app.
@@ -75,6 +84,10 @@ For a separate writable data directory, use the Python CLI's `--data-dir` and
 explicit `--release` paths. Start the app with `INTERVIEWER_DATA_DIR` and
 `CORPUS_RELEASE_MANIFEST`. A manifest alone identifies old bytes but cannot
 recreate them. Full snapshots remain outside Git and source ZIPs by default.
+Default-root inventory/card resolution prefers `resources/corpus/`; existing
+inputs in a configured external data directory and explicit input paths remain
+supported. Legacy default `data/sources.yaml`/`data/cards/` are fallbacks when
+canonical resources are absent. See [the exact precedence](integration.md#keep-assets-and-generated-data-separate).
 
 The credential-free fallback `make demo` uses hash vectors and must be labeled
 as a wiring demonstration. `scripts/local_demo.py --demo` likewise does not
@@ -242,6 +255,9 @@ ingest command to `python -m interviewer.corpus_release replay --release ...
 matching data subtree in both containers. The app verifies/replays that release
 idempotently at startup. Share an embedding cache to avoid repeated downloads.
 Do not present this adaptation as tested until it runs on the team's setup.
+The default image's inventory and cards come from tracked `resources/corpus/`;
+no manual two-file asset copy is needed to build it. The manifest and matching
+snapshot mounts above are additional inputs only for exact frozen replay.
 
 ## Gemini/GCP stage: inputs and execution
 

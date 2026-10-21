@@ -2,6 +2,28 @@
 
 The implemented corpus uses three isolated scopes: `program_guidance`, `shared_knowledge`, and `venture_private`. Program lookups require an exact profile ID; private lookups require the current session ID. Source allowlists and sector filters are applied before returning results. General knowledge remains usable across sectors; material from another institution cannot enter the YC program scope. Public guidance supplies context for investigation and is never applicant evidence.
 
+## Tracked inputs and generated assets
+
+The source inventory is `resources/corpus/sources.yaml`; the six labeled authored
+cards are in `resources/corpus/cards/operational.yaml`. Both are tracked source
+resources and ship with a fresh clone and source handoff. Edit these files for
+future corpus versions. `data/` holds downloaded raw/normalized sources, caches,
+runtime databases, and frozen release assets; it is not the canonical location
+for new inventory or card edits.
+
+The path helpers accept explicit inventory/card paths first. Existing inputs in
+a nondefault external data directory are honored next; otherwise they use the
+asset root's canonical resources. Legacy default `data/sources.yaml` and
+`data/cards/` are supported only when the corresponding canonical resources are
+absent. This preserves older/custom deployments without letting stale default
+copies shadow tracked edits. See [integration paths](integration.md#keep-assets-and-generated-data-separate).
+
+A fresh checkout can run the scripted card demo or collect current originals.
+Exact `ms2-local-v2` replay still needs its manifest and matching frozen snapshot
+tree. Frozen snapshots retain their internal `inventory/sources.yaml` and
+`cards/operational.yaml` layout and hashes; this source-resource migration does
+not rewrite that historical corpus.
+
 ## Current expansion, 19 October 2026
 
 The current inventory, `ms2-public-v2`, contains **20 original sources and the 6 existing team-authored cards**. All 20 sources were fetched and parsed in the recorded collection. The frozen release [`ms2-local-v2`](../data/releases/ms2-local-v2.json) contains **199 selected chunks: 193 original-source chunks and 6 derived-card chunks**. Its release digest is `7902fd94e78fde13c9be87fcebae292600300d53127d27f1fef3b0cadd203c74`. It pins the snapshot bytes, source metadata, selection/chunking settings, and MiniLM model revision; source count alone does not identify the data a run used.
@@ -91,7 +113,7 @@ A separate `scripts/semantic_smoke.py` run also succeeded using the pinned MiniL
 
 ## Extraction and selection
 
-`data/sources.yaml` is the source inventory and selection configuration. Missing publication dates stay missing; month-only dates retain their precision, and collection time is separate. Ordinary HTML normalization retains section headings and text, removes navigation and scripts, and recognizes YC FAQ question/answer boundaries. YC05 has an explicit adapter for `data-page` JSON → `props.htmlContent`; missing schema or a title-only body raises an error. The baseline guide contained 5,406 substantive characters. Selected sections include interview format, progress, proposition, stage-conditional users/metrics, challenges, demos, and founder participation.
+`resources/corpus/sources.yaml` is the tracked source inventory and selection configuration. Missing publication dates stay missing; month-only dates retain their precision, and collection time is separate. Ordinary HTML normalization retains section headings and text, removes navigation and scripts, and recognizes YC FAQ question/answer boundaries. YC05 has an explicit adapter for `data-page` JSON → `props.htmlContent`; missing schema or a title-only body raises an error. The baseline guide contained 5,406 substantive characters. Selected sections include interview format, progress, proposition, stage-conditional users/metrics, challenges, demos, and founder participation.
 
 The v2 HTML extractor adds opt-in exact paragraph deduplication and minimum section lengths for Sequoia's repeated responsive layout, without rewriting the source's wording. Timestamp-window selection bounds the Poppy and Segment transcripts, retains speaker/timestamp text, and rejects a configured window with no matching turns. Source section selection and chunk caps then limit the indexed material. The Shopify page's retrospective annotations remain present with an explicit source-level warning; they have not been independently dated or separated into a reconstructed original memo. Charts and images are not silently treated as extracted numerical evidence.
 

@@ -23,10 +23,10 @@ def write(root, path, content="example"):
 def project(tmp_path):
     for path in ["pyproject.toml", "uv.lock", "README.md", ".gitignore", ".env.example",
                  "src/interviewer/controller.py", "src/interviewer/static/index.html",
-                 "config/programs/demo.yaml", "prompts/common.txt", "data/sources.yaml",
-                 "data/cards/example.yaml", "tests/test_controller.py", "scripts/run.py",
-                 "docs/integration.md", "evidence/README.md", "data/releases/ms2-local-v1.json",
-                 "data/releases/ms2-local-v2.json"]:
+                 "config/programs/demo.yaml", "prompts/common.txt", "resources/corpus/sources.yaml",
+                 "resources/corpus/cards/example.yaml", "resources/README.md",
+                 "tests/test_controller.py", "scripts/run.py",
+                 "docs/integration.md", "evidence/README.md"]:
         write(tmp_path, path)
     return tmp_path
 
@@ -39,7 +39,9 @@ def test_only_source_is_exported_with_verifiable_manifest(project):
                 "src/interviewer/__pycache__/secret.py", "src/interviewer/.env",
                 "tests/fixtures/private.json", "build/source.py",
                 "prompts/VC_Interviewer_MS2_Codex_Brief.txt", "prompts/implementation-brief.txt",
-                "data/releases/private-session.json", "data/runtime/corpus-releases/ms2-local-v1/raw/source.html"]
+                "data/releases/private-session.json", "data/runtime/corpus-releases/ms2-local-v1/raw/source.html",
+                "data/sources.yaml", "data/cards/example.yaml", "data/releases/ms2-local-v1.json",
+                "data/releases/ms2-local-v2.json", "resources/corpus/private-session.json"]
     for path in excluded:
         write(project, path, "must not leave this machine")
     result = exporter.export_handoff(project)
@@ -48,8 +50,9 @@ def test_only_source_is_exported_with_verifiable_manifest(project):
     included = {entry["path"] for entry in manifest["files"]}
     assert not included.intersection(excluded)
     assert {"src/interviewer/controller.py", ".env.example", "evidence/README.md"} <= included
-    assert "data/releases/ms2-local-v1.json" in included
-    assert "data/releases/ms2-local-v2.json" in included
+    assert {"resources/corpus/sources.yaml", "resources/corpus/cards/example.yaml",
+            "resources/README.md"} <= included
+    assert not any(path.startswith("data/") for path in included)
     for entry in manifest["files"]:
         payload = (tree / entry["path"]).read_bytes()
         assert len(payload) == entry["bytes"]
@@ -65,6 +68,8 @@ def test_headless_omits_static_assets_but_preserves_reusable_api(project):
     result = exporter.export_handoff(project, name="headless", headless=True)
     tree = Path(result["directory"])
     assert (tree / "src/interviewer/api.py").is_file()
+    assert (tree / "resources/corpus/sources.yaml").is_file()
+    assert (tree / "resources/corpus/cards/example.yaml").is_file()
     assert not (tree / "src/interviewer/static").exists()
     assert result["mode"] == "headless"
 
@@ -101,7 +106,8 @@ def test_existing_outputs_are_never_overwritten(project, existing):
 
 
 @pytest.mark.parametrize("path", ["src/interviewer/linked.py", "src/interviewer/linked", "dist", ".env.example",
-                                  "AGENTS.md", "tests/view_dimensions_browser.cjs"])
+                                  "AGENTS.md", "tests/view_dimensions_browser.cjs",
+                                  "resources/corpus/sources.yaml"])
 def test_symlinks_are_rejected(project, path, tmp_path_factory):
     external = tmp_path_factory.mktemp("external")
     write(external, "secret.py", "private")

@@ -26,17 +26,17 @@ DOC_FILES = {
     "full-live-preparation-walkthrough.md",
     "post-ms2-backlog.md",
     "ms2-demo-checklist.md",
+    "team-integration.md",
 }
 DIRECTORY_RULES = {
     "src/interviewer": {".py", ".html", ".css", ".js"},
     "config": {".yaml", ".yml"},
     "prompts": {".txt"},
-    "data/cards": {".yaml", ".yml"},
+    "resources/corpus": {".yaml", ".yml"},
     "scripts": {".py", ".cjs"},
     "tests": {".py"},
 }
-EXTRA_FILES = {"data/sources.yaml", "data/releases/ms2-local-v1.json",
-               "data/releases/ms2-local-v2.json", "evidence/README.md",
+EXTRA_FILES = {"resources/README.md", "evidence/README.md",
                "tests/view_dimensions_browser.cjs"}
 EXCLUDED_DIR_NAMES = {
     "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".git",

@@ -13,8 +13,7 @@ COPY src ./src
 COPY config ./config
 COPY prompts ./prompts
 COPY scripts ./scripts
-COPY data/sources.yaml ./data/sources.yaml
-COPY data/cards ./data/cards
+COPY resources ./resources
 RUN if [ "$WITH_GOOGLE" = "true" ]; then \
       uv sync --frozen --no-dev --extra postgres --extra embeddings --extra google; \
     else uv sync --frozen --no-dev --extra postgres --extra embeddings; fi

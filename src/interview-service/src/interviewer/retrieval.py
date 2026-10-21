@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 
-from .paths import asset_root, data_root
+from .paths import asset_root, corpus_cards_path, data_root
 from .storage import sqlite_path
 
 SCOPES = {"program_guidance", "shared_knowledge", "venture_private"}
@@ -159,9 +159,11 @@ def chunk_document(document: dict, words_per_chunk: int = 220) -> list[dict]:
 
 class RetrievalService:
     def __init__(
-        self, database_url: str, embedding_backend: str = "hash", data_dir: Path | None = None
+        self, database_url: str, embedding_backend: str = "hash", data_dir: Path | None = None,
+        *, root: Path | str | None = None,
     ):
-        self.data_dir = data_root(data_dir)
+        self.root = asset_root(root)
+        self.data_dir = data_root(data_dir, root=self.root)
         self.database_url = database_url
         self.corpus_release_id: str | None = None
         self.corpus_release_digest: str | None = None
@@ -401,13 +403,13 @@ class RetrievalService:
             documents, corpus_version=documents[0].get("corpus_version", "ms2-public-v1")
         )
 
-    def ingest_cards(self, cards_dir: Path | None = None) -> dict:
+    def ingest_cards(self, cards_dir: Path | str | None = None) -> dict:
         import yaml
 
-        if cards_dir is None:
-            cards_dir = self.data_dir / "cards"
-            if not cards_dir.exists():
-                cards_dir = asset_root() / "data/cards"
+        explicit = cards_dir is not None
+        cards_dir = corpus_cards_path(cards_dir, data_dir=self.data_dir, root=self.root)
+        if explicit and not cards_dir.is_dir():
+            raise FileNotFoundError(f"Explicit cards directory is missing: {cards_dir}")
         documents = []
         for path in sorted(cards_dir.glob("*.yaml")):
             loaded = yaml.safe_load(path.read_text())

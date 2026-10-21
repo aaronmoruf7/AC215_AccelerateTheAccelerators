@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from .paths import asset_root, data_root
+from .paths import corpus_cards_path, data_root, source_inventory_path
 from .retrieval import (
     CHUNKING,
     DEFAULT_EMBEDDING_MODEL,
@@ -191,22 +191,13 @@ def freeze_release(
     *, release_id: str, data_dir: Path | str | None = None,
     manifest_path: Path | str | None = None, inventory_path: Path | str | None = None,
     cards_dir: Path | str | None = None,
+    root: Path | str | None = None,
 ) -> dict:
     """Freeze existing inputs; never fetch or overwrite an existing changed release."""
     _identity(release_id)
-    base = data_root(data_dir)
-    if inventory_path is None:
-        inventory_path = base / "sources.yaml"
-        if not inventory_path.exists():
-            inventory_path = asset_root() / "data/sources.yaml"
-    else:
-        inventory_path = Path(inventory_path)
-    if cards_dir is None:
-        cards_dir = base / "cards"
-        if not cards_dir.exists():
-            cards_dir = asset_root() / "data/cards"
-    else:
-        cards_dir = Path(cards_dir)
+    base = data_root(data_dir, root=root)
+    inventory_path = source_inventory_path(inventory_path, data_dir=base, root=root)
+    cards_dir = corpus_cards_path(cards_dir, data_dir=base, root=root)
     if not cards_dir.is_dir():
         raise ReleaseError("Required local cards directory is missing")
     payloads = {"inventory/sources.yaml": _regular(inventory_path)}
@@ -258,6 +249,7 @@ def freeze_release(
 def replay_release(
     manifest_path: Path | str, *, database_url: str,
     data_dir: Path | str | None = None, demo: bool = False,
+    root: Path | str | None = None,
 ) -> tuple[RetrievalService, dict]:
     """Verify frozen bytes, index their release namespace, and pin public searches."""
     verified = verify_release(manifest_path, data_dir=data_dir)
@@ -268,7 +260,8 @@ def replay_release(
                       os.getenv("EMBEDDING_REVISION", DEFAULT_EMBEDDING_REVISION))
         if configured != (expected["model"], expected["revision"]):
             raise ReleaseError("Configured embedding model/revision differs from the frozen release")
-    retrieval = RetrievalService(database_url, "hash" if demo else "sentence_transformers", data_dir)
+    retrieval = RetrievalService(database_url, "hash" if demo else "sentence_transformers",
+                                 data_dir, root=root)
     if not demo and (retrieval.embedding.model_id != f"{expected['model']}@{expected['revision']}"
                      or retrieval.embedding.dimension != expected["dimension"]):
         raise ReleaseError("Loaded embedding model differs from the frozen release")

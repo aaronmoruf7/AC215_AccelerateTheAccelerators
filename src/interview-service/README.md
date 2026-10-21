@@ -15,13 +15,20 @@ same release in the app. These commands require the matching local snapshots
 and embedding setup described in the runbook; source-only ZIPs omit downloaded
 data. Container/VM execution remains the teammate's stage.
 
-**Team checkout setup:** first read [team integration preparation](docs/team-integration.md).
-This Git candidate excludes every `data/` and `evidence/` file. Provision the
-approved inventory/cards and any pinned corpus snapshots outside Git before
-running the commands below; a fresh clone alone cannot build the current image
-or reproduce corpus retrieval. Generated evidence links refer to retained local
-artifacts and will be absent from a fresh clone. The component uses port **8002**
-and does not modify the team's shared Compose stack.
+The source inventory and six authored cards are tracked at
+`resources/corpus/sources.yaml` and `resources/corpus/cards/operational.yaml`.
+A fresh clone includes these inputs for the basic scripted demo and the
+current-source collection/container path; no separate two-file handoff is
+needed. Downloaded originals, model caches, session databases and frozen corpus
+assets remain under ignored `data/`. Replaying `ms2-local-v2` still requires its
+matching manifest and snapshot tree. Current collection fetches current source
+bytes; freeze them under a new release ID for reproducible replay.
+
+**Team checkout setup:** read [team integration preparation](docs/team-integration.md).
+Tracked `resources/corpus/` inputs now ship with this component. Generated evidence
+and downloaded/frozen assets remain outside Git; historical evidence links refer
+to retained local runs. The component uses port **8002**. The team owner can enable
+the root Compose include after PR #5 is merged and verify the combined stack.
 
 For your team's workflow, start with the [integration and trimming guide](docs/integration.md).
 Contributors and coding assistants can use [AGENTS.md](AGENTS.md) for the module
@@ -54,7 +61,7 @@ uv sync --frozen
 make demo PORT=8002
 ```
 
-Open [localhost:8002](http://localhost:8002). No API key or Docker is required for this path. It uses SQLite, deterministic token-hash vectors, and explicitly labeled scripted interview rules. After the approved asset sidecars are provisioned, this path indexes six project-authored cards. The team Git checkout does not contain those cards. Previously collected source snapshots are also indexed when present; missing originals are not invented.
+Open [localhost:8002](http://localhost:8002). No API key or Docker is required for this path. It uses SQLite, deterministic token-hash vectors, and explicitly labeled scripted interview rules. A fresh checkout indexes the six project-authored cards from tracked `resources/corpus/cards/`. Previously collected source snapshots are also indexed when present; missing originals are not invented.
 
 1. Select a profile and a synthetic example, or paste a proposition. Optional team, sector and stage are separate inputs.
 2. Choose **Prepare**, view the pre-interview assessment once ready, then **Start**. The materials-only assessment stays fixed; preparation does not consume interview time.
@@ -122,6 +129,13 @@ After collecting sources, use `make demo-semantic` to run the same no-key interv
 
 ## Collect and inspect actual sources
 
+Edit `resources/corpus/sources.yaml` to version the source selection, and
+`resources/corpus/cards/operational.yaml` to version the separately labeled
+authored cards. Collection writes downloaded/normalized outputs to `data/`.
+Default-root resolution prefers tracked resources over legacy copies in `data/`;
+explicit paths and existing inputs in a configured external data directory remain
+supported. See [path resolution](docs/integration.md#keep-assets-and-generated-data-separate).
+
 ```sh
 make collect       # Fetch public originals, normalize/chunk, index with demo vectors.
 make evidence      # Write synthetic interview traces and query-to-context examples.
@@ -157,13 +171,17 @@ overstatement and premature closure, so execution success is not interview-quali
 validation. See [verification](docs/verification.md) for the separate RAG result,
 retained failed attempts and remaining deployment checks.
 
-The component Compose commands below must run from `src/interview-service`
-after external asset provisioning. Its default host binding is
-`127.0.0.1:${INTERVIEWER_PORT:-8002}:8000`; override `INTERVIEWER_PORT` only when
-needed. The shared team Compose file is unchanged. Docker/Compose execution has
-not yet been verified in this environment.
+Run the component Compose commands below from `src/interview-service`; no manual
+inventory/card transfer is needed. Its default host binding is
+`127.0.0.1:${INTERVIEWER_PORT:-8002}:8000`. Docker/Compose execution still needs
+verification on the teammate's host.
 
 The supplied Compose configuration has exactly three services: **db** (PostgreSQL/pgvector), **ingest** (one-shot collection and indexing), and **app** (FastAPI/UI and orchestration). The app waits for database health and successful ingestion. Compose uses real SentenceTransformers embeddings even when interview mode is the scripted demo.
+
+The image builds from the tracked `resources/corpus/` inputs. A clean clone does
+not need manually supplied inventory/cards; package installation, embedding
+weights and current source collection still need network access or prepared
+caches. Exact frozen-release replay is a separate provisioning choice.
 
 Linux uses PyTorch's explicit CPU wheel index in the lockfile to avoid downloading unnecessary CUDA libraries. This follows the [uv PyTorch integration guidance](https://docs.astral.sh/uv/guides/integration/pytorch/).
 

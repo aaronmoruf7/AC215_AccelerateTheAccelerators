@@ -19,7 +19,7 @@ outside the source tree.
 | `graph_view.py`, `evolution.py`, `static/graph.js`, `static/evolution.js` | Displaying hypothesis/evidence relationships and changes at saved stages | Read-only `controller.graph` / `controller.evolution` and corresponding APIs; drop the UI while retaining JSON, preserve complete revision history |
 | `evaluation.py`, `evaluation_history.py` | Keeping qualitative pre/post venture assessments and comparison | Pure `build_evaluation` / `compare_evaluations` and read-only legacy reconstruction; preserve prepared and completed snapshot boundaries |
 | `storage.py` | Using SQLite or PostgreSQL persistence | Inject the `Storage` interface; retain compare-and-swap revisions and per-session serialization |
-| `retrieval.py`, `ingest.py`, `data/sources.yaml`, `data/cards/` | Using this corpus pipeline | Inject `RetrievalPort` for a team index; preserve program/session filters, source IDs and provenance |
+| `retrieval.py`, `ingest.py`, `resources/corpus/sources.yaml`, `resources/corpus/cards/` | Using this corpus pipeline | Inject `RetrievalPort` for a team index; preserve program/session filters, source IDs and provenance |
 | `corpus_release.py`, `scripts/rag_demo.py` | Replaying exact source bytes and demonstrating retrieval | Explicit release manifest + matching ignored snapshot; same release on ingestion and app |
 | `bootstrap.py` | Using the default adapter wiring | `build_controller(...)`; construct `InterviewController` directly for custom adapters |
 | `investigation.py`, `investigation_models.py`, `investigation_provider.py` | Using Gemini to choose research, graph refinement and questions | Opt in with `investigation_v1`; retain durable stages, pending proposal isolation and review gates; see [investigation guide](investigation.md) |
@@ -42,10 +42,13 @@ demo provider, tests, dependencies and deployment files for deliberate trimming.
 
 ## Keep assets and generated data separate
 
-The asset root contains `config/`, `prompts/`, and `data/cards/`. The writable data
-directory holds normalized/raw sources, reports and default local state. Model
-weight caches use `SENTENCE_TRANSFORMERS_HOME` and `HF_HOME` separately.
-Pass these paths explicitly when embedding:
+The asset root contains tracked `config/`, `prompts/`, and `resources/corpus/`.
+The durable corpus inputs are `resources/corpus/sources.yaml` and
+`resources/corpus/cards/operational.yaml`; a fresh clone includes both. The
+writable data directory holds normalized/raw downloads, reports, frozen release
+assets and default local state. Model weight caches use
+`SENTENCE_TRANSFORMERS_HOME` and `HF_HOME` separately.
+Pass the asset and writable-data roots explicitly when embedding:
 
 ```python
 from pathlib import Path
@@ -66,6 +69,23 @@ environment settings are `INTERVIEWER_ROOT`, `INTERVIEWER_DATA_DIR`, and
 `DATABASE_URL`; explicit arguments take precedence. Live mode requires its API
 credentials and real embeddings. The default factory does not fetch public
 sources or call an LLM during construction.
+
+`source_inventory_path(inventory_path=None, *, data_dir=None, root=None)` and
+`corpus_cards_path(cards_dir=None, *, data_dir=None, root=None)` share this
+precedence:
+
+1. An explicit inventory or cards path.
+2. Existing `sources.yaml` or `cards/` inputs in a configured nondefault external
+   data directory.
+3. The asset root's tracked `resources/corpus/sources.yaml` or
+   `resources/corpus/cards/`.
+4. Legacy default `data/sources.yaml` or `data/cards/` when canonical resources
+   are absent.
+
+Thus stale copies in the default writable directory do not override tracked
+resources, while explicit inputs and older/custom asset layouts remain usable.
+Changing `data_dir` still directs generated outputs there. These helpers do not
+replace the exact inventory/cards saved inside a frozen release snapshot.
 
 An editable subproject installation preserves this layout:
 
@@ -296,8 +316,8 @@ never overwritten; choose a new name for another export. Symlinks in selected
 source paths or the output path cause a visible failure. Copy either the tree or
 archive into the team's repository as a subproject, then pass its asset root.
 
-The allowlist includes project Python, configuration, prompts, source inventory,
-cards, selected documentation, tests, lockfile, and deployment files. It excludes
+The allowlist includes project Python, configuration, prompts, the tracked
+`resources/corpus/` inventory/cards, selected documentation, tests, lockfile, and deployment files. It excludes
 `.git`, real `.env` files, downloaded documents, model caches, databases,
 generated reports/evidence, and the user's implementation brief. `.env.example`
 is included as the reviewed configuration template. This is path filtering, not
@@ -324,9 +344,12 @@ uv run --frozen pytest -q
 uv run --frozen ruff check src tests scripts
 ```
 
-Public-source retrieval requires collection in the new environment; downloaded
-corpus content is intentionally local. An offline demo can run using the labeled
-team cards, with missing source context visible. See `docs/corpus.md` for collection
+Public-source retrieval requires collection or provisioned snapshots in the new
+environment; downloaded corpus content is intentionally local. A fresh clone or
+source export can build the current-collection container and run the scripted
+demo from tracked cards without a separate inventory/card handoff. An offline
+card demo leaves missing original-source context visible. Exact frozen replay
+still requires the matching manifest/snapshot. See `docs/corpus.md` for collection
 commands. See `evidence/README.md` for opt-in sharing of reviewed run outputs.
 
 ## Add to Git when the team is ready

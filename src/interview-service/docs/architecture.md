@@ -132,6 +132,16 @@ projection layer can be reused directly from Python or through the headless API.
 
 `RetrievalService` exposes private ingestion and scoped search. `EmbeddingBackend` supplies a model identity/revision, dimension, mode and `embed(texts)`. The same embedding space is used for documents and queries. SQLite exact cosine search and PostgreSQL/pgvector implement the same retrieval semantics. The small corpus does not require an approximate-nearest-neighbor index. Scope, approved program sources and private session IDs constrain retrieval before results reach planning.
 
+Durable corpus configuration is versioned with the source at
+`resources/corpus/sources.yaml` and `resources/corpus/cards/operational.yaml`.
+`paths.source_inventory_path` and `paths.corpus_cards_path` resolve these inputs
+separately from writable `data/`: explicit paths win, existing nondefault
+external-data inputs remain supported, canonical resources precede legacy
+default-data fallbacks. Downloads, vectors, sessions and frozen snapshots stay
+outside the tracked resource tree. A fresh checkout can build and run the
+scripted/current-collection path; exact release replay additionally requires the
+matching frozen assets. See [integration paths](integration.md#keep-assets-and-generated-data-separate).
+
 `Storage` exposes `create`, `get`, `save`, `history`, and `session_lock`. Each save compares the expected revision and writes a history snapshot. SQLite uses a file lock per session; PostgreSQL uses a session advisory lock. Serialization can span external work, but database transactions do not remain open while model requests run. This isolates sessions, not authenticated users.
 
 The UI is static HTML/CSS/JavaScript served by FastAPI, with no frontend build service. It submits explicit revision-aware actions and stable client message IDs. Founder and reviewer views share the API state but present different detail. Untrusted text is rendered as text, and source links are restricted to HTTP(S).
@@ -148,7 +158,7 @@ Configuration is validated at startup. Each new session stores full profile, pol
 
 1. Add a versioned YAML file under `config/programs/` with unique criterion IDs, definitions, canonical condition mappings, provenance, exact priority ordering, duration/turn limits, approved sources and output schema.
 2. Separate official statements, team operationalizations and any operator-supplied mandate. Keep eligibility distinct from aspirational criteria. Do not claim hidden institutional weights.
-3. Add appropriate original sources to `data/sources.yaml` and collect them. Explicitly label derived cards and keep another institution's guidance out of the profile's program scope.
+3. Add appropriate original sources to `resources/corpus/sources.yaml` and collect them. Version derived cards under `resources/corpus/cards/`, explicitly label them, and keep another institution's guidance out of the profile's program scope.
 4. Verify configuration validation, candidate references, source boundaries, profile-specific priorities and reprojection of an unchanged canonical transcript. Create a new session to use the new profile version.
 
 The controller needs no new orchestrator for another profile. The current scripted demo only covers the two shipped profiles and a few sector mechanisms; a new profile requires suitable scripted fixtures or live/human evaluation rather than assuming the simulator understands it.

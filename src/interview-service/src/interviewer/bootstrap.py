@@ -44,12 +44,14 @@ def build_controller(
         from .corpus_release import replay_release
 
         retrieval, _ = replay_release(
-            Path(release), database_url=url, data_dir=data_dir, demo=backend == "hash"
+            Path(release), database_url=url, data_dir=data_dir, demo=backend == "hash",
+            root=config.root,
         )
     else:
-        retrieval = RetrievalService(url, embedding_backend=backend, data_dir=data_dir)
+        retrieval = RetrievalService(url, embedding_backend=backend, data_dir=data_dir,
+                                     root=config.root)
     if mode == "demo" and not release:
-        retrieval.ingest_cards(config.root / "data/cards")
+        retrieval.ingest_cards()
         if any((data_dir / "normalized").glob("*.json")):
             retrieval.ingest_snapshots()
     return InterviewController(create_store(url), retrieval, config, create_provider, mode,

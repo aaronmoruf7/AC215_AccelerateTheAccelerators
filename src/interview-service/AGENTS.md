@@ -40,6 +40,17 @@ Paths in the table after the first entry are relative to `src/interviewer/`.
 Keep the import package `interviewer` stable. A descriptive outer component name
 does not require renaming every Python import or serialized contract.
 
+Durable corpus inputs live at component-root paths
+`resources/corpus/sources.yaml` and `resources/corpus/cards/operational.yaml`.
+Edit and version these tracked files; do not put new source configuration in
+ignored `data/`. The path helpers prefer explicit inputs, then existing inputs in
+a nondefault external data directory, then canonical resources. Legacy default
+`data/sources.yaml` and `data/cards/` are fallbacks only when canonical resources
+are absent. Preserve explicit/custom-root compatibility when changing resolution.
+Downloaded sources, caches, databases and frozen release assets remain generated
+or externally provisioned data. Never rewrite a frozen snapshot to match a source
+edit; collect and freeze a new release instead.
+
 ## Preserve these boundaries
 
 - Persist the exact applicant answer before inference. Claims retain exact quotes

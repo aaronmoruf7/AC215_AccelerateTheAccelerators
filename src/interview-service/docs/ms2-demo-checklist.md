@@ -1,6 +1,6 @@
 # MS2 demonstration and integration checklist
 
-Prepared 19 October 2026 (America/New_York). This checklist separates checks
+Updated 20 October 2026 (America/New_York). This checklist separates checks
 executed locally from teammate-reported environment setup and integration work
 still awaiting execution. It does not claim a complete live Gemini interview.
 
@@ -11,14 +11,14 @@ still awaiting execution. It does not claim a complete live Gemini interview.
 | Part 1: team repository | Course-template repository, `milestone2` branch, team Git and folder rules | Add `src/interview-service` on its own reviewed branch; retain package name `interviewer`. |
 | Part 2: container environments | Team setup guide reports working Docker examples on a laptop and `ac215-dev` in `ac215-aaron` | Those hosts can build and run this component's application, ingestion and pgvector containers. The component stack still needs to be executed there. |
 | Interview application | UI/API, RAG, evidence graph, scripted demo, optional Gemini investigation and pre/post evaluation | Supply the working application workload, source contracts, examples and local checks. |
-| Shared integration | Approved asset delivery, selected Compose stack, persistence and service access | Agree on the asset version/location, run the component stack and capture actual results. |
+| Shared integration | Tracked source inputs, selected Compose stack, persistence and service access | Select current collection or externally provisioned frozen replay, run the component stack and capture actual results. |
 
 ```mermaid
 flowchart LR
     R[Team milestone2 repository] --> C[src/interview-service]
     H[Teammate Docker laptop or GCP VM] --> S[Component Compose project]
     C --> S
-    A[Approved versioned assets] --> I[Ingestion]
+    A[Tracked inputs or external frozen release] --> I[Ingestion]
     S --> I
     I --> D[(PostgreSQL + pgvector)]
     D <--> W[Interview API and UI]
@@ -28,16 +28,16 @@ flowchart LR
 
 Recommended MS2 boundary: run the component's existing three-service Compose
 project independently on the teammate's Docker host, using port 8002 in the team
-checkout. This avoids changing the shared root stack while its services are
-still placeholders. A later team gateway can call the API or mount
+checkout. The team owner can enable the root Compose include after the component
+PR merges, or retain the standalone stack. A later team gateway can call the API or mount
 `create_router(controller)`; the standalone UI is optional.
 
-At the inspected team base `6fc61467a599d134269aef27d8a8241c1a941065`, the root
-Compose file references an API Dockerfile that is absent and an `src/mcp-server`
-directory that does not exist; the placeholder is named `src/mcp-service`.
-Its ordinary PostgreSQL and Chroma are not interchangeable with this component's
-pgvector adapter. Do not describe that root template as the executed interview
-pipeline. Recheck these observations if the teammate updates the base.
+At the updated team base `a424722`, root Compose defines the team's ML pipeline
+and leaves `src/interview-service/compose.yaml` as a commented include pending
+PR #5. After merging, the environment owner can enable that include and verify
+the combined stack. This source configuration is not evidence that the interview
+containers have run. Recheck the actual team base and service configuration at
+integration time; retain this component's pgvector adapter and data boundaries.
 
 ## Acceptance checklist
 
@@ -48,8 +48,9 @@ applicable** as distinct statuses. Link the actual evidence when completing a ro
 |---|---|---|
 | Repository and graded branch | Local contribution branch based on the inspected `milestone2`; no direct graded-branch change | Publish the contribution branch as a draft PR; teammate review and integration evidence are required before merging into `milestone2`. |
 | Docker environment on laptop/VM | Reported in the team's `docs/environment-setup.md`; not re-executed by this check | Environment owner supplies setup screenshots/logs and verifies Compose v2 availability. |
-| Dependency reproducibility | Verified locally: new empty-cache Python 3.10.14 environment installed all locked extras/dev dependencies; 639 tests, Ruff, dependency consistency and offline lock checks passed | Evidence: `evidence/prepush-ms2-02/validation-summary.json`. Tests still used approved local asset sidecars; this is not a container pass. |
-| Approved asset delivery | Pending. Team Git candidate excludes all data/evidence; no DVC pointers/configuration are currently present | Data/environment owner agrees on the bucket/DVC or other approved versioned delivery mechanism. |
+| Dependency reproducibility | Verified locally before the resource migration: new empty-cache Python 3.10.14 environment installed all locked extras/dev dependencies; 639 tests, Ruff, dependency consistency and offline lock checks passed | Evidence: `evidence/prepush-ms2-02/validation-summary.json`. That recorded run used local asset sidecars; this is not a container pass. Recheck the migrated clean-checkout path separately. |
+| Git-only resource packaging | Verified locally after migration: an archived Git tree without component `data/` or `evidence/` passed 652 tests, Ruff and offline lock checks using the existing locked environment | Evidence: `evidence/resource-packaging-01/clean-validation.json`. Includes Docker COPY-input and isolated scripted-flow regressions; actual Docker execution remains pending. |
+| Durable inputs and frozen asset delivery | Inventory/cards are tracked under `resources/corpus/`; generated/downloaded/frozen assets and evidence remain outside Git. Exact frozen replay still needs approved asset delivery; no DVC pointers/configuration are currently present | Use tracked inputs for the fresh demo/current collection. Data/environment owner supplies the matching manifest/snapshot through an approved versioned mechanism when exact replay is required. |
 | Collection, chunking and semantic retrieval | Fresh local-stage proof passed: 20 originals + 6 cards, 199 chunks; 3 RAG examples and 10 corpus checks | Show `rag.json`, chunk/source identity, query and returned context. Local SQLite evidence does not establish pgvector execution. |
 | One-command container pipeline | Component Compose defines healthy database → successful ingestion → app startup; execution pending | Environment/component owners run the chosen data mode below and capture actual logs/health. |
 | Data version for each component | Frozen release manifest and embedding revision exist locally; stock Compose instead collects current originals | Explicitly choose frozen replay or current collection and record the actual version/hashes used by ingest and app. |
@@ -74,8 +75,9 @@ cache settings. See `prepush-proof.json` for exact records and limits.
 
 ## Run the local proof without paid model calls
 
-Run from the component directory after provisioning the approved assets and
-the pinned embedding model. The output directory must be new:
+Run from the component directory after provisioning the matching frozen release
+manifest/snapshot and the pinned embedding model. Tracked inventory/cards alone
+do not reproduce those historical downloaded bytes. The output directory must be new:
 
 ```bash
 uv sync --frozen --extra embeddings
@@ -103,10 +105,13 @@ It is separate from the existing local live-history server on port 8003.
 
 ## Container handoff: choose and record the data mode
 
-Prerequisites are Docker with Compose v2, a new component checkout, approved
-assets placed under ignored `data/`, and network/cache access for locked packages
-and embedding weights. The current Dockerfile requires `data/sources.yaml` and
-`data/cards/` at build time. A clean Git clone alone does not provide them.
+Prerequisites are Docker with Compose v2, a new component checkout, and
+network/cache access for locked packages and embedding weights. The tracked
+`resources/corpus/sources.yaml` and `resources/corpus/cards/operational.yaml`
+provide the image's durable corpus inputs. A clean clone can build this path
+without a manual inventory/card handoff; downloaded sources and runtime outputs
+remain under ignored `data/` or container volumes. Exact frozen replay needs the
+additional assets in Option B.
 
 ### Option A: existing current-collection stack
 
@@ -133,8 +138,8 @@ may have changed since the frozen local release.
 ### Option B: reproduce the frozen local release
 
 Provision `data/releases/ms2-local-v2.json` and its exact matching
-`data/runtime/corpus-releases/ms2-local-v2/` tree, plus the Docker build assets
-above. The component owner and environment owner should prepare a component-local
+`data/runtime/corpus-releases/ms2-local-v2/` tree; these frozen assets are separate
+from the tracked current inventory/cards. The component owner and environment owner should prepare a component-local
 override that:
 
 1. Mounts that manifest and snapshot tree into both ingest and app, at the paths
