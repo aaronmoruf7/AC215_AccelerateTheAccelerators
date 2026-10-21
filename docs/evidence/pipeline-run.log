@@ -1,136 +1,29 @@
- Image accelerate-the-accelerators-model-training Building 
- Image accelerate-the-accelerators-data-processor Building 
-#1 [internal] load local bake definitions
-#1 reading from stdin 1.34kB done
-#1 DONE 0.0s
-
-#2 [model-training internal] load build definition from Dockerfile
-#2 transferring dockerfile: 329B done
-#2 DONE 0.0s
-
-#3 [data-processor internal] load build definition from Dockerfile
-#3 transferring dockerfile: 482B done
-#3 DONE 0.0s
-
-#4 [data-processor internal] load metadata for docker.io/library/python:3.12-slim
-#4 DONE 0.0s
-
-#5 [data-processor internal] load metadata for ghcr.io/astral-sh/uv:0.5.11
-#5 DONE 0.7s
-
-#6 [model-training internal] load .dockerignore
-#6 transferring context: 2B done
-#6 DONE 0.0s
-
-#7 [data-processor internal] load .dockerignore
-#7 transferring context: 2B done
-#7 DONE 0.0s
-
-#8 [data-processor] FROM ghcr.io/astral-sh/uv:0.5.11@sha256:0ac957607303916420297a4c9c213bb33fbd3c888f9cd7f4f7273596ebf42b85
-#8 DONE 0.0s
-
-#9 [data-processor stage-0 1/6] FROM docker.io/library/python:3.12-slim
-#9 DONE 0.0s
-
-#10 [model-training internal] load build context
-#10 transferring context: 5.73kB done
-#10 DONE 0.0s
-
-#11 [model-training stage-0 5/6] RUN uv pip install --system --no-cache -r pyproject.toml
-#11 CACHED
-
-#12 [model-training stage-0 4/6] COPY pyproject.toml .
-#12 CACHED
-
-#13 [model-training stage-0 6/6] COPY train.py .
-#13 CACHED
-
-#14 [data-processor internal] load build context
-#14 transferring context: 7.66kB done
-#14 DONE 0.0s
-
-#15 [data-processor stage-0 2/6] COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
-#15 CACHED
-
-#16 [model-training stage-0 3/6] WORKDIR /app
-#16 CACHED
-
-#17 [model-training] exporting to image
-#17 exporting layers done
-#17 writing image sha256:ab980dfc9cfd249abd9a9be72f784ea94704f8aa1e53ef04b9fe4233d2ac25d1 done
-#17 naming to docker.io/library/accelerate-the-accelerators-model-training done
-#17 DONE 0.0s
-
-#18 [data-processor stage-0 4/6] COPY pyproject.toml .
-#18 DONE 0.0s
-
-#19 [model-training] resolving provenance for metadata file
-#19 DONE 0.0s
-
-#20 [data-processor stage-0 5/6] RUN uv pip install --system --no-cache -r pyproject.toml
-#20 0.457 Using Python 3.12.15 environment at: /usr/local
-#20 1.263 Resolved 28 packages in 804ms
-#20 4.316 Prepared 28 packages in 3.05s
-#20 4.356 Installed 28 packages in 39ms
-#20 4.356  + certifi==2026.10.19
-#20 4.356  + cffi==2.1.1
-#20 4.356  + charset-normalizer==3.5.2
-#20 4.356  + cryptography==50.0.2
-#20 4.356  + et-xmlfile==2.0.0
-#20 4.356  + google-api-core==2.42.0
-#20 4.356  + google-auth==2.62.0
-#20 4.356  + google-cloud-core==2.8.0
-#20 4.356  + google-cloud-storage==3.17.1
-#20 4.356  + google-crc32c==1.9.0
-#20 4.356  + google-resumable-media==2.11.0
-#20 4.356  + googleapis-common-protos==1.75.5
-#20 4.356  + idna==3.20
-#20 4.356  + numpy==2.5.4
-#20 4.356  + openpyxl==3.1.5
-#20 4.356  + opentelemetry-api==1.45.1
-#20 4.356  + pandas==3.0.6
-#20 4.356  + proto-plus==1.29.0
-#20 4.356  + protobuf==7.36.2
-#20 4.356  + pyarrow==26.0.0
-#20 4.356  + pyasn1==0.6.4
-#20 4.356  + pyasn1-modules==0.4.2
-#20 4.356  + pycparser==3.11
-#20 4.356  + python-dateutil==2.9.0.post0
-#20 4.356  + requests==2.34.2
-#20 4.356  + six==1.17.0
-#20 4.356  + typing-extensions==4.16.0
-#20 4.356  + urllib3==2.8.0
-#20 DONE 4.9s
-
-#21 [data-processor stage-0 6/6] COPY process.py .
-#21 DONE 0.0s
-
-#22 [data-processor] exporting to image
-#22 exporting layers
-#22 exporting layers 1.3s done
-#22 writing image sha256:f482c30966473bde794a3f8e59e328169953212e5b55f486837952048948b50c done
-#22 naming to docker.io/library/accelerate-the-accelerators-data-processor done
-#22 DONE 1.4s
-
-#23 [data-processor] resolving provenance for metadata file
-#23 DONE 0.0s
- Image accelerate-the-accelerators-data-processor Built 
- Image accelerate-the-accelerators-model-training Built 
- Network accelerate-the-accelerators_default Creating 
- Network accelerate-the-accelerators_default Creating 
- Network accelerate-the-accelerators_default Created 
- Network accelerate-the-accelerators_default Created 
- Container accelerate-the-accelerators-data-processor-1 Creating 
- Container accelerate-the-accelerators-data-processor-1 Created 
- Container accelerate-the-accelerators-model-training-1 Creating 
- Container accelerate-the-accelerators-model-training-1 Created 
-Attaching to data-processor-1, model-training-1
- Container accelerate-the-accelerators-data-processor-1 Starting 
- Container accelerate-the-accelerators-data-processor-1 Started 
- Container accelerate-the-accelerators-data-processor-1 Waiting 
+data-collector-1  | downloading gs://ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx (27.1 MB)
+data-collector-1  | wrote /data/raw/GALI_External_DataRelease_2020.xlsx
+app-1             | INFO:     Started server process [1]
+ingest-1          | {"source_id": "YC01", "status": "parsed", "characters": 12563, "error": null}
+ingest-1          | {"source_id": "YC02", "status": "parsed", "characters": 10569, "error": null}
+ingest-1          | {"source_id": "YC04", "status": "parsed", "characters": 11295, "error": null}
+ingest-1          | {"source_id": "YC05", "status": "parsed", "characters": 5406, "error": null}
 data-processor-1  | reading /data/raw/GALI_External_DataRelease_2020.xlsx
 data-processor-1  |   23,364 rows x 605 columns
 data-processor-1  | labellable (answered follow-up): 9,567 of 23,364
+app-1             | INFO:     Waiting for application startup.
+db-1              | The files belonging to this database system will be owned by user "postgres".
+db-1              | This user must also own the server process.
+ingest-1          | {"source_id": "YC07", "status": "parsed", "characters": 39988, "error": null}
+ingest-1          | {"source_id": "GEN01", "status": "parsed", "characters": 1924, "error": null}
+ingest-1          | {"source_id": "BIO01", "status": "parsed", "characters": 991, "error": null}
+ingest-1          | {"source_id": "BIO02", "status": "parsed", "characters": 8309, "error": null}
+ingest-1          | {"source_id": "HW01", "status": "parsed", "characters": 3779, "error": null}
+ingest-1          | {"source_id": "HW02", "status": "parsed", "characters": 1694, "error": null}
+ingest-1          | {"source_id": "AI01", "status": "parsed", "characters": 55213, "error": null}
+ingest-1          | {"source_id": "AI02", "status": "parsed", "characters": 160476, "error": null}
+ingest-1          | {"source_id": "FUND01", "status": "parsed", "characters": 21811, "error": null}
+ingest-1          | {"source_id": "FUND02", "status": "parsed", "characters": 19724, "error": null}
+ingest-1          | {"source_id": "INV01", "status": "parsed", "characters": 11485, "error": null}
+ingest-1          | {"source_id": "FUND03", "status": "parsed", "characters": 12329, "error": null}
+ingest-1          | {"source_id": "CASE01", "status": "parsed", "characters": 27141, "error": null}
 data-processor-1  |   revenue doubled:     3,954
 data-processor-1  |   headcount grew:      4,279
 data-processor-1  |   either:              6,064
@@ -148,195 +41,120 @@ data-processor-1  | train (<= 2017): 6,410  positive 39%
 data-processor-1  | test  (>  2017): 3,157  positive 42%
 data-processor-1  | wrote /data/processed/train.parquet  (6,410 rows)
 data-processor-1  | wrote /data/processed/test.parquet  (3,157 rows)
- Container accelerate-the-accelerators-data-processor-1 Exited 
- Container accelerate-the-accelerators-model-training-1 Starting 
-[Kdata-processor-1 exited with code 0
- Container accelerate-the-accelerators-model-training-1 Started 
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
+app-1             | Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 12109.35it/s]
+app-1             | INFO:     Application startup complete.
+app-1             | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
+app-1             | INFO:     127.0.0.1:50986 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     127.0.0.1:36842 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     127.0.0.1:55408 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     127.0.0.1:43804 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     127.0.0.1:40934 - "GET /api/health HTTP/1.1" 200 OK
+db-1              | 
+db-1              | The database cluster will be initialized with locale "en_US.utf8".
+db-1              | The default database encoding has accordingly been set to "UTF8".
+db-1              | The default text search configuration will be set to "english".
+db-1              | 
+db-1              | Data page checksums are disabled.
+db-1              | 
+db-1              | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+ingest-1          | {"source_id": "CASE02", "status": "parsed", "characters": 17167, "error": null}
+ingest-1          | {"source_id": "CASE03", "status": "parsed", "characters": 20368, "error": null}
+ingest-1          | {"source_id": "CASE04", "status": "parsed", "characters": 30738, "error": null}
+ingest-1          | Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+ingest-1          | Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 7188.36it/s]
+ingest-1          | {
+ingest-1          |   "run_at": "2026-10-21T01:17:37.475837+00:00",
+ingest-1          |   "mode": {
+ingest-1          |     "engine": "postgresql_pgvector",
+app-1             | INFO:     127.0.0.1:51402 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     172.18.0.1:55734 - "GET /api/health HTTP/1.1" 200 OK
+ingest-1          |     "mode": "sentence_transformers",
+ingest-1          |     "embedding_model": "sentence-transformers/all-MiniLM-L6-v2@c9745ed1d9f207416be6d2e6f8de32d1f16199bf",
+ingest-1          |     "dimension": 384
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
+ingest-1          |   },
+ingest-1          |   "source_documents": {
+ingest-1          |     "documents": 20,
+ingest-1          |     "chunks": 193,
+ingest-1          |     "engine": "postgresql_pgvector",
+ingest-1          |     "mode": "sentence_transformers",
+ingest-1          |     "embedding_model": "sentence-transformers/all-MiniLM-L6-v2@c9745ed1d9f207416be6d2e6f8de32d1f16199bf",
+app-1             | INFO:     127.0.0.1:40602 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     127.0.0.1:56316 - "GET /api/health HTTP/1.1" 200 OK
+ingest-1          |     "dimension": 384,
+ingest-1          |     "corpus_version": "ms2-public-v2"
+ingest-1          |   },
+ingest-1          |   "cards": {
+db-1              | creating subdirectories ... ok
+db-1              | selecting dynamic shared memory implementation ... posix
+db-1              | selecting default "max_connections" ... 100
+db-1              | selecting default "shared_buffers" ... 128MB
+db-1              | selecting default time zone ... Etc/UTC
+db-1              | creating configuration files ... ok
+db-1              | running bootstrap script ... ok
+db-1              | performing post-bootstrap initialization ... ok
+db-1              | initdb: warning: enabling "trust" authentication for local connections
+db-1              | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+db-1              | syncing data to disk ... ok
+db-1              | 
+db-1              | 
+db-1              | Success. You can now start the database server using:
+app-1             | INFO:     127.0.0.1:45316 - "GET /api/health HTTP/1.1" 200 OK
+app-1             | INFO:     127.0.0.1:44932 - "GET /api/health HTTP/1.1" 200 OK
+db-1              | 
+db-1              |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+ingest-1          |     "documents": 6,
+ingest-1          |     "chunks": 6,
+ingest-1          |     "engine": "postgresql_pgvector",
+db-1              | 
+db-1              | waiting for server to start....2026-10-21 01:17:08.949 UTC [48] LOG:  starting PostgreSQL 17.6 (Debian 17.6-1.pgdg12+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+db-1              | 2026-10-21 01:17:08.950 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+db-1              | 2026-10-21 01:17:08.952 UTC [51] LOG:  database system was shut down at 2026-10-21 01:17:08 UTC
+db-1              | 2026-10-21 01:17:08.956 UTC [48] LOG:  database system is ready to accept connections
+db-1              |  done
+db-1              | server started
+db-1              | CREATE DATABASE
+db-1              | 
+db-1              | 
+db-1              | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+db-1              | 
+db-1              | waiting for server to shut down....2026-10-21 01:17:09.089 UTC [48] LOG:  received fast shutdown request
+db-1              | 2026-10-21 01:17:09.092 UTC [48] LOG:  aborting any active transactions
+db-1              | 2026-10-21 01:17:09.094 UTC [48] LOG:  background worker "logical replication launcher" (PID 54) exited with exit code 1
+ingest-1          |     "mode": "sentence_transformers",
+ingest-1          |     "embedding_model": "sentence-transformers/all-MiniLM-L6-v2@c9745ed1d9f207416be6d2e6f8de32d1f16199bf",
+ingest-1          |     "dimension": 384,
+db-1              | 2026-10-21 01:17:09.094 UTC [49] LOG:  shutting down
+db-1              | 2026-10-21 01:17:09.096 UTC [49] LOG:  checkpoint starting: shutdown immediate
+db-1              | 2026-10-21 01:17:09.161 UTC [49] LOG:  checkpoint complete: wrote 921 buffers (5.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.034 s, sync=0.028 s, total=0.067 s; sync files=301, longest=0.017 s, average=0.001 s; distance=4238 kB, estimate=4238 kB; lsn=0/1908958, redo lsn=0/1908958
+db-1              | 2026-10-21 01:17:09.166 UTC [48] LOG:  database system is shut down
+db-1              |  done
+db-1              | server stopped
+ingest-1          |     "corpus_version": "team-cards-v1"
+ingest-1          |   }
+ingest-1          | }
+db-1              | 
+db-1              | PostgreSQL init process complete; ready for start up.
+db-1              | 
+db-1              | 2026-10-21 01:17:09.205 UTC [1] LOG:  starting PostgreSQL 17.6 (Debian 17.6-1.pgdg12+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+db-1              | 2026-10-21 01:17:09.205 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+db-1              | 2026-10-21 01:17:09.205 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+db-1              | 2026-10-21 01:17:09.206 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+db-1              | 2026-10-21 01:17:09.210 UTC [64] LOG:  database system was shut down at 2026-10-21 01:17:09 UTC
+db-1              | 2026-10-21 01:17:09.212 UTC [1] LOG:  database system is ready to accept connections
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:42: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
 model-training-1  | See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
 model-training-1  |   for col in X.select_dtypes("object").columns:
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
-model-training-1  | /app/train.py:55: Pandas4Warning: Constructing a Categorical with a dtype and values containing non-null entries not in that dtype's categories is deprecated and will raise in a future version.
-model-training-1  |   other_X[col] = pd.Categorical(other_X[col], categories=train_X[col].cat.categories)
 model-training-1  | train 6,410 rows   test 3,157 rows   183 features
 model-training-1  | 
 model-training-1  | AUC  train 0.880   test 0.679   (0.50 = coin flip)
@@ -365,4 +183,3 @@ model-training-1  |   2018  +3y  n=2,003  AUC 0.666
 model-training-1  |   2019  +4y  n=1,154  AUC 0.673
 model-training-1  | 
 model-training-1  | wrote /data/models/metrics.json
-[Kmodel-training-1 exited with code 0

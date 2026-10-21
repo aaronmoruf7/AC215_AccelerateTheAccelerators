@@ -11,21 +11,25 @@ docker compose up --build
 One command. It builds every container and runs the pipeline stages in order, each one
 waiting for the previous to finish successfully.
 
-The only thing you have to provide is the raw dataset, because it is licensed and cannot
-live in this repository:
+Nothing has to be placed by hand. The first stage fetches the raw dataset from the bucket
+itself. All you need is credentials, once:
 
 ```bash
-mkdir -p data/raw
-gcloud storage cp \
-  gs://ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx \
-  data/raw/
+gcloud auth application-default login
 ```
 
-`data/` is in `.gitignore`. Nothing the pipeline reads or writes is ever committed.
+That is **not** the same as `gcloud auth login`. The first logs in the `gcloud` command; this one
+writes the file that client libraries inside the containers read. You need both.
+
+`data/` is in `.gitignore`. Nothing the pipeline reads or writes is ever committed — the dataset
+is licensed and lives in the bucket.
 
 ## What runs, in order
 
 ```
+gs://ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx
+        │
+        ▼  data-collector
 data/raw/GALI_External_DataRelease_2020.xlsx
         │
         ▼  data-processor
@@ -37,7 +41,7 @@ data/models/metrics.json
 
 | stage | reads | writes | what it does |
 |---|---|---|---|
-| **data-collector** | the bucket | `data/raw/` | fetches the raw file — *issue #1, not yet built* |
+| **data-collector** | the bucket | `data/raw/` | fetches the raw file, skipping the download if an identical copy is already there |
 | **data-processor** | `data/raw/` | `data/processed/` | builds the label, drops leakage and identifier columns, caps outliers at the 99th percentile, splits by year |
 | **model-training** | `data/processed/` | `data/models/` | trains the ranker, writes AUC, feature importance and the staleness curve |
 
@@ -53,6 +57,7 @@ one-shot `ingest` step that builds the corpus index, and the `app` itself on por
 ```
 $ docker compose ps -a
 SERVICE          STATE     STATUS
+data-collector   exited    Exited (0)
 data-processor   exited    Exited (0)
 model-training   exited    Exited (0)
 db               running   healthy
@@ -75,8 +80,14 @@ into it. These are the SHA-256 hashes from the recorded run in `docs/evidence/`:
 Same input hash plus same image means the same output. Different numbers mean the input changed,
 not the code.
 
-Issue #1 replaces this hand-recorded table with DVC, which stores the hash in a small `.dvc`
-pointer file that Git tracks, so `git checkout` plus `dvc checkout` reproduces any past run.
+This is not a claim, it is a check we ran: the pipeline was run twice, hours apart, the second
+time from an **empty** `data/` folder with the collector pulling the dataset fresh from the
+bucket. All four hashes came back identical.
+
+DVC now does this properly as well: `gali.dvc` at the repo root pins the raw file by hash, with
+`gs://ac215-accelerator-data/dvc-store` as the remote, so a fresh clone can `dvc pull` the exact
+bytes a past run used. The table above stays because it covers the derived files too, which DVC
+does not yet track.
 
 ## Evidence of a run
 
