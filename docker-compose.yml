@@ -19,10 +19,8 @@
 
 name: accelerate-the-accelerators
 
-# Uncomment the moment PR #5 (src/interview-service) is merged. It is commented
-# only because the file it points at is not on this branch yet.
-# include:
-#   - src/interview-service/compose.yaml
+include:
+  - src/interview-service/compose.yaml
 
 # Every pipeline stage mounts the same folder, which is how one stage hands
 # its output to the next.
