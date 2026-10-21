@@ -1,0 +1,8 @@
+[project]
+name = "data-collector"
+version = "0.1.0"
+description = "Fetch the raw GALI spreadsheet from the bucket into the shared data folder"
+requires-python = ">=3.11"
+dependencies = [
+    "google-cloud-storage>=2.18",
+]
