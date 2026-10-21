@@ -46,7 +46,19 @@ shared `./data` folder, which is the only thing they have in common — no stage
 
 The interview service (`src/interview-service`) is a long-running web app rather than a pipeline
 stage, so it is pulled in with compose `include:` from its own compose file. That component stays
-the owner of its own configuration.
+the owner of its own configuration. It brings its own three services — a pgvector database, a
+one-shot `ingest` step that builds the corpus index, and the `app` itself on port 8002 — so
+`docker compose up --build` really does start everything:
+
+```
+$ docker compose ps -a
+SERVICE          STATE     STATUS
+data-processor   exited    Exited (0)
+model-training   exited    Exited (0)
+db               running   healthy
+ingest           exited    Exited (0)
+app              running   http://127.0.0.1:8002
+```
 
 ## Which data version was used
 
@@ -70,8 +82,11 @@ pointer file that Git tracks, so `git checkout` plus `dvc checkout` reproduces a
 
 `docs/evidence/` holds a complete run from the raw file through to the trained model:
 
-- `pipeline-run.log` — the full output of `docker compose up --build`, both stages
+- `pipeline-run.log` — the full output of `docker compose up --build`, both pipeline stages
 - `metrics.json` — the artifact the last stage produced
+- `full-stack-run.md` — the same command bringing up all five services, ending with the
+  interview service answering on its health endpoint
+- `vm-running.png` — the Compute Engine instance running in the console
 
 Results from that run:
 
