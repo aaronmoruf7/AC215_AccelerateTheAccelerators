@@ -1,0 +1,102 @@
+- source_id: CARD_MANUAL_LEARNING
+  title: Manual delivery and reusable learning
+  scope: shared_knowledge
+  source_role: operational_question_card
+  original_or_derived: derived
+  parent_source_ids: [YC04, YC07]
+  publisher: AC215 project team
+  author: AC215 project team
+  publication_date: '2026-10-18'
+  rights_status: project_authored
+  sectors: [general]
+  stages: [early]
+  mapping_origin: team_operationalization
+  review_status: development_card_not_expert_validated
+  interpretation_limit: A team-authored probe; manual delivery neither proves scalability nor establishes failure. Parent sources provide general context.
+  text: >-
+    Trigger: early deployments require manual work. Distinguish useful customer learning and reusable components from persistent bespoke labor; both may coexist. Ask which concrete artifact, process, or knowledge from the last deployment transferred to the next customer, and what still required new work. Retain alternative explanations and conditional expansion paths. A founder's example is reported evidence, not independently verified proof. YC04 and YC07 motivate early learning and concrete experience; this probe and these distinctions are team operationalizations.
+- source_id: CARD_EFFORT
+  title: Effort, elapsed time, and comparison basis
+  scope: shared_knowledge
+  source_role: operational_question_card
+  original_or_derived: derived
+  parent_source_ids: [YC07]
+  publisher: AC215 project team
+  author: AC215 project team
+  publication_date: '2026-10-18'
+  rights_status: project_authored
+  sectors: [general]
+  stages: [general]
+  mapping_origin: team_operationalization
+  review_status: development_card_not_expert_validated
+  interpretation_limit: Definitions and comparisons are team reasoning discipline, not a published institutional scoring rule.
+  text: >-
+    Trigger: a founder describes faster delivery. Establish whether the metric measures elapsed duration, person-hours, cost, or customer waiting time. Ask for a comparable before and after example, including scope and what changed. A staffing count multiplied by elapsed weeks is not observed labor effort. The founder may provide qualitative process evidence when logs are unavailable. Explicitly retain missing measurements; absence of data does not establish a negative condition. YC07's emphasis on specific past experience is contextual inspiration, while the effort-versus-duration boundary is team-authored reasoning.
+- source_id: CARD_PRECLINICAL
+  title: Preclinical findings and human evidence
+  scope: shared_knowledge
+  source_role: operational_question_card
+  original_or_derived: derived
+  parent_source_ids: [BIO01, BIO02]
+  publisher: AC215 project team
+  author: AC215 project team
+  publication_date: '2026-10-18'
+  rights_status: project_authored
+  sectors: [biotech, life_sciences, healthcare]
+  stages: [preclinical, clinical]
+  mapping_origin: team_operationalization
+  review_status: development_card_not_expert_validated
+  interpretation_limit: Introductory evidence distinctions, not medical advice, regulatory clearance, or specialist scientific diligence.
+  text: >-
+    Trigger: an early science venture reports experimental results and no sales. Ask what experimental system was used, the comparison or control, what was measured, and what limitation remains. Separate in vitro and animal observations from human clinical evidence. A promising preclinical observation can inform progress without establishing efficacy in humans. Ask what next experiment would distinguish the important explanations. Revenue may be irrelevant at this research stage. FDA source concepts inform this team-authored probe; no source proves anything about this applicant's experiment.
+- source_id: CARD_HARDWARE
+  title: Prototype, preorders, and fulfilled delivery
+  scope: shared_knowledge
+  source_role: operational_question_card
+  original_or_derived: derived
+  parent_source_ids: [HW01, HW02]
+  publisher: AC215 project team
+  author: AC215 project team
+  publication_date: '2026-10-18'
+  rights_status: project_authored
+  sectors: [hardware, manufacturing, consumer_hardware]
+  stages: [prototype, production]
+  mapping_origin: team_operationalization
+  review_status: development_card_not_expert_validated
+  interpretation_limit: Kickstarter concepts are not accelerator requirements. Refundability and fulfilled-unit counts must come from applicant evidence.
+  text: >-
+    Trigger: a hardware venture reports units sold or reservations. Ask the founder to define whether these are expressions of interest, deposits, refundable preorders, paid orders, or fulfilled units. Preserve any correction to the original claim and distinguish demand signals from delivered revenue. Investigate demonstrated prototype functionality and remaining manufacturing or fulfillment dependencies. Production concepts come from Kickstarter guidance; commercial definitions and the suggested probe are team operationalizations. Do not infer refundability, supplier commitment, yield, or fulfilled quantity from general source guidance.
+- source_id: CARD_ML_EVIDENCE
+  title: Benchmark performance and deployment evidence
+  scope: shared_knowledge
+  source_role: operational_question_card
+  original_or_derived: derived
+  parent_source_ids: [AI01, AI02]
+  publisher: AC215 project team
+  author: AC215 project team
+  publication_date: '2026-10-18'
+  rights_status: project_authored
+  sectors: [ai, software, machine_learning]
+  stages: [general]
+  mapping_origin: team_operationalization
+  review_status: development_card_not_expert_validated
+  interpretation_limit: Engineering and testing guidance cannot establish this applicant's economics, safety, or defensibility.
+  text: >-
+    Trigger: an AI venture cites a model score or benchmark improvement. Ask which baseline, dataset, evaluation split, user task, and deployed operating conditions the result represents. Distinguish model-quality metrics from product outcomes and deployment reliability. Identify dependencies and untested conditions before suggesting a next evidence request. Google and NIST provide general evaluation concepts; these interview probes are team operationalizations. A benchmark score does not by itself prove customer value or performance in a different deployment context.
+- source_id: CARD_OPPORTUNITY
+  title: Conditional opportunity and adjacent demand
+  scope: shared_knowledge
+  source_role: operational_question_card
+  original_or_derived: derived
+  parent_source_ids: [GEN01, YC04]
+  publisher: AC215 project team
+  author: AC215 project team
+  publication_date: '2026-10-18'
+  rights_status: project_authored
+  sectors: [general]
+  stages: [general]
+  mapping_origin: team_operationalization
+  review_status: development_card_not_expert_validated
+  interpretation_limit: A conditional hypothesis is not a market forecast or verified demand. Keep general framework separate from program preference.
+  text: >-
+    Trigger: serving an initial customer reveals a capability or newly possible use case. Ask what enabling condition changed, what transfers from the initial use case, and which specific adjacent user might benefit. Keep separate hypotheses for customer demand, execution feasibility, and value capture. Ask what observation could distinguish the opportunity from an attractive story. Sequoia's business framing and YC's early-learning guidance provide broad context; the conditional mechanism and probe are team-authored. No growth forecast, moat, or program preference follows automatically.

@@ -1,0 +1,46 @@
+UV ?= $(shell command -v uv 2>/dev/null || echo .tools/bin/uv)
+PORT ?= 8000
+HANDOFF_ARGS ?=
+RELEASE_ID ?= ms2-local-v2
+RELEASE ?= data/releases/$(RELEASE_ID).json
+DEMO_OUT ?= evidence/local-stage-v2
+# Local development commands always use this checkout, even before editable install.
+export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
+
+.PHONY: setup demo demo-semantic demo-pinned api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo corpus-checks contrast-demo local-stage
+setup:
+	$(UV) sync --frozen
+demo:
+	INTERVIEW_MODE=demo EMBEDDING_BACKEND=hash $(UV) run --frozen uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
+demo-semantic:
+	INTERVIEW_MODE=demo EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
+demo-pinned:
+	CORPUS_RELEASE_MANIFEST=$(RELEASE) INTERVIEW_MODE=demo EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
+api:
+	$(UV) run --frozen uvicorn interviewer.api:create_headless_app --factory --host 127.0.0.1 --port $(PORT)
+test:
+	$(UV) run --frozen pytest -q
+lint:
+	$(UV) run --frozen ruff check src tests scripts
+collect:
+	$(UV) run --frozen python -m interviewer.ingest --collect --demo
+ingest:
+	$(UV) run --frozen python -m interviewer.ingest --demo
+evidence:
+	$(UV) run --frozen python scripts/demo_trace.py
+freeze-release:
+	$(UV) run --frozen python -m interviewer.corpus_release freeze --release-id $(RELEASE_ID) --manifest $(RELEASE)
+verify-release:
+	$(UV) run --frozen python -m interviewer.corpus_release verify --release $(RELEASE)
+rag-demo:
+	SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/rag_demo.py --release $(RELEASE) --database-url sqlite:///data/runtime/rag-demo.sqlite --output evidence/rag_demo.json
+corpus-checks:
+	SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/corpus_checks.py --release $(RELEASE) --output evidence/corpus-checks-$(RELEASE_ID).json
+contrast-demo:
+	SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/contrast_demo.py --release $(RELEASE) --output evidence/contrast-demo-$(RELEASE_ID).json
+local-stage:
+	SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/local_demo.py --release $(RELEASE) --output $(DEMO_OUT)
+containers:
+	docker compose up --build
+handoff:
+	$(UV) run --frozen python scripts/export_handoff.py $(HANDOFF_ARGS)

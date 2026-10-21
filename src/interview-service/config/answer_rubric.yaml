@@ -1,0 +1,14 @@
+rubric_id: evidence_discipline
+version: 1.0.0
+origin: team_operationalization
+responsiveness: [addressed, partial, unclear, not_answered]
+specificity: [concrete, partial, unspecified, not_applicable]
+evidence_supplied: [assertion_only, described_observation, linked_material, not_applicable]
+consistency: [no_conflict_detected, possible_conflict, explicit_correction, insufficient_context]
+condition_relevance: [supports, challenges, mixed, no_bearing, unresolved]
+principles:
+  - A responsive unknown answer can leave a condition unknown and a target parked.
+  - A concrete negative answer can adequately characterize and close a target.
+  - Qualitative evidence need not contain numbers to be specific.
+  - Founder-reported observations and linked founder materials are not independent verification.
+  - Do not compute a founder quality score or admission recommendation.

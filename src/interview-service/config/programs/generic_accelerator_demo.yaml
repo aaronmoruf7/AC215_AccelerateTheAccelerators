@@ -1,0 +1,70 @@
+profile_id: generic_accelerator_demo
+version: 1.0.0
+name: Generic accelerator demo
+organization_type: accelerator
+use_case: applicant_interview_and_human_review
+source_basis: Entirely team-authored illustrative profile; not a representation of any real institution.
+source_refs: []
+reviewed_at: '2026-10-18'
+mandate_description: Explore customer value, execution, a concrete three-month milestone, useful program resources and conditional opportunity using the same canonical venture model.
+eligibility_rules: []
+sector_applicability: [general, industrial_software, hardware, biotech, machine_learning]
+stage_applicability: [idea, prototype, preclinical, launched, growth, unknown]
+demo_assumptions:
+  program_duration_months: 3
+  resources: [Mentor feedback, Customer introductions, Experiment planning, Peer learning]
+  basis: Team-authored illustrations; no real program promises these resources.
+criteria:
+  - criterion_id: generic_problem_value
+    definition: What customer problem and value mechanism does the proposed product address?
+    relevance_conditions: Relevant at every stage; reported customer context may be qualitative.
+    example_evidence: [Specific workflow, Defined user and payer, Reported customer observation]
+    example_gaps: [Unclear problem, Unestablished demand]
+    core_conditions: [problem_value, distinctive_insight]
+    source_refs: []
+    mapping_origin: team_operationalization
+  - criterion_id: generic_execution_progress
+    definition: What execution and learning has the team demonstrated?
+    relevance_conditions: Stage-appropriate progress may include building or experiments without revenue.
+    example_evidence: [Prototype, Comparable experiment, Concrete lesson, Delivery evidence]
+    example_gaps: [Unclear comparison, Unsupported progress assertion]
+    core_conditions: [execution_capability, progress_learning, repeatable_delivery, evidence_validity]
+    source_refs: []
+    mapping_origin: team_operationalization
+  - criterion_id: generic_program_milestone
+    definition: What concrete next milestone could be reached during an illustrative three-month program?
+    relevance_conditions: The three-month duration is a team demo assumption, not a real institution's requirement.
+    example_evidence: [Observable deliverable, Evidence-based decision rule, Time-bounded experiment]
+    example_gaps: [Undefined success, Unidentified dependency]
+    core_conditions: [program_milestone, critical_dependency]
+    source_refs: []
+    mapping_origin: team_operationalization
+  - criterion_id: generic_resource_fit
+    definition: Which illustrative program resources would help reach the next milestone, and how?
+    relevance_conditions: Resources are illustrative; do not assume the applicant needs every resource.
+    example_evidence: [Specific introduction need, Concrete expertise gap, Mechanism connecting resource to milestone]
+    example_gaps: [Generic network request, Unclear resource contribution]
+    core_conditions: [resource_fit]
+    source_refs: []
+    mapping_origin: team_operationalization
+  - criterion_id: generic_opportunity_conditions
+    definition: Which conditions could enable a larger future opportunity?
+    relevance_conditions: Preserve contingent expansion logic without treating a thesis as verified demand.
+    example_evidence: [Enabling change, Reusable asset, Conditional adjacent demand]
+    example_gaps: [Missing enabling condition, Unsupported forecast]
+    core_conditions: [opportunity_conditions]
+    source_refs: []
+    mapping_origin: team_operationalization
+interview_format:
+  time_target_seconds: 1200
+  max_turns: 12
+  time_source_refs: []
+  time_basis: Team-authored duration, elapsed text clock, pending-answer grace and turn cap.
+  mapping_origin: team_operationalization
+question_priority_policy:
+  criterion_order: [generic_program_milestone, generic_resource_fit, generic_problem_value, generic_execution_progress, generic_opportunity_conditions]
+  mapping_origin: team_operationalization
+  explanation: Give additional priority to unresolved milestone and resource fit, then investigate material value/execution/opportunity gaps.
+allowed_source_ids: []
+allowed_retrieval_scopes: [shared_knowledge, venture_private]
+output_schema: evidence_linked_criterion_review_v1

@@ -1,0 +1,12 @@
+lens_id: machine_learning
+version: 1.0.0
+sector_tags: [machine_learning, ai, software]
+evidence_expectations:
+  - Distinguish benchmark/model metrics from the deployed customer's task or outcome.
+  - Identify baseline, evaluation population, data provenance and deployment conditions when material.
+  - Ask how representative evaluation results transfer to the intended workflow and dependencies.
+interpretation_limits:
+  - An offline benchmark does not establish deployed performance or economic value.
+  - General model capability is not evidence of applicant demand, defensibility or value capture.
+  - Voluntary risk guidance is not an admissions scorecard or universal compliance mandate.
+source_ids: [AI01, AI02]

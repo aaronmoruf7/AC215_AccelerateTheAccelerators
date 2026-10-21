@@ -1,0 +1,12 @@
+lens_id: biotech
+version: 1.0.0
+sector_tags: [biotech, therapeutics, life_sciences]
+evidence_expectations:
+  - Identify experimental system, comparator, endpoint and uncertainty relevant to the actual stage.
+  - Distinguish preclinical experiments from evidence generated in people.
+  - Consider a next experiment or decision-relevant milestone instead of imposing revenue metrics.
+interpretation_limits:
+  - Preclinical results are not human efficacy or safety validation.
+  - Introductory US drug-development guidance does not cover every modality or jurisdiction.
+  - Public phase statistics cannot become this venture's success probability.
+source_ids: [BIO01, BIO02]

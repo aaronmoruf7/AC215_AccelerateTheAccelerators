@@ -1,0 +1,25 @@
+runtime_id: google_vertex_baseline
+version: 1.1.2
+provider: google_vertex
+endpoint: google_vertex_ai
+updater_model: gemini-3.8-flash
+planner_model: gemini-3.8-flash
+summarizer_model: gemini-3.8-flash
+reasoning_effort: medium
+supported_reasoning_efforts: [low, medium, high]
+google_project_id: null
+google_location: global
+google_api_version: v1
+include_thoughts: false
+# Thinking and complete graph records share the generation budget. A live
+# 14,000-token refinement exhausted it before completing the structured result.
+max_output_tokens: 24000
+research_max_output_tokens: 14000
+timeout_seconds: 90
+max_retries: 1
+decision_experiment_mode: 'off'
+investigation_review_contract: consequential_v1
+investigation_requirement_assessment: true
+provider_failure_policy: visible_error_and_retry_successful_stages_only
+reviewed_at: '2026-10-19'
+model_basis: Official model page lists structured outputs and LOW/MEDIUM/HIGH thinking support. Local calls through ac215-aaron verified initialization, answer updates and planning on 2026-10-19. Execution checks do not validate semantic judgment or GCP hosting; see docs/verification.md.
