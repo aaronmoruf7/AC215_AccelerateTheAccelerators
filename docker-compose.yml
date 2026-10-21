@@ -31,20 +31,21 @@ x-pipeline-stage: &pipeline-stage
 
 services:
   # --- stage 1: ingestion -------------------------------------------------
-  # Owned by issue #1. Uncomment when src/data-collector/Dockerfile exists,
-  # and add the depends_on block to data-processor below.
-  #
-  # data-collector:
-  #   build: ./src/data-collector
-  #   <<: *pipeline-stage
-  #   environment:
-  #     GCS_BUCKET: ${GCS_BUCKET_DATA:-ac215-accelerator-data}
-  #     OUTPUT_DIR: /data/raw
-  #   # Credentials come from the machine, never from a key file in the repo.
-  #   # On the VM nothing is needed. Locally, gcloud auth application-default
-  #   # login once, then mount the resulting file read-only:
-  #   #   - ${HOME}/.config/gcloud/application_default_credentials.json:/creds.json:ro
-  #   # and set GOOGLE_APPLICATION_CREDENTIALS=/creds.json
+  data-collector:
+    build: ./src/data-collector
+    <<: *pipeline-stage
+    volumes:
+      - ./data:/data
+      # Credentials come from the machine, never from a key file in the repo.
+      # Locally, run `gcloud auth application-default login` once; this mounts
+      # the resulting file read-only. On the VM the file is absent and the
+      # metadata server supplies credentials instead.
+      - ${HOME}/.config/gcloud/application_default_credentials.json:/creds.json:ro
+    environment:
+      GCS_BUCKET: ${GCS_BUCKET_DATA:-ac215-accelerator-data}
+      OUTPUT_DIR: /data/raw
+      GOOGLE_APPLICATION_CREDENTIALS: /creds.json
+      GOOGLE_CLOUD_PROJECT: ac215-aaron
 
   # --- stage 2: preprocessing ---------------------------------------------
   data-processor:
@@ -53,9 +54,9 @@ services:
     environment:
       INPUT_PATH: /data/raw/GALI_External_DataRelease_2020.xlsx
       OUTPUT_DIR: /data/processed
-    # depends_on:
-    #   data-collector:
-    #     condition: service_completed_successfully
+    depends_on:
+      data-collector:
+        condition: service_completed_successfully
 
   # --- stage 3: training --------------------------------------------------
   model-training:
