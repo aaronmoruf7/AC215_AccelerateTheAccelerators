@@ -45,8 +45,11 @@ the others rather than deleting the rule. Check with `git check-ignore -v <file>
 ## Cloud
 
 - Project is `ac215-aaron`. Don't create resources in any other project.
-- Containers get credentials from the machine they run on, not from a key file. Locally, mount the key
-  and point `GOOGLE_APPLICATION_CREDENTIALS` at it.
+- Containers get credentials from the machine they run on, not from a key file. `docker-compose.yml`
+  names no credential path, so the Google library asks the machine — on the VM, the metadata server.
+  A laptop is the exception: `cp docker-compose.override.yml.example docker-compose.override.yml`
+  (untracked) and run `gcloud auth application-default login`. Don't put a credential path back in
+  the committed compose file.
 - Stop the VM when you are done: `gcloud compute instances stop ac215-dev --zone=us-east1-b`
 
 See `docs/environment-setup.md` for how the environment was built.

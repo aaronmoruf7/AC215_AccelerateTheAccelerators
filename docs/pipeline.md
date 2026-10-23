@@ -12,14 +12,25 @@ One command. It builds every container and runs the pipeline stages in order, ea
 waiting for the previous to finish successfully.
 
 Nothing has to be placed by hand. The first stage fetches the raw dataset from the bucket
-itself. All you need is credentials, once:
+itself. All it needs is credentials.
+
+**On the VM, that is already true** and nothing is required — see Credentials below.
+
+**On a laptop**, two one-off steps:
 
 ```bash
+cp docker-compose.override.yml.example docker-compose.override.yml
 gcloud auth application-default login
 ```
 
-That is **not** the same as `gcloud auth login`. The first logs in the `gcloud` command; this one
-writes the file that client libraries inside the containers read. You need both.
+`gcloud auth application-default login` is **not** the same as `gcloud auth login`. The first logs
+in the `gcloud` command; this one writes the file that client libraries inside the containers read.
+You need both. If that file does not exist, Docker silently creates an empty *directory* in its
+place and the container fails with `DefaultCredentialsError`. Check it is a file:
+
+```bash
+ls -l ~/.config/gcloud/application_default_credentials.json
+```
 
 `data/` is in `.gitignore`. Nothing the pipeline reads or writes is ever committed — the dataset
 is licensed and lives in the bucket.
@@ -122,6 +133,21 @@ Two things we would rather say ourselves than have asked:
 
 ## Credentials
 
-No key file is ever committed. On the VM, the machine supplies credentials through the metadata
-server. Locally, run `gcloud auth application-default login` once; the resulting file is mounted
-read-only into the container that needs it. See `docs/environment-setup.md`.
+`docker-compose.yml` names no credential path at all. That is the whole design: with nothing set,
+the Google client library asks the machine it is running on. On a GCE VM that is the metadata
+server at `169.254.169.254`, which returns a short-lived token for the VM's attached service
+account. Nothing is stored, nothing expires into the repo, and there is no file to leak.
+
+A laptop has no metadata server, so it is the exception, and the exception lives in
+`docker-compose.override.yml` — a file Compose loads automatically when present and `.gitignore`
+keeps untracked. `docker-compose.override.yml.example` shows its two lines. That way the committed
+compose file contains no credential path, and the only machine that reads a key file is the one
+sitting in front of you.
+
+| where | how the container proves who it is |
+|---|---|
+| GCE VM | metadata server, short-lived token, nothing stored |
+| laptop | ADC file, mounted read-only, named only in the untracked override |
+| GitHub Actions | would use Workload Identity Federation — not wired up |
+
+See `docs/environment-setup.md`.
