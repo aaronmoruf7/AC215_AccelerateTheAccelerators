@@ -1,0 +1,27 @@
+# Local development only. Copy this file, drop the .example, and Compose picks
+# it up automatically:
+#
+#     cp docker-compose.override.yml.example docker-compose.override.yml
+#     gcloud auth application-default login
+#     docker compose up --build
+#
+# Why this file exists. docker-compose.yml names no credentials, so containers
+# ask the machine they run on. On a GCE VM that works: the metadata server hands
+# out a short-lived token. A laptop has no metadata server, so it needs a file —
+# and a file is the thing we never want in the repo. Keeping it here means the
+# committed compose file has no credential path in it at all.
+#
+# `gcloud auth application-default login` is NOT the same as `gcloud auth login`.
+# The first writes the file below, which libraries inside containers read. The
+# second only logs in the gcloud command itself. If the file does not exist,
+# Docker silently creates an empty DIRECTORY in its place and the container
+# fails with DefaultCredentialsError. Check it is a file:
+#
+#     ls -l ~/.config/gcloud/application_default_credentials.json
+
+services:
+  data-collector:
+    volumes:
+      - ${HOME}/.config/gcloud/application_default_credentials.json:/creds.json:ro
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /creds.json

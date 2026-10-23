@@ -34,18 +34,19 @@ services:
   data-collector:
     build: ./src/data-collector
     <<: *pipeline-stage
-    volumes:
-      - ./data:/data
-      # Credentials come from the machine, never from a key file in the repo.
-      # Locally, run `gcloud auth application-default login` once; this mounts
-      # the resulting file read-only. On the VM the file is absent and the
-      # metadata server supplies credentials instead.
-      - ${HOME}/.config/gcloud/application_default_credentials.json:/creds.json:ro
     environment:
       GCS_BUCKET: ${GCS_BUCKET_DATA:-ac215-accelerator-data}
       OUTPUT_DIR: /data/raw
-      GOOGLE_APPLICATION_CREDENTIALS: /creds.json
       GOOGLE_CLOUD_PROJECT: ac215-aaron
+    # No credentials are named here, on purpose. With nothing set, the Google
+    # client library asks the machine it is running on: on a GCE VM that is the
+    # metadata server, which hands back a short-lived token for the VM's service
+    # account. Nothing is stored and nothing can be committed.
+    #
+    # A laptop has no metadata server, so it needs the one extra step in
+    # docker-compose.override.yml.example. That file is local only; Compose
+    # loads the override automatically when it exists, and .gitignore keeps it
+    # out of the repo. See docs/pipeline.md.
 
   # --- stage 2: preprocessing ---------------------------------------------
   data-processor:

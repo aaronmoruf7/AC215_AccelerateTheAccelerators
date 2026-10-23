@@ -34,9 +34,13 @@ It skips the download if an identical copy (same size and md5) is already there.
 | `GCS_OBJECT` | `raw/gali/GALI_External_DataRelease_2020.xlsx` |
 | `OUTPUT_DIR` | `/data/raw` |
 
-Credentials come from the machine. Compose mounts your
-`~/.config/gcloud/application_default_credentials.json` read-only. On the VM that file is absent and
-the script falls back to the VM's own service account. Never put a key file in the repo.
+Credentials come from the machine, and `docker-compose.yml` names none. With nothing set, the
+Google client library asks the machine: on the VM that is the metadata server, which returns a
+short-lived token for the VM's service account.
+
+A laptop has no metadata server. Copy `docker-compose.override.yml.example` to
+`docker-compose.override.yml` (untracked) and run `gcloud auth application-default login`; the
+override mounts the resulting file read-only. Never put a key file in the repo.
 
 ## Data versioning (DVC)
 
