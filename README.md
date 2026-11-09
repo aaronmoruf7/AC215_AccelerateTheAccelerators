@@ -117,11 +117,11 @@ records a run locally that `wandb sync` uploads later.
 
 ```bash
 cd src/model-training
-./push_vertex.sh                          # build for linux/amd64, push to Artifact Registry
+./scripts/push-images.sh                  # build both for linux/amd64, push to Artifact Registry
 python submit_vertex.py --variant form    # returns once submitted; the job outlives it
 ```
 
-`push_vertex.sh` creates the Artifact Registry repository if it is missing and builds
+`scripts/push-images.sh` creates the Artifact Registry repository if it is missing and builds
 `--platform linux/amd64` — Vertex runs amd64, and an image built on an Apple Silicon Mac without
 that flag pulls fine and then fails to start. `submit_vertex.py` takes the **custom container**
 route rather than the package route, so there is one definition of the training environment, and so

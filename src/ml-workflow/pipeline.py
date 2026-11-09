@@ -30,7 +30,18 @@ import sys
 
 from kfp import compiler, dsl
 
-PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT", "ac215-aaron")
+# The project is pinned, not read from GOOGLE_CLOUD_PROJECT.
+#
+# Why: that variable is a general-purpose Google setting. A machine that works on
+# any other Google project exports it, and then these scripts would quietly create
+# billable resources in that project instead of ours. That already happened once:
+# a laptop had GOOGLE_CLOUD_PROJECT=harvard-gemini exported and the push script
+# tried to create the Artifact Registry repository there.
+#
+# CLAUDE.md: "Project is ac215-aaron. Don't create resources in any other project."
+# A default that any unrelated tool can overwrite is not a pin. To point these at
+# a different project, set AC215_PROJECT, which nothing else sets by accident.
+PROJECT = os.environ.get("AC215_PROJECT", "ac215-aaron")
 REGION = os.environ.get("GOOGLE_CLOUD_REGION", "us-east1")
 BUCKET = os.environ.get("GCS_BUCKET_DATA", "ac215-accelerator-data")
 
@@ -145,12 +156,27 @@ def main() -> int:
               "       uv pip install 'google-cloud-aiplatform>=1.70'", file=sys.stderr)
         return 1
 
-    aiplatform.init(project=PROJECT, location=REGION)
+    # output_artifacts_gcs_dir is given explicitly on purpose. Without it the SDK
+    # tries to confirm the pipeline_root bucket belongs to this project by reading
+    # the bucket's project number -- a field our credential cannot read -- so the
+    # check cannot confirm ownership and prints a "bucket squatting attack"
+    # warning before submitting anyway. The bucket is ours (it is the only bucket
+    # `gcloud storage buckets list --project=ac215-aaron` returns). Naming the
+    # directory ourselves skips a probe that was never going to succeed.
+    aiplatform.init(
+        project=PROJECT,
+        location=REGION,
+        # Naming this is what skips the probe. staging_bucket does not: the check
+        # is specifically on the output artifacts directory.
+        output_artifacts_gcs_dir=PIPELINE_ROOT,
+    )
     job = aiplatform.PipelineJob(
         display_name="accelerator-ranker",
         template_path=args.out,
         pipeline_root=PIPELINE_ROOT,
         parameter_values={"variant": args.variant},
+        # Vertex reads and writes every step's artifacts here, so the service
+        # account running the pipeline needs object access to this bucket.
         enable_caching=True,
     )
     job.submit()

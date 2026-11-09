@@ -26,11 +26,22 @@ import argparse
 import os
 import sys
 
-PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT", "ac215-aaron")
+# The project is pinned, not read from GOOGLE_CLOUD_PROJECT.
+#
+# Why: that variable is a general-purpose Google setting. A machine that works on
+# any other Google project exports it, and then these scripts would quietly create
+# billable resources in that project instead of ours. That already happened once:
+# a laptop had GOOGLE_CLOUD_PROJECT=harvard-gemini exported and the push script
+# tried to create the Artifact Registry repository there.
+#
+# CLAUDE.md: "Project is ac215-aaron. Don't create resources in any other project."
+# A default that any unrelated tool can overwrite is not a pin. To point these at
+# a different project, set AC215_PROJECT, which nothing else sets by accident.
+PROJECT = os.environ.get("AC215_PROJECT", "ac215-aaron")
 REGION = os.environ.get("GOOGLE_CLOUD_REGION", "us-east1")
 BUCKET = os.environ.get("GCS_BUCKET_DATA", "ac215-accelerator-data")
 
-# Built and pushed by `push_vertex.sh`. Vertex pulls from Artifact Registry, so a
+# Built and pushed by `scripts/push-images.sh`. Vertex pulls from Artifact Registry, so a
 # locally built image is not enough -- it has to be somewhere Google can reach.
 IMAGE = os.environ.get(
     "TRAIN_IMAGE",
@@ -74,19 +85,41 @@ def main() -> int:
     # arguments. DATA_DIR and OUTPUT_DIR point at GCS paths that Vertex mounts
     # for us, so the same image works locally against a volume and on Vertex
     # against a bucket, with no code change.
+    # Vertex rejects an environment variable whose value is empty -- the request
+    # comes back "env[2].value: Required field is not set", which does not name
+    # the variable. So a variable we do not have is left out rather than passed
+    # blank. train.py already treats a missing WANDB_API_KEY as "skip tracking and
+    # keep training", which is the behaviour we want on a machine without one.
+    environment = {
+        "DATA_DIR": f"/gcs/{BUCKET}/processed",
+        "OUTPUT_DIR": f"/gcs/{BUCKET}/models",
+        "WANDB_PROJECT": os.environ.get("WANDB_PROJECT", "accelerate-the-accelerators"),
+    }
+    # W&B moved to a new host, and a key issued for one host is rejected by the
+    # other. The container has no ~/.netrc to read the host from, so when we know
+    # it locally we pass it along rather than letting the container guess.
+    for optional in ("WANDB_API_KEY", "WANDB_BASE_URL", "WANDB_ENTITY"):
+        value = os.environ.get(optional, "").strip()
+        if value:
+            environment[optional] = value
+    if "WANDB_API_KEY" not in environment:
+        print("note: WANDB_API_KEY is not set, so this run will not be tracked.\n"
+              "      Run `wandb login`, then export the key for this one command.\n")
+
     job.run(
         args=["--variant", args.variant],
-        environment_variables={
-            "DATA_DIR": f"/gcs/{BUCKET}/processed",
-            "OUTPUT_DIR": f"/gcs/{BUCKET}/models",
-            "WANDB_API_KEY": os.environ.get("WANDB_API_KEY", ""),
-            "WANDB_PROJECT": os.environ.get("WANDB_PROJECT", "accelerate-the-accelerators"),
-        },
+        environment_variables=environment,
         replica_count=1,
         machine_type=MACHINE,
         sync=args.wait,
     )
 
+    # With sync=False, job.run() returns as soon as the request is away -- before
+    # Vertex has created the resource. Reading resource_name at that moment raises
+    # "resource has not been created", which reads like the submission failed when
+    # it did not. Wait for the name to exist, then report it.
+    if not args.wait:
+        job.wait_for_resource_creation()
     print(f"\nsubmitted: {job.resource_name}")
     if not args.wait:
         print("the job keeps running after this process exits -- that is the point.\n"

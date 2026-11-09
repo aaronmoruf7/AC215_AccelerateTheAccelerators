@@ -108,7 +108,7 @@ deploymentSpec:
         - sh
         - -c
         - INPUT_PATH="$0" OUTPUT_DIR="$1" python process.py
-        image: us-east1-docker.pkg.dev/harvard-gemini/accelerator/data-processor:latest
+        image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/data-processor:latest
     exec-train:
       container:
         args:
@@ -119,7 +119,7 @@ deploymentSpec:
         - sh
         - -c
         - DATA_DIR="$0" OUTPUT_DIR="$1" python train.py --variant "$2"
-        image: us-east1-docker.pkg.dev/harvard-gemini/accelerator/model-training:latest
+        image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/model-training:latest
 pipelineInfo:
   description: Process the GALI release, train the ranker, and gate it on test AUC.
   name: accelerator-ranker
