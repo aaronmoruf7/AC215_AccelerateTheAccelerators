@@ -1,0 +1,193 @@
+# PIPELINE DEFINITION
+# Name: accelerator-ranker
+# Description: Process the GALI release, train the ranker, and gate it on test AUC.
+# Inputs:
+#    minimum_auc: float [Default: 0.65]
+#    raw_uri: str [Default: '/gcs/ac215-accelerator-data/raw/GALI_External_DataRelease_2020.xlsx']
+#    variant: str [Default: 'form']
+components:
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      artifacts:
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        minimum_auc:
+          parameterType: NUMBER_DOUBLE
+        variant:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: BOOLEAN
+  comp-process:
+    executorLabel: exec-process
+    inputDefinitions:
+      parameters:
+        raw_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        processed:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      artifacts:
+        processed:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        variant:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+defaultPipelineRoot: gs://ac215-accelerator-data/pipeline-root
+deploymentSpec:
+  executors:
+    exec-evaluate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate(model: dsl.Input[dsl.Model], variant: str, minimum_auc:\
+          \ float) -> bool:\n    \"\"\"Decide whether this model is fit to deploy.\n\
+          \n    A gate, not a report. MS5 requires that only models meeting a performance\n\
+          \    threshold get deployed, and this is where that rule lives -- stated\
+          \ in\n    advance, as a retraining policy should be, rather than judged\
+          \ after the fact\n    by whoever is looking.\n\n    The threshold is ours\
+          \ to set and ours to defend. 0.65 sits below the 0.688 the\n    `form` variant\
+          \ currently reaches and well above 0.50, which is a coin flip.\n    \"\"\
+          \"\n    import json\n    from pathlib import Path\n\n    metrics = json.loads((Path(model.path)\
+          \ / variant / \"metrics.json\").read_text())\n    test_auc = metrics[\"\
+          test_auc\"]\n    gap = metrics[\"gap\"]\n\n    print(f\"variant {variant}:\
+          \ test AUC {test_auc:.4f}, train/test gap {gap:.4f}\")\n    print(f\"threshold:\
+          \ test AUC >= {minimum_auc}\")\n\n    passed = test_auc >= minimum_auc\n\
+          \    print(\"PASS -- fit to deploy\" if passed else \"FAIL -- not deploying\
+          \ this model\")\n    if gap > 0.25:\n        print(f\"warning: gap of {gap:.3f}\
+          \ is wide. It is memorising more than it is learning.\")\n    return passed\n\
+          \n"
+        image: python:3.12-slim
+    exec-process:
+      container:
+        args:
+        - '{{$.inputs.parameters[''raw_uri'']}}'
+        - '{{$.outputs.artifacts[''processed''].path}}'
+        command:
+        - sh
+        - -c
+        - INPUT_PATH="$0" OUTPUT_DIR="$1" python process.py
+        image: us-east1-docker.pkg.dev/harvard-gemini/accelerator/data-processor:latest
+    exec-train:
+      container:
+        args:
+        - '{{$.inputs.artifacts[''processed''].path}}'
+        - '{{$.outputs.artifacts[''model''].path}}'
+        - '{{$.inputs.parameters[''variant'']}}'
+        command:
+        - sh
+        - -c
+        - DATA_DIR="$0" OUTPUT_DIR="$1" python train.py --variant "$2"
+        image: us-east1-docker.pkg.dev/harvard-gemini/accelerator/model-training:latest
+pipelineInfo:
+  description: Process the GALI release, train the ranker, and gate it on test AUC.
+  name: accelerator-ranker
+root:
+  dag:
+    tasks:
+      evaluate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - train
+        inputs:
+          artifacts:
+            model:
+              taskOutputArtifact:
+                outputArtifactKey: model
+                producerTask: train
+          parameters:
+            minimum_auc:
+              componentInputParameter: minimum_auc
+            variant:
+              componentInputParameter: variant
+        taskInfo:
+          name: evaluate
+      process:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-process
+        inputs:
+          parameters:
+            raw_uri:
+              componentInputParameter: raw_uri
+        taskInfo:
+          name: process
+      train:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - process
+        inputs:
+          artifacts:
+            processed:
+              taskOutputArtifact:
+                outputArtifactKey: processed
+                producerTask: process
+          parameters:
+            variant:
+              componentInputParameter: variant
+        taskInfo:
+          name: train
+  inputDefinitions:
+    parameters:
+      minimum_auc:
+        defaultValue: 0.65
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      raw_uri:
+        defaultValue: /gcs/ac215-accelerator-data/raw/GALI_External_DataRelease_2020.xlsx
+        isOptional: true
+        parameterType: STRING
+      variant:
+        defaultValue: form
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.0

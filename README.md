@@ -1,68 +1,277 @@
-# MLOps Project Template
+# Accelerate the Accelerators
 
-A starter layout for ML and agent apps. It defines the folder structure and shared local infrastructure (PostgreSQL and ChromaDB). Each service folder is a placeholder for you to build out, and every service runs in its own container.
+**Ranking accelerator applications on outcomes, so reviewers know who to read first — and
+interviewing the ones worth an interview.**
 
-## Project Structure
+An accelerator receives far more applications than anyone can read carefully. 1,284 in a round is
+normal, and they are read in the order they arrived. Attention runs out before the pile does.
 
-```
-.
-├── docker-compose.yml        # Local stack: PostgreSQL, ChromaDB, and app services
-├── .env.example              # Environment variables template
-└── src/
-    ├── api-service/          # FastAPI gateway (data, RAG, model endpoints)
-    ├── mcp-service/          # MCP server exposing tools to AI agents
-    ├── data-collector/       # Data ingestion from APIs, files, databases
-    ├── data-processor/       # Cleaning, feature engineering, embeddings
-    ├── model-training/       # Training jobs (local or Vertex AI)
-    ├── model-deploy/         # Model serving / inference
-    ├── ml-workflow/          # Pipeline orchestration (Vertex AI Pipelines)
-    ├── frontend-app/         # Web UI
-    └── deployment/           # Infrastructure as code for GCP
-```
+This project does two things about that:
 
-## Service Layout
+1. **Ranks applications** by a model trained on what actually happened to 9,567 ventures that
+   applied to real accelerators between 2013 and 2019. The rank is a reading order — it says where
+   a reviewer's attention is worth spending. It is not an admission decision and it gates nothing.
+2. **Interviews the ones a reviewer picks**, with an LLM that chooses each question from what that
+   application left unresolved, and hands back the founder's own words as evidence against a
+   rubric.
 
-Each service is self-contained and should follow this layout:
+Both halves and the flow between them are specified in [`docs/user-flows.md`](docs/user-flows.md).
 
-```
-src/<service-name>/
-├── Dockerfile
-├── pyproject.toml            # Dependencies, managed with uv
-├── README.md
-├── <source code>
-└── tests/
-```
+**AC215 / APCOMP 215, Harvard SEAS, Fall 2026.** Aaron Moruf, Yicheng He, Aaron McDonald.
 
-## Quick Start
+---
 
-Prerequisites: Docker with Compose v2.
+## What changed since Milestone 2
+
+| | |
+|---|---|
+| **A working API** | `src/api-service/` — `POST /applications` scores on submit; `GET /applications` is the reviewer's ranked queue. 17 tests. This is the only place the model is exposed. |
+| **The application schema** | [`docs/application-schema.md`](docs/application-schema.md) — 20 structured fields and six free-text questions, every name and option taken from the model's own columns and the GALI data dictionary. |
+| **Experiment tracking** | `train.py` logs to Weights & Biases, and now **saves the model** — it previously wrote only `metrics.json`, so there was no artifact to serve. |
+| **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
+| **Vertex AI training** | `src/model-training/submit_vertex.py` — the same container, run on Google's machines instead of a laptop. |
+| **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a deployment gate on test AUC. |
+| **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
+| **Lockfiles** | `uv.lock` for all five services. `.gitignore` had been silently ignoring them. |
+| **Removed** | `src/mcp-service/`, which held only a template README. |
+
+**Three findings worth reading before anything else**, all in
+[`docs/model-findings.md`](docs/model-findings.md):
+
+- Excluding all **19 protected founder characteristics** — gender, age, country of birth, country
+  of residence — cost **0.003** test AUC. Fairness was close to free.
+- Regularizing took the train/test gap from **0.201 to 0.114** and *improved* test AUC.
+- **The label makes nonprofits easier to rank highly.** `label = grew AND (profitable OR nonprofit)`
+  waives the profitability condition for nonprofits, so they clear a lower bar by construction —
+  50.2% positive against 37.8%. This is an artifact of how we wrote the label, not a fact about the
+  world, and it is the open decision going into Milestone 4.
+
+---
+
+## Quick start
+
+Prerequisites: Docker with Compose v2, and `gcloud` if you want the pipeline to fetch real data.
 
 ```bash
-cp .env.example .env                    # then edit values
-docker compose up -d postgres chromadb  # start the databases
-docker compose ps
+docker compose up --build
 ```
 
-| Service    | Address               |
-|------------|-----------------------|
-| PostgreSQL | localhost:5432        |
-| ChromaDB   | http://localhost:8001 |
+That runs everything. Three batch stages in order, then two long-running services:
 
-`docker-compose.yml` also defines `api-service` (port 8000) and `mcp-server` (port 8080). They will start once their folders contain a `Dockerfile`.
+| | what it does | where it ends up |
+|---|---|---|
+| `data-collector` | fetches the GALI release from the bucket | `data/raw/` |
+| `data-processor` | labels it, selects features, splits by year | `data/processed/` |
+| `model-training` | trains the ranker, writes the model and its metrics | `data/models/` |
+| `api-service` | serves the model — **http://localhost:9000** | |
+| `interview-service` + `db` | the interview half and its Postgres | |
 
-Common commands:
+Check it is up:
 
 ```bash
-docker compose logs -f <service>   # follow logs
-docker compose down                # stop everything
-docker compose down -v             # stop and delete database volumes
+curl localhost:9000/health
+open http://localhost:9000/docs          # interactive API documentation
 ```
 
-## Configuration
+`./data` is gitignored. Nothing the pipeline writes is ever committed.
 
-All configuration comes from environment variables. Copy `.env.example` to `.env`; Compose loads it into the app containers. Never commit `.env` or service account keys. Keep GCP keys outside the repository.
+**On a laptop**, `data-collector` needs one extra step, because a laptop has no metadata server to
+ask for credentials:
 
-## Adding a Service
+```bash
+gcloud auth application-default login     # note: NOT just `gcloud auth login`
+cp docker-compose.override.yml.example docker-compose.override.yml
+```
 
-1. Create `src/<service-name>/` following the layout above.
-2. Add it to `docker-compose.yml` if it should run locally.
+Compose picks the override up automatically and `.gitignore` keeps it out of the repo. The two
+`gcloud` commands are different things and only the second writes the file containers read — see
+[`docs/pipeline.md`](docs/pipeline.md).
+
+---
+
+## How to reproduce a training run
+
+Locally, all six variants with the comparison table at the end:
+
+```bash
+cd src/model-training
+DATA_DIR=../../data/processed OUTPUT_DIR=../../data/models python train.py --all
+```
+
+One variant: `python train.py --variant form`. The variants are `baseline`, `fair`, `tuned`,
+`noprofit`, `form` and `form_noprofit`; each is described in `train.py` and measured in
+[`docs/model-findings.md`](docs/model-findings.md).
+
+**With experiment tracking.** Log in once, then run as above:
+
+```bash
+wandb login                               # writes a credential to ~/.netrc
+export WANDB_PROJECT=accelerate-the-accelerators
+```
+
+Training does not depend on the tracker. With no key set it prints a note and carries on, so the
+Vertex job and the pipeline work whether or not tracking is configured. `WANDB_MODE=offline`
+records a run locally that `wandb sync` uploads later.
+
+**On Vertex AI**, which is where retraining belongs — it does not need anyone's laptop awake:
+
+```bash
+cd src/model-training
+./push_vertex.sh                          # build for linux/amd64, push to Artifact Registry
+python submit_vertex.py --variant form    # returns once submitted; the job outlives it
+```
+
+`push_vertex.sh` creates the Artifact Registry repository if it is missing and builds
+`--platform linux/amd64` — Vertex runs amd64, and an image built on an Apple Silicon Mac without
+that flag pulls fine and then fails to start. `submit_vertex.py` takes the **custom container**
+route rather than the package route, so there is one definition of the training environment, and so
+we never hit the trap where installing dependencies does not bring your own modules.
+
+---
+
+## How to run the ML pipeline
+
+```bash
+cd src/ml-workflow
+python pipeline.py                        # compile to pipeline.yaml -- offline, no credentials
+python pipeline.py --submit               # compile, then submit it
+```
+
+Three steps: `process` → `train` → `evaluate`.
+
+**Nothing in `pipeline.py` states an order.** Each step takes the previous step's `.output` as an
+input, and that reference is simultaneously the data handoff and the dependency — the compiler
+works the sequence out from the wiring. `evaluate` is a gate, not a report: it compares test AUC
+against a threshold set in advance and returns whether the model is fit to deploy.
+
+Compiling is offline. Nothing runs until it is submitted.
+
+---
+
+## How to reach the API
+
+Base URL is `http://localhost:9000` locally, or the Cloud Run URL once deployed.
+
+| endpoint | who | what it does |
+|---|---|---|
+| `POST /applications` | founder | submits an application; scored immediately, stored, record returned |
+| `GET /applications?limit=X` | reviewer | the queue, ranked by score. `X` is the reviewer's own cutoff |
+| `GET /applications/{id}` | reviewer | one application in full, including the six written answers |
+| `GET /health` | ops | is the service up, and which model is loaded |
+
+Interactive documentation at `/docs`, OpenAPI definition at `/openapi.json`, both generated from the
+Pydantic models in `src/api-service/schema.py`.
+
+```bash
+curl localhost:9000/health
+
+curl -X POST localhost:9000/applications \
+  -H 'content-type: application/json' \
+  -d @docs/evidence/example-application.json
+
+curl "localhost:9000/applications?limit=20"
+```
+
+A captured run is in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md).
+
+---
+
+## How the service is deployed
+
+Cloud Run, from an image in Artifact Registry.
+
+```bash
+cd src/api-service
+./build.sh                                # copies the trained model in, then builds
+docker run --rm -p 8080:8080 accelerator-api:local
+```
+
+`build.sh` fails loudly if there is no trained model, rather than producing an image that starts and
+then refuses every request. The model is **baked into the image**, so rolling back the image rolls
+back the model with it — and `models/` stays out of git, because a model binary belongs in an
+artifact store, not a source tree.
+
+| variable | default | what it does |
+|---|---|---|
+| `MODEL_VARIANT` | `form` | which trained variant to serve |
+| `MODEL_DIR` | `/models` | where the model bundles live |
+| `DATABASE_URL` | SQLite file | Postgres in deployment |
+| `LOG_LEVEL` | `INFO` | |
+| `PORT` | `8080` | **Cloud Run sets this. It is not ours to choose.** |
+
+Known trade-off: **cold start is about 20 seconds**, almost all of it importing scikit-learn and
+unpickling the model. On Cloud Run that is the wait on the first request after an idle period.
+Setting minimum instances to 1 removes it and starts billing idle time.
+
+---
+
+## Monitoring
+
+The service logs one line per request to **stdout** — route, status, duration, and the score
+produced. On Cloud Run stdout is collected by **Cloud Logging** with no client library.
+
+**No request body is logged.** The six free-text answers are a founder's own words.
+
+```bash
+docker compose logs -f api-service        # locally
+gcloud logging read 'resource.type=cloud_run_revision' --limit=50 --project=ac215-aaron
+```
+
+**If something has stopped working, check in this order:** `GET /health` first — it says whether the
+service is up and whether a model is loaded, which separates a deployment problem from a model
+problem. Then Cloud Logging for the failing route. Then whether the model file is in the image at
+all.
+
+---
+
+## Repository layout
+
+```
+docker-compose.yml              one command runs everything
+docs/
+  user-flows.md                 the two stakeholder flows, and the endpoints they imply
+  application-schema.md         what an application is: every field, type and option
+  model-findings.md             what the six training variants found
+  ms3-plan.md                   the 23 steps of Milestone 3, and who owns each
+  pipeline.md                   how the pipeline runs, and how each environment proves identity
+  environment-setup.md          how the environment was built
+  evidence/                     captured runs
+src/
+  data-collector/               fetch the GALI release from the bucket
+  data-processor/               label, select features, split by year
+  model-training/               six variants, tracking, and the Vertex AI job
+  ml-workflow/                  the Vertex AI pipeline
+  api-service/                  the application and ranking API
+  interview-service/            the interview half: RAG corpus, question selection, grading
+  frontend-app/                 mockups now; the React app is Milestone 4
+  model-deploy/                 Cloud Run deployment
+  deployment/                   infrastructure as code
+```
+
+Each service has its own `Dockerfile`, `pyproject.toml` managed with `uv`, `uv.lock`, `README.md`
+and `tests/`.
+
+## Configuration and secrets
+
+All configuration comes from environment variables. `.env.example` shows the shape; the real `.env`
+stays local and is never committed, and neither are service account keys.
+
+`.gitignore` blanket-ignores `*.json` because GCP key files have unpredictable names — so if a file
+you wanted is missing after `git add`, that is why. Add a `!` exception rather than deleting the
+rule, and check with `git check-ignore -v <file>`.
+
+Containers get credentials from the machine they run on, not from a key file. The committed
+`docker-compose.yml` names no credential path. See [`CLAUDE.md`](CLAUDE.md) for the full rules.
+
+## Contributing
+
+`milestone3` is the branch that gets graded and nobody commits to it directly. Branch, then open a
+pull request:
+
+```bash
+git checkout milestone3 && git pull
+git checkout -b yourname/what-youre-doing
+gh pr create --base milestone3
+```
+
+Never commit data, files over 10MB, or secrets of any kind.
