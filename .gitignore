@@ -38,7 +38,10 @@ venv.bak/
 
 # uv
 .uv/
-uv.lock
+# uv.lock is NOT ignored, on purpose. These are applications, not libraries, so the
+# lockfile is what makes a build reproducible -- the difference between "these
+# dependencies" and "these exact dependencies". It was ignored here until MS3 and the
+# TF asked for it. Do not add it back.
 
 # IDEs
 .vscode/
