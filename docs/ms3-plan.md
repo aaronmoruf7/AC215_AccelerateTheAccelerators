@@ -60,32 +60,36 @@ It is not five systems.
 
 Read this part. The rest of the file is reference — go to a step's section when you start it.
 
+**Status as of Mon 9 Nov.** ✅ done · 🟡 done locally, needs the cloud · blank not started.
+Steps 1–7, 10, 11, 17, 18 and 19 are done and pushed. Steps 8 and 9 are written and ready to run
+but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
+
 | # | step | owner |
 |---|---|---|
-| 1 | Create the `milestone3` branch | Aaron M |
-| 2 | **Fix the application schema** — blocks step 10, so it goes first | Aaron M |
-| 3 | Add experiment tracking to `train.py` | Aaron M |
-| 4 | Run the baseline | Aaron M |
-| 5 | Run it regularized | Aaron M |
-| 6 | **Run it without `fins_profit_m1`** — decides a product question | Aaron M |
-| 7 | Choose the model to ship | Aaron M |
-| 8 | Submit one training run on Vertex AI | Aaron M |
-| 9 | Build the pipeline | Aaron M |
-| 10 | **Write the application API** — `POST /applications`, `GET /applications` | Aaron M |
-| 11 | Test the application API | Aaron M |
+| 1 | Create the `milestone3` branch | Aaron M  ✅ |
+| 2 | **Fix the application schema** — blocks step 10, so it goes first | Aaron M  ✅ |
+| 3 | Add experiment tracking to `train.py` | Aaron M  ✅ |
+| 4 | Run the baseline | Aaron M  ✅ |
+| 5 | Run it regularized | Aaron M  ✅ |
+| 6 | **Run it without `fins_profit_m1`** — decides a product question | Aaron M  ✅ |
+| 7 | Choose the model to ship | Aaron M  ✅ |
+| 8 | Submit one training run on Vertex AI — *written, needs a gcloud token* | Aaron M  🟡 |
+| 9 | Build the pipeline — *written and compiled; submitting needs a token* | Aaron M  🟡 |
+| 10 | **Write the application API** — `POST /applications`, `GET /applications` | Aaron M  ✅ |
+| 11 | Test the application API | Aaron M  ✅ |
 | 11b | **Expose the interview as endpoints** — open, answer, report | Yicheng |
-| 12 | Build and push the image | Aaron Mc |
-| 13 | **Deploy to Cloud Run** | Aaron Mc |
-| 14 | **Verify from outside with `curl`** | Aaron Mc |
-| 15 | Add logging | Aaron Mc |
-| 16 | Close the RAG feedback from MS2 | Yicheng |
-| 17 | Add `uv.lock` files to the pipeline images | Aaron M |
-| 18 | Clean up the repo structure | Aaron M |
-| 19 | Rewrite the README | Aaron M |
-| 20 | Collect the evidence | all |
-| 21 | **Build the presentation** | all |
-| 22 | Walk each other through it | all |
-| 23 | Submit the commit hash | all |
+| 12 | Build and push the image | Aaron Mc  🟡 |
+| 13 | **Deploy to Cloud Run** | Aaron Mc  |
+| 14 | **Verify from outside with `curl`** | Aaron Mc  🟡 |
+| 15 | Add logging — *the code logs already; needs verifying in Cloud Logging* | Aaron Mc  🟡 |
+| 16 | Close the RAG feedback from MS2 | Yicheng  |
+| 17 | Add `uv.lock` files to the pipeline images | Aaron M  ✅ |
+| 18 | Clean up the repo structure | Aaron M  ✅ |
+| 19 | Rewrite the README | Aaron M  ✅ |
+| 20 | Collect the evidence | all  |
+| 21 | **Build the presentation** | all  |
+| 22 | Walk each other through it | all  |
+| 23 | Submit the commit hash | all  |
 
 **The critical path is 10 → 12 → 13 → 14.** Until the service answers a `curl`, three of the five
 objectives have nowhere to live. If that is not done by **Tuesday night**, say so early.
