@@ -13,11 +13,11 @@ from fastapi.testclient import TestClient
 
 pytest.importorskip("interviewer", reason="Install ../interview-service for cross-service tests")
 
-import api
-import store
-from interview_gateway import InterviewGateway, application_text
-from interviewer.api import create_app
-from interviewer.bootstrap import build_controller
+import api  # noqa: E402
+import store  # noqa: E402
+from interview_gateway import InterviewGateway, application_text  # noqa: E402
+from interviewer.api import create_app  # noqa: E402
+from interviewer.bootstrap import build_controller  # noqa: E402
 
 
 @dataclass

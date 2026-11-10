@@ -8,6 +8,10 @@ orchestration, evidence/hypothesis graphs, RAG and provider integration,
 qualitative pre/post evaluations, graph replay, the demo UI, and local validation
 and handoff documentation. Development was AI-assisted under Yicheng's direction.
 
+The November 2026 MS3 contribution adds the application-to-interview HTTP bridge,
+durable session reservation and recovery contracts, cross-service tests, and a
+reproducible semantic RAG demonstration with labelled retrieval evaluation.
+
 This component builds on the team's repository and Docker/GCP environment work.
 That shared infrastructure and other teammates' components retain their own
 contribution records. Subsequent changes should retain their authorship in Git.

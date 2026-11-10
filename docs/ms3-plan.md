@@ -77,12 +77,12 @@ but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 | 9 | Build the pipeline — *written and compiled; submitting needs a token* | Aaron M  🟡 |
 | 10 | **Write the application API** — `POST /applications`, `GET /applications` | Aaron M  ✅ |
 | 11 | Test the application API | Aaron M  ✅ |
-| 11b | **Expose the interview as endpoints** — open, answer, report | Yicheng |
+| 11b | **Expose the interview as endpoints** — open, answer, report | Yicheng 🟡 |
 | 12 | Build and push the image | Aaron Mc  🟡 |
 | 13 | **Deploy to Cloud Run** | Aaron Mc  |
 | 14 | **Verify from outside with `curl`** | Aaron Mc  🟡 |
 | 15 | Add logging — *the code logs already; needs verifying in Cloud Logging* | Aaron Mc  🟡 |
-| 16 | Close the RAG feedback from MS2 | Yicheng  |
+| 16 | Close the RAG feedback from MS2 | Yicheng ✅ locally |
 | 17 | Add `uv.lock` files to the pipeline images | Aaron M  ✅ |
 | 18 | Clean up the repo structure | Aaron M  ✅ |
 | 19 | Rewrite the README | Aaron M  ✅ |
@@ -90,6 +90,18 @@ but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 | 21 | **Build the presentation** | all  |
 | 22 | Walk each other through it | all  |
 | 23 | Submit the commit hash | all  |
+
+**Yicheng local checkpoint, 9 Nov:** step 11b now connects the application API to
+interview reservation, preparation, start, answer, retry, finish and read-only
+reports. The API suite passes 41 tests with both components installed; the
+interview suite passes 794. See the [integration runbook](../src/interview-service/docs/ms3-interview-integration.md).
+Cloud/container/Postgres connectivity and access controls remain to be verified
+with infrastructure. Step 16 has [tracked real retrieval evidence and labelled
+evaluation](../src/interview-service/docs/ms3-rag-evaluation.md): cached MiniLM,
+frozen 199-chunk release, source Hit@1 90%, Hit@5 100%, MRR@5 0.925. These are
+project-authored development labels, not a held-out judgment benchmark. No new
+paid Gemini run or deployment is claimed. These changes are local pending review
+and push; shared deployment status above is otherwise unchanged.
 
 **The critical path is 10 → 12 → 13 → 14.** Until the service answers a `curl`, three of the five
 objectives have nowhere to live. If that is not done by **Tuesday night**, say so early.

@@ -115,13 +115,13 @@ Example sequence, after receiving an application ID from `POST /applications`:
 ```bash
 curl -X POST localhost:8080/interviews -H 'Content-Type: application/json' \
   -d '{"application_id":"<application UUID>"}'
-curl localhost:8080/interviews/<interview UUID>
-curl -X POST localhost:8080/interviews/<interview UUID>/prepare \
+curl 'localhost:8080/interviews/<interview UUID>'
+curl -X POST 'localhost:8080/interviews/<interview UUID>/prepare' \
   -H 'Content-Type: application/json' -d '{"expected_revision":0}'
 # Read the returned session.revision; use that value for the next explicit action.
-curl -X POST localhost:8080/interviews/<interview UUID>/start \
+curl -X POST 'localhost:8080/interviews/<interview UUID>/start' \
   -H 'Content-Type: application/json' -d '{"expected_revision":<ready revision>}'
-curl -X POST localhost:8080/interviews/<interview UUID>/answers \
+curl -X POST 'localhost:8080/interviews/<interview UUID>/answers' \
   -H 'Content-Type: application/json' \
   -d '{"expected_revision":<current revision>,"client_message_id":"answer-unique-001","answer":"The founder’s exact answer."}'
 ```
@@ -204,6 +204,14 @@ and read-only reports. `api.state["interview_gateway"]` is the injection seam;
 construct `InterviewGateway(base_url=..., client=httpx.Client(transport=...))` in
 tests. An injected client's lifecycle belongs to its caller. These tests establish
 HTTP and persistence behavior, not interview judgment quality or deployment readiness.
+
+For the three optional tests using both actual API implementations, install the
+sibling component with `uv pip install -e ../interview-service`, then run
+`uv run --no-sync pytest tests/ -q`. See the
+[integration runbook](../interview-service/docs/ms3-interview-integration.md)
+for the complete demo and deployment boundary. These tests skip explicitly when
+the sibling package is absent; the application runtime still talks to it over
+HTTP and does not require an `interviewer` import.
 
 ## Known issues
 

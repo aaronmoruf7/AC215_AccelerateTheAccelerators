@@ -1,6 +1,10 @@
 # Verification and remaining prerequisites
 
-Updated with the confirmed local and live checkpoints on 23 October 2026. All applicant examples are synthetic. This document distinguishes code and data-flow checks from live model judgment quality. Subsequent prompt changes and additional live/browser checks are not counted until their evidence is recorded.
+Updated with local MS3 verification on 9 November 2026; the latest live checkpoints
+remain those of 23 October. All applicant examples are synthetic. This document
+distinguishes code and data-flow checks from live model judgment quality.
+Subsequent prompt changes and additional live/browser checks are not counted until
+their evidence is recorded.
 
 The [post-MS2 backlog](post-ms2-backlog.md) records the deficiencies deferred on
 19 October and their completion criteria. The 23 October recovery work below
@@ -10,6 +14,47 @@ It does not replace the milestone's reproducible data/container setup.
 Evidence links below refer to retained local run outputs. These generated files
 are ignored by Git and excluded from source-only exports; see [evidence notes](../evidence/README.md)
 for regeneration and deliberate inclusion in a team or milestone review.
+
+## MS3 application integration and RAG — 9 November 2026
+
+The latest local interview recovery changes were preserved in the team checkout
+before adding the application API bridge. The original 763-test suite passed
+there first. After the reservation/report and RAG evaluation additions, **794
+interview-component tests passed in 24.92 seconds**. The application API suite
+passed **41 tests in 1.13 seconds**, including three tests that run both actual
+routers through an injected HTTP transport and separate temporary SQLite stores.
+The application score is a stand-in; that cross-service interview uses scripted
+reasoning and hash vectors. It establishes lifecycle, exact-text forwarding,
+idempotency, stale-revision handling, read-only reporting, and recovery after a
+lost committed response. It is not a new Gemini-quality or network deployment
+test. No applicant session database was used.
+
+Ruff passed for the component and changed application Python files. The API's
+runtime-only frozen dependency installation was checked in an isolated Python
+3.12 environment: HTTPX and all eight interview route paths imported successfully.
+All 45 package versions in its lockfile were retained; HTTPX moved from development
+to runtime dependencies. The dependency suite emits a Starlette/HTTPX deprecation
+warning; it did not fail the tests. The API Dockerfile now consumes the lockfile
+and includes the gateway modules. Docker was unavailable on this host, so no
+container build, shared-Compose run or Postgres cross-service test is claimed.
+
+The separate real-embedding RAG evaluation verified `ms2-local-v2` and indexed
+its 199 frozen chunks in a new in-memory SQLite database. Ten predeclared
+development queries yielded source Hit@1 **0.900**, Hit@3 **0.900**, Hit@5 **1.000**
+and source MRR@5 **0.925**. Labels were frozen before retrieval and misses retained.
+The tracked [RAG report](ms3-rag-evaluation.md) includes the actual query/context
+trace, provenance and passage-level limitations. It evaluates cached MiniLM
+retrieval, not generation, and made no paid calls or source fetches.
+
+Local test outputs are retained as `evidence/ms3-interview-tests-20261109.log` and
+`evidence/ms3-application-tests-20261109.log`; full RAG results and registration
+are in `evidence/ms3-rag-20261109/run-01/`. Generated evidence stays out of Git;
+the small reviewed Markdown RAG report is tracked. See the
+[integration runbook](ms3-interview-integration.md) for routes, demo steps and
+deployment handoff. Existing runtime 1.1.5 pins, budgets, historical failures
+and the live-loop limitations below are unchanged. A new successful full live
+Gemini run, deployed connectivity, access controls and cloud evidence remain
+outstanding.
 
 ## Full-loop recovery diagnosis — 23 October 2026
 

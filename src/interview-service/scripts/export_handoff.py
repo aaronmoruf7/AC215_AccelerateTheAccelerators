@@ -27,6 +27,7 @@ DOC_FILES = {
     "post-ms2-backlog.md",
     "ms2-demo-checklist.md",
     "team-integration.md",
+    "ms3-interview-integration.md", "ms3-rag-evaluation.md",
 }
 DIRECTORY_RULES = {
     "src/interviewer": {".py", ".html", ".css", ".js"},

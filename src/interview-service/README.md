@@ -2,6 +2,11 @@
 
 [Contribution record](CONTRIBUTIONS.md) · [MS2 demo and integration checklist](docs/ms2-demo-checklist.md)
 
+For MS3, see the [application API connection and recovery contract](docs/ms3-interview-integration.md)
+and [real RAG retrieval demo and labelled evaluation](docs/ms3-rag-evaluation.md).
+The application service calls this component over HTTP; reservation, preparation,
+answering and read-only reports have separate endpoints.
+
 A runnable AC215 MS2 interview pipeline: prepare an application, inspect a materials-only venture assessment, conduct a bounded text interview, and compare an evidence-linked post-interview assessment. The reasoning provider, retrieval backend, persistence adapter, program profile and UI have separate interfaces so the demo can grow without replacing the orchestration loop.
 
 For a focused **question list and evidence map**, use `make question-map PORT=8004`

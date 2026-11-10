@@ -25,7 +25,9 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 
 | | |
 |---|---|
-| **A working API** | `src/api-service/` — `POST /applications` scores on submit; `GET /applications` is the reviewer's ranked queue. 17 tests. This is the only place the model is exposed. |
+| **A working API** | `src/api-service/` — application scoring/queue plus durable interview lifecycle and saved reports. 41 local tests with both components installed. The ranking model is exposed here. |
+| **Interview integration** | [HTTP contract and demo](src/interview-service/docs/ms3-interview-integration.md): preserve the six written answers, reserve once, prepare/start/answer explicitly, and recover saved work after response loss. |
+| **RAG evidence** | [Real cached MiniLM retrieval and labelled evaluation](src/interview-service/docs/ms3-rag-evaluation.md): ten development queries, actual passages/provenance, and retained misses. |
 | **The application schema** | [`docs/application-schema.md`](docs/application-schema.md) — 20 structured fields and six free-text questions, every name and option taken from the model's own columns and the GALI data dictionary. |
 | **Experiment tracking** | `train.py` logs to Weights & Biases, and now **saves the model** — it previously wrote only `metrics.json`, so there was no artifact to serve. |
 | **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
