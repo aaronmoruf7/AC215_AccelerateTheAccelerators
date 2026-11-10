@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 
 import httpx
+from interview_auth import InterviewIdentity, InterviewIdentityError
 from schema import FreeText
 
 
@@ -36,7 +37,8 @@ def application_text(answers: dict) -> str:
 
 
 class InterviewGateway:
-    def __init__(self, base_url: str | None = None, client: httpx.Client | None = None):
+    def __init__(self, base_url: str | None = None, client: httpx.Client | None = None,
+                 *, identity: InterviewIdentity | None = None):
         self.base_url = (base_url or os.getenv("INTERVIEW_SERVICE_URL", "http://localhost:8002")).rstrip("/")
         parsed = urlsplit(self.base_url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -46,6 +48,9 @@ class InterviewGateway:
         ).split(",") if value.strip())
         if not self.allowed_profiles or any(not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value) for value in self.allowed_profiles):
             raise ValueError("INTERVIEW_ALLOWED_PROFILE_IDS must name at least one valid installed interview profile.")
+        self.identity = identity or InterviewIdentity(self.base_url)
+        if self.identity.mode == "iam" and parsed.scheme != "https":
+            raise ValueError("IAM interview requests require HTTPS; no identity token will be sent over HTTP.")
         self.client = client or httpx.Client(follow_redirects=False, trust_env=False)
         self.owns_client = client is None
         self.mutation_timeout = httpx.Timeout(connect=5, read=300, write=15, pool=5)
@@ -57,10 +62,14 @@ class InterviewGateway:
 
     def _request(self, method: str, path: str, payload: dict | None = None) -> dict:
         try:
+            headers = self.identity.headers()
+        except InterviewIdentityError:
+            raise InterviewServiceError(503, "interview_identity_unavailable", "Service authentication for the interview service is unavailable. No upstream request or unauthenticated fallback was made.") from None
+        try:
             response = self.client.request(
                 method, self.base_url + path, json=payload,
                 timeout=self.read_timeout if method == "GET" else self.mutation_timeout,
-                follow_redirects=False,
+                follow_redirects=False, headers=headers,
             )
         except httpx.TimeoutException:
             raise InterviewServiceError(504, "interview_timeout", "The interview service did not respond in time. The saved step may still be running; read its state before taking another action.") from None
@@ -68,6 +77,8 @@ class InterviewGateway:
             raise InterviewServiceError(503, "interview_unavailable", "The interview service is unavailable. The application and interview link remain saved.") from None
         if response.status_code not in {200, 201}:
             status, code, message = {
+                401: (502, "interview_identity_rejected", "The interview service rejected service authentication. Check the configured audience and invoker permissions; no automatic retry was made."),
+                403: (502, "interview_identity_rejected", "The interview service rejected service authentication. Check the configured audience and invoker permissions; no automatic retry was made."),
                 409: (409, "interview_conflict", "The interview state conflicts with this request. Read the saved interview before continuing; unfinished reports are not available."),
                 422: (422, "interview_invalid_request", "The interview service rejected the request. Check its profile, input limits and required revision or message ID."),
             }.get(response.status_code, (502, "interview_upstream_error", "The interview service could not complete this request. No automatic retry or alternative provider was used."))

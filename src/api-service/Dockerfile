@@ -4,10 +4,10 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project --no-cache --no-python-downloads
+RUN uv sync --frozen --no-dev --extra cloud --no-install-project --no-cache --no-python-downloads
 ENV PATH="/app/.venv/bin:${PATH}"
 
-COPY api.py schema.py scoring.py store.py interview_gateway.py interview_routes.py ./
+COPY api.py schema.py scoring.py store.py interview_gateway.py interview_routes.py interview_auth.py ./
 
 # The model is baked into the image rather than fetched at startup. Simpler, and
 # it makes the image self-describing: this image serves this model, and rolling

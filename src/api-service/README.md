@@ -49,6 +49,8 @@ MODEL_DIR=../../data/models MODEL_VARIANT=form \
 | `DATABASE_URL` | `sqlite:///./applications.db` | SQLite locally; Postgres in deployment |
 | `INTERVIEW_SERVICE_URL` | `http://localhost:8002` | Interview HTTP service base URL. The component image sets `http://app:8000` for the included interview service; override for another deployment. No startup connection is made. |
 | `INTERVIEW_ALLOWED_PROFILE_IDS` | `generic_accelerator_demo,yc_public_guidance` | Comma-separated installed profiles permitted for new links. Add a custom profile only after installing it upstream. |
+| `INTERVIEW_AUTH_MODE` | `none` | `none` for trusted local/container networking; `iam` obtains a Google ID token for the private upstream service. Invalid modes fail configuration. |
+| `INTERVIEW_TOKEN_AUDIENCE` | unset | Required in `iam` mode: the receiving Cloud Run service's HTTPS URL, without `/api`, credentials, query or fragment. It may differ from a tagged request URL. |
 | `LOG_LEVEL` | `INFO` | |
 | `PORT` | `8080` | Cloud Run sets this; it is not ours to choose |
 
@@ -179,12 +181,169 @@ limit is rejected without truncation; the original application remains saved.
 The create request rejects extra fields, including an application-text override.
 The immutable reservation payload is stored with the link for recovery.
 
-The current prototype has **no authentication or per-applicant authorization**.
-UUIDs are identifiers, not access tokens. Keep it within the existing trusted local
-or explicitly access-controlled deployment boundary. This change adds no invitation
-emails, reviewer decisions, admission recommendations or new authentication scope.
+The application has **no in-app authentication or per-applicant authorization**.
+UUIDs are identifiers, not access tokens. Local mode is for trusted local/container
+networking. The private MS3 deployment uses Cloud Run IAM as described below; an
+authorized caller can access all applications in that deployment. It is a staff
+integration preview, not a public founder portal. This change adds no invitation
+emails, reviewer decisions, admission recommendations or founder account system.
+
+## Private Cloud Run preview and service identity
+
+Protect the API preview **at the Cloud Run boundary**, before any application or
+interview route runs. Deploy a separate private preview instead of changing a
+teammate's existing public service. Keep the Invoker IAM check enabled, require
+authentication, and do not grant `roles/run.invoker` to `allUsers` or
+`allAuthenticatedUsers`. Grant it only to the intended staff/test identities.
+Apply the same private-service policy to the interview service; give the API
+preview's attached service account `roles/run.invoker` on that interview service.
+IAM protects `/applications`, `/interviews`, their reports, `/docs` and `/health`
+at the service boundary. Network ingress can remain reachable by authorized
+staff outside the VPC; reachability is not permission to invoke. See Google's
+[Cloud Run IAM access control](https://docs.cloud.google.com/run/docs/securing/managing-access)
+and [service-to-service authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service).
+
+**Data isolation is part of this boundary.** Do not point a private preview at an
+applications database/table readable by an existing public API. Its public GET
+routes would expose the same submissions regardless of the preview's IAM policy.
+Use a dedicated database or isolated schema and credentials inaccessible to the
+public service. Keep input synthetic until both access and storage separation are
+verified. Configure a persistent interview store as well; Cloud Run's container
+filesystem is not durable session storage.
+
+The cloud image includes the optional dependency extra:
+
+```bash
+uv sync --frozen --no-dev --no-install-project --extra cloud
+```
+
+For the private API preview, set the following deployment environment variables
+(substitute the actual receiving service URL):
+
+```text
+INTERVIEW_SERVICE_URL=https://PRIVATE-INTERVIEW-SERVICE.run.app
+INTERVIEW_AUTH_MODE=iam
+INTERVIEW_TOKEN_AUDIENCE=https://PRIVATE-INTERVIEW-SERVICE.run.app
+```
+
+`interview_auth.py` calls `google.oauth2.id_token.fetch_id_token` lazily using the
+attached workload identity/ID-token-capable ADC. No credential file or token is
+baked into the image. Ordinary end-user ADC is not a promise that ID-token minting
+is supported; the intended Cloud Run path uses its attached service account and
+metadata server. Each outgoing request obtains a token for its configured
+audience. Tokens are never stored in the application database or logged, and
+caller-supplied authorization headers are not forwarded. Credential transport
+requests are bounded to at most five seconds each (shorter SDK timeouts remain
+shorter); the authentication library may make multiple discovery requests.
+
+IAM mode requires HTTPS and an explicit service audience. Credential acquisition
+or a missing cloud extra fails safely with `interview_identity_unavailable` and
+**no upstream HTTP request**. An upstream 401/403 becomes the sanitized
+`interview_identity_rejected` error. Neither failure triggers an unauthenticated
+fallback, a second mutation, or automatic token-refresh retry. Redirects are not
+followed, so tokens are not forwarded to a different destination. Startup and
+`GET /health` do not fetch credentials or contact the interview service.
+
+These settings do **not** verify or install inbound IAM policy. The deployment
+owner must capture separate access evidence before using non-synthetic data:
+
+1. Both services require authentication with the Invoker IAM check enabled; their
+   policies contain no public invoker principals.
+2. Anonymous requests to the preview's application routes and to the interview
+   service return 401/403 and reveal no application/session content.
+3. An intended staff identity can invoke the API preview; its attached service
+   account can invoke the private interview service with the configured audience.
+4. An unauthorized identity cannot invoke either service. The existing public
+   service cannot read the preview's application data.
+5. A synthetic reservation/prepare/answer/report sequence works, and read-only
+   views leave revisions and model-call counts unchanged.
+
+Local credential-free tests prove token routing and failure handling only. They
+do not prove deployed IAM permissions, Cloud SQL isolation, or cloud readiness.
 
 ## Tests
+
+### Isolated HTTP, PostgreSQL and frozen-RAG verification
+
+`compose.verification.yaml` runs three separate containers with a project-specific
+PostgreSQL volume. It does not include or modify the team's root Compose file,
+training pipeline, existing database or public API deployment. The interview uses
+**scripted reasoning with real pinned MiniLM embeddings** and the verified
+`ms2-local-v2` corpus. This checks HTTP/storage/RAG wiring, not live Gemini behavior
+or interview judgment quality. No LLM calls or source collection run in this stack.
+
+Before starting, provide:
+
+- Docker with the Compose v2 plugin and the two built images:
+  `yicheng-api-ms3:preview` (including a trusted trained **form** model and the
+  gateway modules) and `yicheng-interview-ms3:47b2dc7` (PostgreSQL and embeddings
+  extras). Override with `MS3_API_IMAGE` and `MS3_INTERVIEW_IMAGE` if needed.
+  Loading a ranking model deserializes an artifact; use only your trusted build.
+- An absolute `MS3_FROZEN_DATA_DIR` containing
+  `releases/ms2-local-v2.json` and its matching
+  `runtime/corpus-releases/ms2-local-v2/` snapshot tree. Preserve the frozen bytes
+  and layout, with regular files rather than symlinks. These external artifacts
+  are not included in a Git clone. The whole directory mounts read-only.
+- A new hexadecimal `MS3_POSTGRES_PASSWORD`, used only for this isolated stack.
+  There is no default password. Hex avoids URL-encoding ambiguities in the two
+  driver connection strings. Keep it unchanged when reusing this database volume.
+- The pinned MiniLM weights, either already in the stack's named cache volume or
+  downloadable on first startup. Only embedding weights may download; the corpus
+  is replayed locally. The separate cache volume survives container restarts.
+- A synthetic application JSON matching `ApplicationIn`, and a host Python
+  environment with `httpx` for `scripts/verify_interview_bridge.py`.
+
+From the team repository root, use a distinct project name and fresh evidence
+directories. Set the paths below to the actual local assets; do not print the
+expanded Compose configuration because it contains the database password.
+
+```bash
+export MS3_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export MS3_FROZEN_DATA_DIR=/absolute/path/to/frozen-data
+export SYNTHETIC_APPLICATION_FILE=/absolute/path/to/synthetic-application.json
+export MS3_VERIFY_EVIDENCE_DIR=/absolute/path/to/new-verification-evidence
+
+docker compose -p yicheng-ms3-20261109 \
+  -f src/api-service/compose.verification.yaml config --quiet
+docker compose -p yicheng-ms3-20261109 \
+  -f src/api-service/compose.verification.yaml up -d --wait --wait-timeout 600
+python src/api-service/scripts/verify_interview_bridge.py \
+  --api-url http://127.0.0.1:18080 --execute --expected-mode demo \
+  --application-file "$SYNTHETIC_APPLICATION_FILE" \
+  --output-dir "$MS3_VERIFY_EVIDENCE_DIR/lifecycle"
+
+# Restart application processes while preserving the database and cache volumes.
+docker compose -p yicheng-ms3-20261109 \
+  -f src/api-service/compose.verification.yaml restart interviewer api
+docker compose -p yicheng-ms3-20261109 \
+  -f src/api-service/compose.verification.yaml up -d --wait --wait-timeout 600
+python src/api-service/scripts/verify_interview_bridge.py \
+  --api-url http://127.0.0.1:18080 \
+  --verify-saved "$MS3_VERIFY_EVIDENCE_DIR/lifecycle/verification.json" \
+  --output-dir "$MS3_VERIFY_EVIDENCE_DIR/after-restart"
+
+# Independently validate the team's unchanged shared Compose without starting it.
+docker compose -f docker-compose.yml config --quiet
+```
+
+The first verifier explicitly creates synthetic records, runs preparation, one
+answer and finish, and checks idempotency, pre/post evaluations and report reads.
+The second performs **GET only**, requiring the saved application, interview and
+report to match the pre-restart evidence. Each output directory must be new;
+failed evidence is retained. Check both resulting `verification.json` files.
+The interviewer health endpoint at `http://127.0.0.1:18081/api/health` reports the
+actual embedding backend, PostgreSQL storage and frozen release identity; inspect
+these before claiming real RAG was tested. A lifecycle pass alone does not grade
+retrieval relevance or model judgment.
+
+Only loopback ports 18080 (API) and 18081 (interviewer) are exposed; PostgreSQL has
+no host port. `INTERVIEW_AUTH_MODE=none` is intentional for this isolated local
+network, not a cloud access-control setting. CPU thread pools are limited to two.
+Stop this stack with the same project/file arguments and `down`; omit `--volumes`
+to retain its database and cache. Never point this verification file at a live
+database or combine it with the shared root Compose configuration.
+
+### Credential-free unit and integration tests
 
 ```bash
 uv run --group dev pytest tests/
@@ -204,6 +363,11 @@ and read-only reports. `api.state["interview_gateway"]` is the injection seam;
 construct `InterviewGateway(base_url=..., client=httpx.Client(transport=...))` in
 tests. An injected client's lifecycle belongs to its caller. These tests establish
 HTTP and persistence behavior, not interview judgment quality or deployment readiness.
+
+`tests/test_interview_auth.py` injects token providers and HTTP transports. It checks
+audience separation, no credentials in local mode/health, bounded credential
+transport, safe token failures, and no redirect/retry leakage. No test obtains a
+real token or makes a Google API request.
 
 For the three optional tests using both actual API implementations, install the
 sibling component with `uv pip install -e ../interview-service`, then run
