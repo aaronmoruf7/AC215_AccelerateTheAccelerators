@@ -159,17 +159,52 @@ Frozen installation follows the [uv Docker guidance](https://docs.astral.sh/uv/g
 Cloud Run needs the actual reachable interview-service URL, persistent database
 and corpus provisioning, appropriate request timeouts, and the team's access
 control/service identity configuration. The gateway supports explicit Cloud Run IAM mode and a receiving-service audience.
-The Owner has granted the preview's Cloud SQL and secret-access permissions. Both
-private previews are Ready: anonymous health requests returned 403, authorized
-health requests returned 200, and anonymous application submission returned 403.
-The API service identity still needs its scoped backend invoker grant before the
-cloud lifecycle can be verified. The first cloud attempt saved the synthetic
-application but left its reservation pending; an explicit same-application retry
-retained the link and reported `interview_identity_rejected`. See
-[cloud verification and owner handoff](ms3-cloud-verification.md). The current
-API exposes reviewer state and has no founder/reviewer authorization layer; use
-synthetic examples in this local demonstration. Deployment/access validation
-belongs with the team's infrastructure work.
+The Owner has granted Cloud SQL, secret access and the scoped backend invoker
+permission. Both private previews passed the actual application-to-interview
+lifecycle and GET-only persistence checks after replacing both service revisions.
+Anonymous requests remain denied, intended staff access works, and the original
+public API is unchanged. The earlier missing-permission attempt remains in history;
+its saved application/link recovered without replacement or inference. See the
+[cloud verification record](ms3-cloud-verification.md) for exact IDs, images, hashes
+and limits. This deployed check uses scripted reasoning and real RAG; the completed
+two-answer Gemini engine walkthrough is a separate verification.
+
+The API exposes reviewer state and has no founder/reviewer authorization layer.
+Use synthetic applications in this private milestone preview. Staff caller access,
+reviewed merge and the team's presentation/submission remain team handoff steps.
+
+### Review the private cloud preview
+
+The API is `https://api-ms3-preview-hiv6rq5i5a-ue.a.run.app`. Anonymous browser
+requests are expected to receive 403. A reviewer needs an approved Google identity
+with API invocation permission; an Owner can grant `roles/run.invoker` on
+`api-ms3-preview` to that specific user. Reviewers do not need database credentials
+or direct backend access. Only the operator identity and API workload identity
+were tested here; arrange grader access before the shared presentation.
+
+From `src/api-service`, after signing into `gcloud` with the approved account:
+
+```sh
+export AC215_API_ID_TOKEN="$(gcloud auth print-identity-token)"
+export MS3_REVIEW_EVIDENCE_DIR="$PWD/../../data/runtime/ms3-review-$(date +%Y%m%d-%H%M%S)"
+uv run --frozen python scripts/verify_interview_bridge.py \
+  --api-url https://api-ms3-preview-hiv6rq5i5a-ue.a.run.app \
+  --execute --expected-mode demo \
+  --application-file ../../docs/evidence/example-application.json \
+  --output-dir "$MS3_REVIEW_EVIDENCE_DIR"
+unset AC215_API_ID_TOKEN
+```
+
+This explicitly creates a new synthetic application, prepares and answers one
+question, finishes, and verifies its saved report. It makes no Gemini calls. The
+verifier refuses an existing evidence directory and never prints or saves the
+caller token. Cold startup took roughly 15 seconds for API health and 73 seconds
+for the first backend reservation in the recorded run; later requests were warm.
+
+For read-only inspection of the recorded completed cloud demo, use authenticated
+`GET /interviews/63f55a17-eb6e-4def-870a-4fd8180e1acc` and the same path plus
+`/report`. Its application ID is `c1051c9d-f180-470b-937e-10e9879e89cc`.
+These GETs do not create a session or call a model.
 
 The first local checkpoint did not claim a cloud build or paid Gemini pass.
 The subsequent [container, cloud and live verification record](ms3-cloud-verification.md)

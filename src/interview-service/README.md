@@ -11,8 +11,10 @@ answering and read-only reports have separate endpoints.
 The latest offline suites pass **88 API tests and 800 component tests**. An isolated
 VM run also passed the real HTTP lifecycle, PostgreSQL/pgvector storage and
 restart checks. Its 50 ranked RAG results matched the earlier SQLite development
-run. See the linked cloud record for current private-preview and live Gemini status;
-these are separate from the scripted container pass.
+run. The private Cloud Run application/interview lifecycle and redeployment
+persistence checks also passed. This cloud test uses scripted reasoning with real
+RAG; the separate two-answer live Gemini engine walkthrough retains judgment
+warnings. See the linked verification record for exact scope and evidence.
 
 A runnable AC215 MS2 interview pipeline: prepare an application, inspect a materials-only venture assessment, conduct a bounded text interview, and compare an evidence-linked post-interview assessment. The reasoning provider, retrieval backend, persistence adapter, program profile and UI have separate interfaces so the demo can grow without replacing the orchestration loop.
 

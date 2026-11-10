@@ -290,24 +290,28 @@ the service is unready does not establish that the application works or that its
 ready-state access boundary has passed verification. Do not make it public or
 bypass IAM to resolve this failure.
 
-At the later checkpoint that night (10 November UTC), the Owner had granted Cloud
-SQL client and access to the preview database secret. **Both private services are
-now Ready**: anonymous health requests returned 403 and authorized health requests
-returned 200; anonymous `GET /applications` also returned 403. The existing
-public API's health endpoint remained 200. The API workload identity still lacks
-the third grant below, `roles/run.invoker` on the interview backend, so no complete
-Cloud Run interview lifecycle pass is claimed. The
-[current cloud record](../interview-service/docs/ms3-cloud-verification.md) retains
-the original failure and subsequent access checks.
+At the completed checkpoint that night (10 November UTC), all three grants below
+were confirmed, including the workload's backend `roles/run.invoker`. Both private
+services passed **nine real-HTTP lifecycle checks** and **five GET-only persistence
+checks after replacement with new revisions**. The graph, exact answer, pre/post
+evaluations and saved report survived; duplicate answers were idempotent and
+stale revisions were rejected. Anonymous access still returns 403; intended
+staff/workload access succeeds. The existing public API remains unchanged.
 
-The first actual cloud lifecycle attempt saved its synthetic application but left
-the interview reservation pending; the verifier correctly failed. An explicit
-retry for the same application retained the existing link and returned the
-sanitized `interview_identity_rejected` error. This preserves the recovery record
-and does not count as a cloud interview pass.
+The first failed cloud attempt remains retained. Its original pending reservation
+later recovered using the same application/link and zero model calls, and the
+recovered reservation also survived the service replacements. See the
+[current cloud record](../interview-service/docs/ms3-cloud-verification.md) for
+IDs, image/revision provenance, hashes, timings and preserved failure history.
+The cloud check uses **scripted reasoning with real frozen-corpus MiniLM RAG**;
+the two-answer direct Gemini walkthrough is a separate test.
 
-A project/secret/service IAM owner must verify these three scoped grants. The
-first two are confirmed; the third is the outstanding invocation permission.
+Reviewers can use the [private-cloud walkthrough](../interview-service/docs/ms3-interview-integration.md#review-the-private-cloud-preview)
+with an approved caller identity. Grader/user access must be arranged separately;
+the working service-to-service grant does not give every user access.
+
+A project/secret/service IAM owner must verify these three scoped prerequisites
+when reproducing the deployment. All three are now confirmed for this preview.
 They are deliberately outside the deployment script:
 
 ```bash
@@ -329,7 +333,7 @@ gcloud run services add-iam-policy-binding interview-ms3-preview \
   --role=roles/run.invoker --condition=None
 ```
 
-After the owner grants access, a deployment operator with the existing service
+With those prerequisites satisfied, a deployment operator with the existing service
 deployment and service-account-use permissions can rerun the command below from
 this component directory. Use reviewed immutable image digests; tags, other
 projects and other repository names are rejected before any CLI call.

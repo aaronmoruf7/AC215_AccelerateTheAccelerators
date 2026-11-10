@@ -64,7 +64,7 @@ It is not five systems.
 
 Read this part. The rest of the file is reference — go to a step's section when you start it.
 
-**Planning status as of Mon 9 Nov, before the follow-up verification below.** ✅ done · 🟡 done locally, needs the cloud · blank not started. The dated Yicheng checkpoint supersedes the earlier local-only status for steps 11b and 16; teammate-owned deployment/training evidence remains separate.
+**Planning status as of Mon 9 Nov, with steps 11b and 16 updated by the completion checkpoint below.** ✅ done · 🟡 done locally, needs the cloud · blank not started. Only Yicheng’s backend/RAG scope is marked complete here; teammate-owned deployment/training status and shared handoff tasks require their own evidence.
 Steps 1–7, 10, 11, 17, 18 and 19 are done and pushed. Steps 8 and 9 are written and ready to run
 but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 
@@ -81,12 +81,12 @@ but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 | 9 | Build the pipeline — *written and compiled; submitting needs a token* | Aaron M  🟡 |
 | 10 | **Write the application API** — `POST /applications`, `GET /applications` | Aaron M  ✅ |
 | 11 | Test the application API | Aaron M  ✅ |
-| 11b | **Expose the interview as endpoints** — open, answer, report | Yicheng 🟡 |
+| 11b | **Expose the interview as endpoints** — open, answer, report | Yicheng ✅ backend integration verified |
 | 12 | Build and push the image | Aaron Mc  🟡 |
 | 13 | **Deploy to Cloud Run** | Aaron Mc  |
 | 14 | **Verify from outside with `curl`** | Aaron Mc  🟡 |
 | 15 | Add logging — *the code logs already; needs verifying in Cloud Logging* | Aaron Mc  🟡 |
-| 16 | Close the RAG feedback from MS2 | Yicheng ✅ locally |
+| 16 | Close the RAG feedback from MS2 | Yicheng ✅ tracked evidence and labelled checks |
 | 17 | Add `uv.lock` files to the pipeline images | Aaron M  ✅ |
 | 18 | Clean up the repo structure | Aaron M  ✅ |
 | 19 | Rewrite the README | Aaron M  ✅ |
@@ -95,7 +95,7 @@ but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 | 22 | Walk each other through it | all  |
 | 23 | Submit the commit hash | all  |
 
-**Yicheng verification checkpoint, 9 Nov (10 Nov UTC):** the application API now
+**Yicheng MS3 backend/RAG completion checkpoint:** the application API now
 connects reservation, preparation, start, answer, retry, finish and read-only
 reports. The source is published on `yicheng/ms3-integration` in
 [PR15](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/15).
@@ -113,12 +113,26 @@ These project-authored source labels are not a held-out human passage-quality
 benchmark. See the [RAG evidence](../src/interview-service/docs/ms3-rag-evaluation.md)
 and [container/cloud record](../src/interview-service/docs/ms3-cloud-verification.md).
 
-Both private Cloud Run previews are now Ready; anonymous health requests returned
-403 and authorized requests returned 200, with anonymous application-list reads
-also rejected. The API workload identity still needs its backend `run.invoker`
-grant, so a complete cloud lifecycle pass remains outstanding. Current paid Gemini
-attempts and their retained failures are recorded separately in the cloud/live
-record; the scripted container pass does not establish live judgment quality.
+With the scoped backend invocation grant in place, the private Cloud Run
+application-to-interview lifecycle passed **all nine checks**. Redeploying both
+services to new revisions preserved the application, saved state, report, revision
+and call count: **all five GET-only persistence checks passed**. The earlier failed
+reservation also recovered with its original application/link at revision zero
+and zero model calls. Private access remained enforced, and the existing public
+API was unchanged. This cloud verification used **scripted reasoning with real
+frozen RAG**, not paid Gemini inference.
+
+A separate **two-answer direct live Gemini engine walkthrough completed**, with
+both answers assessed and judgment warnings retained. It was not a Gemini run
+through the application API or Cloud Run. The
+[cloud/live record](../src/interview-service/docs/ms3-cloud-verification.md)
+separates these results, preserves earlier failures and documents their limits.
+
+Steps **11b and 16 are complete for Yicheng’s MS3 backend/RAG scope**. Team review
+and merge into `milestone3`, confirmation of the intended staff caller’s private
+API access, the presentation/walkthrough and course submission remain separate.
+This does not declare teammate-owned training, pipeline or whole-milestone
+requirements complete, nor establish general judgment quality.
 
 **The critical path is 10 → 12 → 13 → 14.** Until the service answers a `curl`, three of the five
 objectives have nowhere to live. If that is not done by **Tuesday night**, say so early.
@@ -352,15 +366,26 @@ we find out what actually happened.
 
 ## 16. Close the RAG feedback from MS2
 
-Commit one real query and its retrieved passages. `rag.json` is gitignored, so there is currently no
-retrieval evidence in the repo at all — write the output somewhere tracked. Then check retrieval
-against a few labelled questions.
+**Original task:** commit a real query with its retrieved context and check retrieval
+against a few labelled questions. Generated `rag.json` was ignored, so the evidence
+needed a tracked, reviewable form.
+
+**Implemented:** [the tracked query/context report](../src/interview-service/docs/ms3-rag-evaluation.md)
+shows the actual query, every returned chunk ID/rank, short source excerpts,
+URLs and content digests. Ten frozen project-authored labelled cases provide
+source Hit@k/MRR, with misses retained. Full passage results remain local generated
+artifacts rather than redistributed source documents. The
+[container/cloud record](../src/interview-service/docs/ms3-cloud-verification.md)
+adds real PostgreSQL parity for all 50 top-five chunk IDs/order. These development
+checks do not claim independent held-out human passage labels.
 
 **Why.** The TF asked for both. The labelled check doubles as an integration test for the interview
 service.
 
-**Serves the flow:** founder step 4, "does the interview." Retrieval is what picks each question;
-nothing currently shows it picks well.
+**Serves the flow:** founder step 4, "does the interview." Retrieval supplies scoped
+public context to the reasoning/controller, which selects questions. The labelled
+checks evaluate retrieval; they do not by themselves establish question-selection
+or applicant-assessment quality.
 
 ## 17. Add `uv.lock` files to the pipeline images
 

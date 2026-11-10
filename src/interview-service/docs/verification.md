@@ -15,7 +15,7 @@ Evidence links below refer to retained local run outputs. These generated files
 are ignored by Git and excluded from source-only exports; see [evidence notes](../evidence/README.md)
 for regeneration and deliberate inclusion in a team or milestone review.
 
-For the subsequent actual container/PostgreSQL checks, private Cloud Run preparation
+For the subsequent actual container/PostgreSQL checks, completed private Cloud Run lifecycle/redeployment verification
 and new paid Gemini attempts, see [MS3 cloud verification](ms3-cloud-verification.md).
 The earlier local-only limitations below describe the first checkpoint.
 

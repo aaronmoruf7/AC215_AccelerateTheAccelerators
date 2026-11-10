@@ -62,38 +62,83 @@ The service initially downloaded the pinned public MiniLM weights into its
 isolated cache; the evaluator then enforced offline model loading. No new source
 pages or paid model calls were used by the evaluator.
 
-## Private Cloud Run preview: Ready; service invocation grant pending
+## Private Cloud Run preview: lifecycle and redeployment checks passed
 
-The existing public `api-service` from PR14 was left unchanged. Its anonymous
-health endpoint still returned 200 with the real 25-feature `form` model. The
-new preview has its own database/user `interview_ms3_preview` on the existing
-`accelerator-db` instance, a separate database URL secret, and the dedicated
-`interview-ms3-preview` service account. The password was generated in memory and
-written directly to Secret Manager; no value was printed or committed.
+Verified on 9 November 2026 (10 November UTC). The Owner's backend invocation
+grant is confirmed. All **nine real-HTTP lifecycle checks** passed through the
+private application API, its workload identity, the private interview service and
+Cloud SQL. Both services were then replaced with fresh revisions; all **five
+GET-only persistence checks** passed. The images and functional settings stayed
+the same; an unused verification environment marker forced new processes.
 
-The initial deployment was blocked by `SecretsAccessCheckFailed`. The owner then
-granted Cloud SQL client and access to the preview's secret. Both
-`interview-ms3-preview` and `api-ms3-preview` now report **Ready=True**. A new
-Project IAM Admin grant to the user's account does not authorize changing the
-Cloud Run service policy; Google still denied `run.services.setIamPolicy`.
-The backend invocation grant for the preview service account is the remaining
-owner action. Exact commands are in the
-[API private-preview instructions](../../api-service/README.md).
+| Service | Private URL | Revision after replacement |
+| --- | --- | --- |
+| Application API | `https://api-ms3-preview-hiv6rq5i5a-ue.a.run.app` | `api-ms3-preview-00002-75p` |
+| Interview backend | `https://interview-ms3-preview-hiv6rq5i5a-ue.a.run.app` | `interview-ms3-preview-00005-f8r` |
 
-Ready-state HTTP checks returned **403 anonymously and 200 with the intended
-staff identity** for both health endpoints. Anonymous `/applications` also
-returned 403. The interview health response confirms PostgreSQL/pgvector, the
-pinned MiniLM model and frozen release digest; the API reports the real form
-model loaded. The earlier unready 404 remains in history and was not counted as
-an access-control pass. Full API-to-interview lifecycle and restart verification
-on Cloud Run are still pending the workload invocation grant. An explicit
-synthetic cloud attempt saved application `f9f95d62-074d-447a-81e8-4dd604059f78`
-but stopped at an incomplete upstream reservation; the verifier correctly
-reported failure rather than counting the saved application as an interview pass.
-An explicit repeat kept the same link `4e045c2c-9758-440d-8b0b-b8eb6180b52c`
-and returned `interview_identity_rejected`; no anonymous fallback was attempted.
-The failed attempt is retained under `cloud-lifecycle-01/`. These checks use
-Google tokens in memory; no token was printed or written to the evidence.
+The API was previously `api-ms3-preview-00001-4r4`, and the backend was
+`interview-ms3-preview-00004-9zx`. Each new revision received 100% of its service's
+traffic. The existing public `api-service` stayed at `api-service-00003-j5m` with
+the same image; its health remained 200 and a request for the preview application
+ID returned 404. The shared root Compose was not changed, and `ac215-dev` remains
+TERMINATED. The two previews retain zero minimum instances.
+
+The successful synthetic application's ID is
+`c1051c9d-f180-470b-937e-10e9879e89cc`; its application-owned interview is
+`63f55a17-eb6e-4def-870a-4fd8180e1acc`. It finished at revision **8**, with four
+explicitly scripted reasoning records, one exact answer assessed, and no
+unassessed answers. Reservation made no inference calls. Duplicate answer IDs
+preserved state, stale revisions returned 409, pre/post evaluations and the graph
+were present, and report reads added no inference. After replacing both services,
+the application, persisted session (excluding its GET-time clock projection),
+report, revision and call count all matched the saved baseline.
+
+| Saved content | SHA-256, unchanged after replacement |
+| --- | --- |
+| Application | `0dea85ce1299d174aaf9e2be9bdf6c42c8e32dd5ac3faa89a110ebd2185f9e6b` |
+| Persisted session projection | `61d4d1e2f37bca32675b89ae114a9205ede54a0ad5c5d8a351153555dc4b5fe9` |
+| Report | `4b0e142e83f75ec1584f6d8489c9fc4e9d379c6055c5d97f68483a134a16f03c` |
+
+This is **scripted interview reasoning with real frozen-corpus MiniLM retrieval,
+pgvector, Cloud SQL and the real form ranking model**. It establishes deployed
+wiring and durable behavior, not live Gemini through Cloud Run or judgment quality.
+The separate direct live Gemini walkthrough is documented below.
+
+### Access and recovery evidence
+
+Both preview services have IAM checks enabled and no public service-policy
+members. The backend grants `roles/run.invoker` to
+`interview-ms3-preview@ac215-aaron.iam.gserviceaccount.com`; the API uses that
+attached identity and the backend's actual URL as its token audience. Intended
+staff health requests returned **200**, while anonymous health, application-list,
+application-submission, saved-report and backend-session requests returned **403**.
+No separate unprivileged signed-in identity was tested. Reviewers/staff still
+need their own API invocation access; the operator's successful test does not
+establish access for every teammate or grader. See the
+[private reviewer walkthrough](ms3-interview-integration.md#review-the-private-cloud-preview).
+
+The initial `SecretsAccessCheckFailed`, missing-invoker failure and unready 404
+remain retained as historical failures. The earlier application
+`f9f95d62-074d-447a-81e8-4dd604059f78` and pending link
+`4e045c2c-9758-440d-8b0b-b8eb6180b52c` recovered after the grant without replacing
+either identity. The recovered session stayed at revision 0 with zero model calls;
+a repeat reservation reused it, and it also survived the two service replacements.
+No anonymous fallback was used. The preview uses its own database/user
+`interview_ms3_preview` and database secret on the existing Cloud SQL instance.
+Tokens were held in memory and no credentials were printed or committed.
+
+The initial API health request took 15.35 seconds and reservation took 73.01
+seconds, including a cold backend start. Before serving routes, the backend loads
+cached MiniLM and replays/re-embeds the 199-chunk frozen corpus into PostgreSQL.
+Reservation itself does not run reasoning. These are observed timings from one
+run, not a latency guarantee or a Gemini preparation estimate.
+
+Machine evidence is retained locally under
+`evidence/ms3-cloud-20261109/cloud-lifecycle-02/`, `cloud-after-redeploy-01/` and
+`cloud-followup-01/`. The latter contains before/after revisions and IAM policies,
+recovery/access checks, `final-summary.json` and a hashed artifact manifest. The
+failed `cloud-lifecycle-01/` is preserved. Generated evidence, model weights,
+corpus snapshots, session databases and credentials remain outside Git.
 
 The application gateway supports optional `INTERVIEW_AUTH_MODE=iam`, an explicit
 receiving-service audience, and Google identity tokens. It refuses HTTP targets
