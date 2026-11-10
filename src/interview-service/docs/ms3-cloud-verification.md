@@ -150,8 +150,56 @@ the total reduction with new guidance was modest. This is not a general cure for
 long requests or inconsistent semantic review.
 
 The new source passed **800 component tests** and **88 API/authentication/verifier/
-deployment-guard tests**; Ruff and the 19 export tests passed. A fresh same-facts run is retained
-separately under `evidence/ms3-live-20261109-rerun-02/`; its final outcome must be
-recorded before claiming a complete live integration pass. Free-prose correction
-requests still rely on model judgment, and unsupported capability wording remains
-a human-review concern. No rejection is silently ignored to manufacture success.
+deployment-guard tests**; Ruff and the 19 export tests passed.
+
+### Fresh two-answer live engine walkthrough: completed with judgment warnings
+
+The separate same-facts session `session_6459796d72a842a0` finished at **r172**:
+**two submitted answers, two assessed answers, zero unassessed answers**. It used
+42 recorded Vertex Gemini calls: 22 during preparation, nine for the first answer,
+and eleven for the second. One preparation review returned HTTP 504; one explicit
+same-stage retry recovered without changing the pinned runtime or budgets. The
+third released question was intentionally left unanswered before explicit Finish.
+Finish and saved-view inspection made no additional model calls.
+
+| Accepted checkpoint | Graph/evidence change | Strategy/evaluation implication |
+| --- | --- | --- |
+| r40 initial graph | Proposal-specific targets and source assessment accepted | Initial evidence gaps remain explicit |
+| r75 public-context refinement | Real RAG and Google-grounded context reviewed into graph | General context remains distinct from founder evidence |
+| r84 ready / r85 start | Opening strategy reviewed and released | Asks for concrete program milestones and resource links |
+| r118 first answer accepted / r127 next question | Founder cannot substantiate a milestone/resource plan; unavailable requirements retained and attention parked | Moves to actual pilot feedback and commercial evidence without pretending the first topic is satisfied |
+| r162 second answer accepted / r171 next question | Qualitative estimator feedback and lack of pricing evidence incorporated; premature closure rejected and repaired | Asks next about deployment effort and reusable work |
+| r172 explicit Finish | Two assessments retained and remaining questions visible | Frozen pre-interview assessment and qualitative post-interview assessment available |
+
+The first answer demonstrates a meaningful rejection/repair sequence. A review
+label contradicted its own prose and the independent assessment. A writer repair
+then incorrectly promoted unavailable evidence to captured/closed; that proposal
+was rejected. The second bounded repair restored unavailable coverage and parked
+attention before acceptance. A second-answer premature closure was likewise
+rejected before the accepted update. These repairs demonstrate enforcement of
+some evidence boundaries; they do not establish that all review advice was sound.
+
+This was a **direct live engine walkthrough**, not Gemini running through the
+application API or Cloud Run. The actual HTTP/container/cloud checks use scripted
+reasoning with real RAG. Full artifacts, immutable revisions, graph/strategy views,
+pre/post evaluations and the semantic audit are retained separately under
+`evidence/ms3-live-20261109-rerun-02/`. The earlier failed session remains intact.
+
+The final semantic audit found material limitations:
+
+- The accepted CAD qualification infers unresolved manual-measurement delays
+  without founder evidence of that workflow, and expansion wording treats CAD/
+  automated pricing as necessary rather than a hypothesis to investigate.
+- Customer direction `mixed` combines a positive anecdote with missing metrics;
+  no contrary customer observation establishes a negative business direction.
+- Resource alignment is labelled challenged although the founder lacks a plan;
+  unestablished fit does not demonstrate actual misalignment. Challenging the
+  separate, narrow proposition that an established milestone plan exists is
+  defensible because the founder explicitly says it does not yet exist.
+- Deployment support refers to reported calendar time and headcount only. It
+  cannot be presented as measured effort savings or a causal efficiency gain.
+
+Free-prose correction requests still rely on model judgment. See the
+[post-MS2 backlog](post-ms2-backlog.md), especially claim review, correction
+propagation and review-versus-writer repair routing. No rejection was silently
+ignored to manufacture this completion; no general judgment-quality pass is claimed.

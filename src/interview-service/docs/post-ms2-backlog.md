@@ -97,6 +97,19 @@ reported capability, tentative hypothesis and tested finding; preserve vendor
 attribution and staffing/scope alternatives. Use varied positive and negative
 controls instead of merely adding the known example to every prompt.
 
+**9 November follow-up (10 November UTC):** Fresh live preparation still accepted
+an inference that absent CAD capability leaves manual-measurement delays
+unresolved, although the founder had not reported that workflow or its delays.
+It also treated CAD/automated pricing as necessary for larger-shop expansion
+rather than a hypothesis to test. A received-versus-sent price-offer ambiguity
+survived in the accepted graph. These are review misses, even when structural
+validation and the review protocol pass. See the [current live record](ms3-cloud-verification.md).
+The completed rerun also labels customer direction mixed without a contrary
+customer observation and challenges resource alignment from an absent plan.
+Unknown evidence must stay separate from adverse business evidence. A founder's
+explicit denial that an established plan exists can challenge that narrow
+proposition; it does not establish that the program's resources are a poor fit.
+
 **Done when:** Independent review finds the paired unsupported/supported claims
 handled correctly across capability, competition and causal examples, including
 examples absent from prompt development. Publish failures as well as successes.
@@ -144,9 +157,11 @@ context according to each batch's evidence dependencies, with checks preserving
 every assigned obligation, exact cited evidence and relevant contradiction or
 correction context. Measure bounded backoff and request queueing against the
 recorded 429/504 failures; preserve counted attempts and durable batch recovery.
-Runtime 1.1.5's direct initial-refinement route saves two calls in offline tests,
-but its fresh live run stopped during initial review before exercising that
-route. Neither smaller batches nor more waiting establishes semantic accuracy.
+Runtime 1.1.5's direct initial-refinement route saves two calls in offline tests.
+The October run stopped before exercising it; both November fresh live runs
+subsequently exercised the route. One November refinement review returned 504
+and its explicit same-stage retry succeeded with the same runtime and budget.
+Neither smaller batches nor more waiting establishes semantic accuracy.
 
 **Done when:** Controlled tests report latency, failure and usage distributions,
 resume/idempotency behavior and quality tradeoffs. Do not raise budgets or remove
@@ -160,6 +175,15 @@ review gates solely to obtain a green run.
 after the focused repairs. Exercise initialization, RAG, online research, rejected
 proposal repair, multiple answers, correction propagation, strategy and pre/post
 evaluation. Inspect actual selected questions rather than inventing facts to fit.
+
+**9 November follow-up (10 November UTC):** A fresh direct-engine session
+`session_6459796d72a842a0` completed at r172 with two submitted/two assessed answers
+and zero unassessed answers, 42 recorded calls, preserved rejected proposals and
+one explicit saved-stage 504 recovery. Explicit Finish and saved views added no
+calls. The third question was intentionally left unanswered. This establishes a
+completed two-answer live workflow; the semantic warnings in POST-04/05 remain.
+It is separate from the scripted application-API container test and does not
+claim a full live Gemini-through-Cloud-Run pass.
 
 **Done when:** Every submitted answer is assessed or explicitly and intentionally
 left unassessed, the intended full test has no accidental assessment gap, accepted
@@ -196,6 +220,35 @@ public competitor context and venture-specific evidence.
 **Done when:** A versioned query set measures useful retrieval, irrelevant context
 and source fidelity before and after corpus changes; public context never silently
 becomes proof of the applicant's claims.
+
+### POST-10 — Separate review validity from requested graph repairs
+
+**Observed, November live runs:** A reviewer asked for an illegal target enum;
+schema-derived field guidance now addresses that specific confusion. In the
+fresh rerun, the reviewer accepted a correctly represented unavailable answer
+in prose but labelled its underlying evidence `sufficient`. The consistency gate
+rejected this mismatch. Feedback went to the graph writer, which then incorrectly
+closed the requirement; independent assessment/review rejected that proposal,
+and the second bounded repair restored unavailable coverage and parked attention.
+The first answer was eventually assessed without accepting the premature closure.
+
+After an early review batch rejects a different proposal, the current aggregate
+feedback also includes unchecked obligations from later, unrun batches. Instructions
+to return review checks can consequently be sent to the graph writer, even though
+those missing checks are a reviewer task. Safe rejection is preserved, but this
+can waste the writer's repair budget and encourage unrelated graph changes.
+
+**Approach:** Keep evidence sufficiency, faithful representation of uncertainty,
+and reviewer-response completeness explicit. Route incomplete or contradictory
+review metadata back to bounded review repair; route substantive objections to
+the graph writer. Preserve independent assessment, every required obligation and
+the final acceptance gate. Do not silently relabel reviews or ignore objections.
+
+**Done when:** Paired cases distinguish a correctly represented unknown from a
+false closure; inconsistent reviewer metadata is repaired without mutating the
+valid proposal; early rejected batches preserve substantive objections without
+turning unrun reviewer work into writer instructions. Live traces must demonstrate
+the same behavior within the existing counted budgets.
 
 ## Re-entry procedure
 
