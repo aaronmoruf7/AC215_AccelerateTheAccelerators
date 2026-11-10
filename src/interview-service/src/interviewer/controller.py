@@ -9,7 +9,7 @@ from time import perf_counter
 from .configuration import Configuration, digest
 from .evaluation import build_evaluation, compare_evaluations
 from .evaluation_history import empty_evaluations, read_evaluations
-from .models import AnswerRequest, CreateSession
+from .models import AnswerRequest, CreateSession, ReserveSession
 from .ports import ProviderFactory, ReasoningProvider, RetrievalPort
 from .state import InvalidProposal, apply_bundle, new_id, select_candidate
 from .storage import Storage, StorageConflict
@@ -65,6 +65,23 @@ class InterviewController:
         )
         history = [] if complete else self.store.history(session_id)
         return read_evaluations(history, current)
+
+    def get_report(self, session_id):
+        """Read a completed report and evaluations at one saved revision; no inference."""
+        current = self.store.get(session_id)
+        if current is None:
+            raise KeyError("Session not found")
+        if current["status"] != "finished" or current.get("report") is None:
+            raise StorageConflict("Finish the interview before reading its saved report")
+        saved = current.get("evaluations") or {}
+        history = [] if saved.get("pre_interview") and saved.get("post_interview") else self.store.history(session_id)
+        return {
+            "session_id": session_id,
+            "revision": current["revision"],
+            "status": current["status"],
+            "report": deepcopy(current["report"]),
+            "evaluations": read_evaluations(history, current),
+        }
 
     def graph(self, session_id, revision=None, target_id=None):
         """Project one saved graph, without model calls, new retrieval, or state changes."""
@@ -141,11 +158,64 @@ class InterviewController:
         the only client reference to the saved interview. Existing callers retain
         the synchronous behavior by default.
         """
+        state = self._initial_state(request, new_id("session"))
+        self.store.create(state)
+        if defer_prepare:
+            return state
+        with self.store.session_lock(state["session_id"]):
+            return self._resume(state)
+
+    def reserve(self, request: ReserveSession) -> tuple[dict, bool]:
+        """Atomically reserve once; retries never enter a model/retrieval stage.
+
+        The store's unique session ID arbitrates concurrent inserts. Avoid the
+        long-running session lock so a reservation replay can read during prepare.
+        """
+        from .reservations import check_reservation, reservation_identity
+
+        session_id, metadata, payload = reservation_identity(request)
+        existing = self.store.get(session_id)
+        if existing is not None:
+            check_reservation(existing, metadata)
+            return existing, False
+        state = self._initial_state(payload, session_id)
+        state["reservation"] = metadata
+        try:
+            self.store.create(state)
+        except StorageConflict:
+            existing = self.store.get(session_id)
+            if existing is None:
+                raise
+            check_reservation(existing, metadata)
+            return existing, False
+        return state, True
+
+    def prepare(self, session_id, expected_revision):
+        """Start preparation once. Recovery after an error/crash is explicit retry."""
+        with self.store.session_lock(session_id):
+            state = self.get(session_id)
+            if state["status"] == "ready":
+                return state
+            self._check_revision(state, expected_revision)
+            if (state["started_at"] or state["status"] != "preparing"
+                    or state.get("preparation_request") or state["model_calls"]
+                    or state["revision"] != 0 or state["recovery_stage"] != "initialize"):
+                raise StorageConflict(
+                    "Preparation has already begun or this session is no longer preparable. "
+                    "Read the saved state; use explicit Retry only for recovery."
+                )
+            # Persist intent before any remote call. A process crash cannot turn
+            # another prepare request into an invisible repeat of that attempt.
+            state["preparation_request"] = {"started_at": self.clock().isoformat()}
+            self._save(state)
+            return self._resume(state)
+
+    def _initial_state(self, request: CreateSession, session_id: str):
         snapshots = self.config.snapshots(request.profile_id)
         timestamp = self.clock().isoformat()
         fmt = snapshots["profile_snapshot"]["interview_format"]
         state = {
-            "session_id": new_id("session"),
+            "session_id": session_id,
             "revision": 0,
             "schema_version": "1.1.0",
             "status": "preparing",
@@ -206,11 +276,7 @@ class InterviewController:
             from .investigation import initial_investigation
 
             state["investigation"] = initial_investigation(snapshots["runtime_snapshot"])
-        self.store.create(state)
-        if defer_prepare:
-            return state
-        with self.store.session_lock(state["session_id"]):
-            return self._resume(state)
+        return state
 
     def start(self, session_id, expected_revision):
         with self.store.session_lock(session_id):

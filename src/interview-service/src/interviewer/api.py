@@ -5,14 +5,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, FastAPI, Query, Request
+from fastapi import APIRouter, FastAPI, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .controller import InterviewController
-from .models import AnswerRequest, CreateSession, RevisionRequest
+from .models import AnswerRequest, CreateSession, ReserveSession, RevisionRequest
 from .storage import StorageConflict
 
 
@@ -124,9 +124,23 @@ def create_router(controller: InterviewController | None = None) -> APIRouter:
     def create(body: CreateSession, request: Request, defer_prepare: bool = False):
         return resolve(request).create(body, defer_prepare=defer_prepare)
 
+    @router.post("/session-reservations", status_code=201)
+    def reserve(body: ReserveSession, request: Request, response: Response):
+        state, created = resolve(request).reserve(body)
+        response.status_code = 201 if created else 200
+        return state
+
     @router.get("/sessions/{session_id}")
     def get(session_id: str, request: Request):
         return resolve(request).get(session_id)
+
+    @router.post("/sessions/{session_id}/prepare")
+    def prepare(session_id: str, body: RevisionRequest, request: Request):
+        return resolve(request).prepare(session_id, body.expected_revision)
+
+    @router.get("/sessions/{session_id}/report")
+    def report(session_id: str, request: Request):
+        return resolve(request).get_report(session_id)
 
     @router.post("/sessions/{session_id}/start")
     def start(session_id: str, body: RevisionRequest, request: Request):
