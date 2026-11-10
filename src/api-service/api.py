@@ -25,9 +25,10 @@ import sys
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
-
 import store
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from interview_gateway import InterviewGateway
+from interview_routes import create_interview_router
 from schema import ApplicationIn, ApplicationOut, QueueRow
 from scoring import MODEL_VARIANT, Scorer
 
@@ -61,7 +62,12 @@ async def lifespan(app: FastAPI):
         state["scorer"] = None
         state["scorer_error"] = str(exc)
         log.error("model not loaded: %s", exc)
-    yield
+    interview_gateway = InterviewGateway()
+    state["interview_gateway"] = interview_gateway
+    try:
+        yield
+    finally:
+        interview_gateway.close()
 
 
 app = FastAPI(
@@ -84,6 +90,9 @@ def scorer() -> Scorer:
 
 def engine():
     return state["engine"]
+
+
+app.include_router(create_interview_router(engine, lambda: state["interview_gateway"]))
 
 
 @app.middleware("http")

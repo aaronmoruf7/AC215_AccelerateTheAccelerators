@@ -5,6 +5,7 @@ description = "HTTP API for the accelerator ranking tool: applications in, score
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
+    "httpx>=0.27",
     "joblib>=1.4",
     "pandas>=2.2",
     "psycopg[binary]>=3.2",
@@ -16,6 +17,5 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.27",
     "pytest>=8.3",
 ]
