@@ -19,6 +19,11 @@ set -euo pipefail
 
 VARIANT="${MODEL_VARIANT:-form}"
 TAG="${TAG:-accelerator-api:local}"
+# Empty means "this machine's architecture", which is right for `docker run` on
+# your laptop. scripts/deploy-api.sh sets linux/amd64, because that is what Cloud
+# Run runs -- an arm64 image from an Apple Silicon Mac pushes fine and then fails
+# to start, with an error that never mentions architecture.
+PLATFORM="${PLATFORM:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TRAINED="$HERE/../../data/models/$VARIANT"
 
@@ -35,8 +40,8 @@ cp "$TRAINED/model.joblib" "$TRAINED/metrics.json" "$HERE/models/$VARIANT/"
 echo "model: $VARIANT  ($(python3 -c "
 import json; m=json.load(open('$TRAINED/metrics.json'))
 print(f\"{m['n_features']} features, test AUC {m['test_auc']}\")"))"
-echo "building $TAG"
-docker build --build-arg MODEL_VARIANT="$VARIANT" -t "$TAG" "$HERE"
+echo "building $TAG${PLATFORM:+ for $PLATFORM}"
+docker build ${PLATFORM:+--platform "$PLATFORM"} --build-arg MODEL_VARIANT="$VARIANT" -t "$TAG" "$HERE"
 echo
 echo "run it:   docker run --rm -p 8080:8080 $TAG"
 echo "check it: curl localhost:8080/health"
