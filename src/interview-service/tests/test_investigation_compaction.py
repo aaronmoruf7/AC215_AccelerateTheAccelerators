@@ -196,3 +196,26 @@ def test_repair_mapping_is_not_derived_from_similar_labels(repair_session):
     assert _repair_reference_map(repair_session, pending) == {"claim_unaccepted": "new:renewal"}
     pending.pop("accepted")
     assert _repair_reference_map(repair_session, pending) == {}
+
+
+@pytest.mark.parametrize("operation", ["review", "initialize"])
+def test_review_and_repair_receive_field_guidance_without_changing_wire_schema_or_raw_feedback(repair_session, operation):
+    feedback = repair_session["investigation"]["review_feedback"]
+    original_issue = deepcopy(feedback["issues"][0])
+    feedback["issues"].append(deepcopy(original_issue))
+    feedback["additional_issues"] = [deepcopy(original_issue)]
+    before = deepcopy(repair_session)
+    payload, call, _ = capture(repair_session, operation)
+    decoded = expand(payload)
+    contract = decoded["review_contract" if operation == "review" else "repair_context"]["field_contract"]
+    assert "unavailable" not in contract["target.coverage"]
+    assert "unavailable" in contract["requirement.coverage"]
+    if operation == "initialize":
+        projected = decoded["investigation"]["review_feedback"]
+        assert len(projected["issues"]) == 1
+        assert projected["additional_issues"] == []
+        assert projected["exact_duplicate_issue_entries_omitted"] == 2
+        assert len(decoded["investigation"]["pending"]["review_obligations"]) == 4
+    assert repair_session == before
+    assert call["config"]["response_json_schema"] == _google_json_schema(
+        EvidenceReview if operation == "review" else UpdateBundle)

@@ -101,7 +101,7 @@ def test_review_cited_finding_18_is_first_complete_and_present_once(session):
     assert client.calls[0]["contents"].count(source["text"]) == 1
     assert "context_truncated" not in passages[0]
     assert source["chunk_id"] in payload["citation_chunk_ids"]
-    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v6"
+    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v7"
     assert session == original
 
 

@@ -264,7 +264,7 @@ def test_reused_provider_preflight_failure_does_not_reuse_old_call_metadata(sess
         provider.review(session, proposal)
     assert len(calls) == 1
     assert provider.last_call["operation"] == "review"
-    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v6"
+    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v7"
     assert not {"usage", "model", "response_id", "latency_seconds"}.intersection(provider.last_call)
 
 

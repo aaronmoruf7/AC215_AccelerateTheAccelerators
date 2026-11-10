@@ -17,6 +17,7 @@ from .models import PlanBundle
 from .ports import ProviderError
 from .provider_context import request_context
 from .requirement_evidence import RequirementEvidenceAssessment, build_requirement_evidence_request
+from .review_feedback import project_review_feedback, review_field_contract
 from .state import ENTITY_KEYS, REFERENCE_KEYS
 from .structural_diagnostics import STRUCTURAL_RULES_VERSION, graph_writer_rules
 
@@ -28,7 +29,7 @@ MAX_SAVED_PASSAGES = 18
 MAX_KNOWLEDGE_NEEDS = 6
 MAX_EVIDENCE_PASSAGES = 64
 MAX_EVIDENCE_CHARACTERS = 96000
-INVESTIGATION_CONTEXT_VERSION = "consequential_evidence_v6"
+INVESTIGATION_CONTEXT_VERSION = "consequential_evidence_v7"
 STATE_FIELDS = (
     "session_id",
     "revision",
@@ -80,11 +81,11 @@ def _proposal_view(value: dict | None, *, include_preview=True) -> dict | None:
 def _review_feedback(value):
     if not isinstance(value, dict):
         return None
-    return {
+    return project_review_feedback({
         key: deepcopy(value[key])
         for key in ("verdict", "summary", "issues", "additional_issues", "supports", "stage", "message")
         if key in value
-    }
+    })
 
 
 def _deduplicate_review_claims(proposal: dict) -> list[dict]:
@@ -671,6 +672,7 @@ class InvestigationProvider(GoogleVertexProvider):
             if context["pending"].get("review_obligations"):
                 extra["repair_evidence"] = _deduplicate_review_claims(context["pending"])
             extra["repair_context"] = {
+                "field_contract": review_field_contract(),
                 "reference_namespace": "original_proposal_with_accepted_ids_preserved",
                 "rebound_unaccepted_records": len(mapping),
                 "instruction": "investigation.pending.bundle is the original unaccepted proposal to repair. Its consequential obligations, requirement assessment and current actionable feedback use that SAME proposal namespace; existing accepted IDs remain unchanged. All obligations are retained; exact attributed obligation evidence is in repair_evidence. Historical passing review explanations are omitted, not new judgments. Correct the current issues without changing supported meaning. A requirement assessor's unavailable judgment does not require unavailable coverage: an unasked/unreported topic may remain unexplored; unavailable coverage requires an attributed report of absence or inability.",
@@ -691,6 +693,7 @@ class InvestigationProvider(GoogleVertexProvider):
             context["events"] = []
             extra["review_contract"] = {
                 "version": "consequential_v1",
+                "field_contract": review_field_contract(),
                 "instruction": "Check every review_obligation exactly once. Proposed state is in proposal.preview; before values are in obligations. Exact attributed claims and active/historical flags are in review_evidence, keyed by the obligations' evidence_ids; public passages are in retrieved_passages. Evidence sufficiency, business direction and interview attention are independent. An assessor's unavailable judgment does NOT mandate unavailable coverage: unexplored is allowed for an unasked/unreported topic; unavailable coverage requires an attributed report of absence or inability. A passed reference check is not semantic approval.",
             }
             if review_scope:

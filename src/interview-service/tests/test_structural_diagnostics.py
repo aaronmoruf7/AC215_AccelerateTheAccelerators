@@ -241,5 +241,5 @@ def test_structural_rules_only_reach_graph_writers_without_schema_or_snapshot_ch
     if writer:
         assert payload["structural_rules"] == graph_writer_rules()
         assert provider.last_call["structural_rules_version"] == "graph_structure_v2"
-    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v6"
+    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v7"
     assert state == before
