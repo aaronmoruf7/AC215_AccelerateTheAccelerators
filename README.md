@@ -25,9 +25,10 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 
 | | |
 |---|---|
-| **A working API** | `src/api-service/` — application scoring/queue plus durable interview lifecycle and saved reports. 41 local tests with both components installed. The ranking model is exposed here. |
+| **A working API** | `src/api-service/` — application scoring/queue plus durable interview lifecycle and saved reports. 88 offline API tests with both components installed; the interview component passes 800 tests. The ranking model is exposed here. |
 | **Interview integration** | [HTTP contract and demo](src/interview-service/docs/ms3-interview-integration.md): preserve the six written answers, reserve once, prepare/start/answer explicitly, and recover saved work after response loss. |
-| **RAG evidence** | [Real cached MiniLM retrieval and labelled evaluation](src/interview-service/docs/ms3-rag-evaluation.md): ten development queries, actual passages/provenance, and retained misses. |
+| **RAG evidence** | [Real MiniLM retrieval and labelled evaluation](src/interview-service/docs/ms3-rag-evaluation.md): ten development queries with actual passages/provenance. PostgreSQL matched all 50 top-five chunk IDs/order from SQLite; source Hit@5 1.00 and MRR@5 0.925 remain development metrics. |
+| **Container verification** | [Actual VM evidence](src/interview-service/docs/ms3-cloud-verification.md): real HTTP application-to-interview flow, PostgreSQL 17.6/pgvector 0.8.0 and unchanged application/state/report after service restart. Scripted reasoning; no Gemini quality claim. |
 | **The application schema** | [`docs/application-schema.md`](docs/application-schema.md) — 20 structured fields and six free-text questions, every name and option taken from the model's own columns and the GALI data dictionary. |
 | **Experiment tracking** | `train.py` logs to Weights & Biases, and now **saves the model** — it previously wrote only `metrics.json`, so there was no artifact to serve. |
 | **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
@@ -36,6 +37,8 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
 | **Lockfiles** | `uv.lock` for all five services. `.gitignore` had been silently ignoring them. |
 | **Removed** | `src/mcp-service/`, which held only a template README. |
+
+The Yicheng integration source is published on `yicheng/ms3-integration` in [PR15](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/15). Both private Cloud Run previews are Ready and passed anonymous/authorized health access checks, but the API workload identity still needs backend invocation permission before a complete cloud lifecycle can be claimed. Follow the [current cloud and live verification record](src/interview-service/docs/ms3-cloud-verification.md) for the latest outcome.
 
 **Three findings worth reading before anything else**, all in
 [`docs/model-findings.md`](docs/model-findings.md):
@@ -60,6 +63,8 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 ## Quick start
 
 Prerequisites: Docker with Compose v2, and `gcloud` if you want the pipeline to fetch real data.
+
+The application image build also needs a trusted trained `form` model in its build context; `src/api-service/build.sh` stages it from `data/models/form`. Runtime training dependencies do not supply files for an earlier Docker build. The isolated frozen-corpus verification additionally needs the external manifest/snapshot bundle and embedding weights described in the [API runbook](src/api-service/README.md#isolated-http-postgresql-and-frozen-rag-verification). These generated assets are intentionally absent from Git.
 
 ```bash
 docker compose up --build

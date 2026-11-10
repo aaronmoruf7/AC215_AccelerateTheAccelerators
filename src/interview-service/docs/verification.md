@@ -1,7 +1,7 @@
 # Verification and remaining prerequisites
 
-Updated with local MS3 verification on 9 November 2026; the latest live checkpoints
-remain those of 23 October. All applicant examples are synthetic. This document
+Updated with MS3 verification on 9 November 2026 and subsequent UTC 10 November
+container, cloud and live checkpoints in the linked follow-up. All applicant examples are synthetic. This document
 distinguishes code and data-flow checks from live model judgment quality.
 Subsequent prompt changes and additional live/browser checks are not counted until
 their evidence is recorded.
@@ -14,6 +14,10 @@ It does not replace the milestone's reproducible data/container setup.
 Evidence links below refer to retained local run outputs. These generated files
 are ignored by Git and excluded from source-only exports; see [evidence notes](../evidence/README.md)
 for regeneration and deliberate inclusion in a team or milestone review.
+
+For the subsequent actual container/PostgreSQL checks, private Cloud Run preparation
+and new paid Gemini attempts, see [MS3 cloud verification](ms3-cloud-verification.md).
+The earlier local-only limitations below describe the first checkpoint.
 
 ## MS3 application integration and RAG — 9 November 2026
 

@@ -40,9 +40,13 @@ decision; it does not make it.
 Every step below says which part of that flow it serves. Where a step serves none of it directly,
 it says so.
 
-## The five objectives, and what we have
+## Original gap assessment
 
-| MS3 requires | we have today |
+This table records the planning baseline before the November implementation. It is
+not a current execution report; the dated checkpoint below and linked evidence
+record subsequent work.
+
+| MS3 requires | planning baseline |
 |---|---|
 | Experiment tracking + ≥1 **Vertex AI** training run, logged and reproducible | training runs locally in a container; no tracking at all |
 | Deployment on **Cloud Run or Cloud Functions**, reachable by staff | nothing deployed |
@@ -60,7 +64,7 @@ It is not five systems.
 
 Read this part. The rest of the file is reference — go to a step's section when you start it.
 
-**Status as of Mon 9 Nov.** ✅ done · 🟡 done locally, needs the cloud · blank not started.
+**Planning status as of Mon 9 Nov, before the follow-up verification below.** ✅ done · 🟡 done locally, needs the cloud · blank not started. The dated Yicheng checkpoint supersedes the earlier local-only status for steps 11b and 16; teammate-owned deployment/training evidence remains separate.
 Steps 1–7, 10, 11, 17, 18 and 19 are done and pushed. Steps 8 and 9 are written and ready to run
 but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 
@@ -91,17 +95,30 @@ but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 | 22 | Walk each other through it | all  |
 | 23 | Submit the commit hash | all  |
 
-**Yicheng local checkpoint, 9 Nov:** step 11b now connects the application API to
-interview reservation, preparation, start, answer, retry, finish and read-only
-reports. The API suite passes 41 tests with both components installed; the
-interview suite passes 794. See the [integration runbook](../src/interview-service/docs/ms3-interview-integration.md).
-Cloud/container/Postgres connectivity and access controls remain to be verified
-with infrastructure. Step 16 has [tracked real retrieval evidence and labelled
-evaluation](../src/interview-service/docs/ms3-rag-evaluation.md): cached MiniLM,
-frozen 199-chunk release, source Hit@1 90%, Hit@5 100%, MRR@5 0.925. These are
-project-authored development labels, not a held-out judgment benchmark. No new
-paid Gemini run or deployment is claimed. These changes are local pending review
-and push; shared deployment status above is otherwise unchanged.
+**Yicheng verification checkpoint, 9 Nov (10 Nov UTC):** the application API now
+connects reservation, preparation, start, answer, retry, finish and read-only
+reports. The source is published on `yicheng/ms3-integration` in
+[PR15](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/15).
+The latest offline suites pass **88 API tests and 800 interview-component tests**.
+An isolated `ac215-dev` Docker run passed the real HTTP lifecycle with PostgreSQL
+17.6/pgvector 0.8.0, exact answer provenance, idempotency and revision conflicts.
+Restarting both application services preserved the application, saved state,
+report, revision and call count. This used scripted interview reasoning and one
+synthetic unknown answer followed by explicit Finish.
+
+Step 16 now includes PostgreSQL parity for the unchanged ten development queries:
+all **50 top-five chunk IDs and their order** matched SQLite, with score differences
+approximately `1e-6` or less. Source Hit@1/3/5 is **0.90/0.90/1.00**, MRR@5 **0.925**.
+These project-authored source labels are not a held-out human passage-quality
+benchmark. See the [RAG evidence](../src/interview-service/docs/ms3-rag-evaluation.md)
+and [container/cloud record](../src/interview-service/docs/ms3-cloud-verification.md).
+
+Both private Cloud Run previews are now Ready; anonymous health requests returned
+403 and authorized requests returned 200, with anonymous application-list reads
+also rejected. The API workload identity still needs its backend `run.invoker`
+grant, so a complete cloud lifecycle pass remains outstanding. Current paid Gemini
+attempts and their retained failures are recorded separately in the cloud/live
+record; the scripted container pass does not establish live judgment quality.
 
 **The critical path is 10 → 12 → 13 → 14.** Until the service answers a `curl`, three of the five
 objectives have nowhere to live. If that is not done by **Tuesday night**, say so early.

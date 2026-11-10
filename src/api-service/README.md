@@ -261,6 +261,109 @@ owner must capture separate access evidence before using non-synthetic data:
 Local credential-free tests prove token routing and failure handling only. They
 do not prove deployed IAM permissions, Cloud SQL isolation, or cloud readiness.
 
+### Deploy the approved private preview
+
+`scripts/deploy_private_preview.sh` is restricted to project `ac215-aaron`, region
+`us-east1`, and services `interview-ms3-preview` and `api-ms3-preview`. It deploys
+these services only; it does not provision or alter IAM, service accounts,
+databases, secrets, registries or the existing public `api-service`. Prerequisites
+already provisioned for this preview are:
+
+- Service account `interview-ms3-preview@ac215-aaron.iam.gserviceaccount.com`.
+- Cloud SQL connection `ac215-aaron:us-east1:accelerator-db`, with dedicated
+  database and database user `interview_ms3_preview`.
+- Secret `interview-ms3-preview-database-url`, pinned version **1**, containing
+  the preview connection URL. The script references its name; it never accesses
+  or prints the secret value. Both services accept its `postgresql+psycopg://`
+  scheme; the interview adapters normalize it for their direct driver.
+- Published digest-pinned images in the corresponding `interview-ms3-preview`
+  and `api-ms3-preview` repositories under
+  `us-east1-docker.pkg.dev/ac215-aaron/accelerator/`. The backend image must contain
+  the frozen release and pinned MiniLM weights with cache paths
+  `/cache/embeddings` and `/cache/huggingface`. The API image includes the trusted
+  form model and cloud identity dependency extra.
+
+At the first 2026-11-09 checkpoint, the backend resource was created privately but was
+**not Ready**: `SecretsAccessCheckFailed`. The deploying Editor could not grant
+the missing IAM permissions. An allocated service URL or an anonymous 404 while
+the service is unready does not establish that the application works or that its
+ready-state access boundary has passed verification. Do not make it public or
+bypass IAM to resolve this failure.
+
+At the later checkpoint that night (10 November UTC), the Owner had granted Cloud
+SQL client and access to the preview database secret. **Both private services are
+now Ready**: anonymous health requests returned 403 and authorized health requests
+returned 200; anonymous `GET /applications` also returned 403. The existing
+public API's health endpoint remained 200. The API workload identity still lacks
+the third grant below, `roles/run.invoker` on the interview backend, so no complete
+Cloud Run interview lifecycle pass is claimed. The
+[current cloud record](../interview-service/docs/ms3-cloud-verification.md) retains
+the original failure and subsequent access checks.
+
+The first actual cloud lifecycle attempt saved its synthetic application but left
+the interview reservation pending; the verifier correctly failed. An explicit
+retry for the same application retained the existing link and returned the
+sanitized `interview_identity_rejected` error. This preserves the recovery record
+and does not count as a cloud interview pass.
+
+A project/secret/service IAM owner must verify these three scoped grants. The
+first two are confirmed; the third is the outstanding invocation permission.
+They are deliberately outside the deployment script:
+
+```bash
+# Cloud SQL connection permission for the preview's attached workload identity.
+gcloud projects add-iam-policy-binding ac215-aaron \
+  --member=serviceAccount:interview-ms3-preview@ac215-aaron.iam.gserviceaccount.com \
+  --role=roles/cloudsql.client --condition=None
+
+# Read only this preview database secret, not every secret in the project.
+gcloud secrets add-iam-policy-binding interview-ms3-preview-database-url \
+  --project=ac215-aaron \
+  --member=serviceAccount:interview-ms3-preview@ac215-aaron.iam.gserviceaccount.com \
+  --role=roles/secretmanager.secretAccessor --condition=None
+
+# Let the API's attached identity invoke only the private interview service.
+gcloud run services add-iam-policy-binding interview-ms3-preview \
+  --project=ac215-aaron --region=us-east1 \
+  --member=serviceAccount:interview-ms3-preview@ac215-aaron.iam.gserviceaccount.com \
+  --role=roles/run.invoker --condition=None
+```
+
+After the owner grants access, a deployment operator with the existing service
+deployment and service-account-use permissions can rerun the command below from
+this component directory. Use reviewed immutable image digests; tags, other
+projects and other repository names are rejected before any CLI call.
+
+```bash
+export INTERVIEW_IMAGE='us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3'
+export API_IMAGE='us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-ms3-preview@sha256:26bd2d53bcab0ab1f22498478617f1276f38bd2680e3f70fe746113beb4e1d16'
+bash scripts/deploy_private_preview.sh
+```
+
+The script reads project policy and both existing preview services before its
+first deployment, refusing public principals, an explicitly disabled Invoker IAM
+check or unreadable access metadata. It neither removes public bindings nor
+repairs IAM itself. Each deployment explicitly keeps the Invoker IAM check
+enabled, attaches the preview identity and Cloud SQL instance, and pins secret
+version 1. Both use one CPU, maximum one instance per revision, minimum zero and concurrency
+two; the backend has 2 GiB/900 seconds and the API 1 GiB/360 seconds. Original
+image startup commands remain intact.
+
+The backend is fixed to **scripted demo reasoning and real frozen-corpus
+embeddings**, with Hugging Face offline mode. The script performs no interview
+actions or model calls. It requires backend `Ready=True` and reads the actual
+`status.url`; only then does it deploy the API with that URL as both the upstream
+endpoint and explicit IAM audience. It does not infer an audience from a resource
+name or allocated URL. It checks readiness and private service policy again after
+each deployment. Any failure stops; saved resources remain available for diagnosis
+and an explicit rerun after correction.
+
+These policy reads are point-in-time checks, not a complete inherited-organization
+permission audit or an authentication smoke test. After deployment, still perform
+the anonymous/authorized access checks and explicit synthetic lifecycle verifier
+listed above. Neither a successful deploy nor the local fake-CLI guard tests
+establishes end-to-end Cloud Run readiness.
+
 ## Tests
 
 ### Isolated HTTP, PostgreSQL and frozen-RAG verification

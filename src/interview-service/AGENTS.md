@@ -29,6 +29,7 @@ reasoning and hash vectors; it does not establish Gemini or semantic RAG quality
 | Independent requirement sufficiency | `requirement_evidence.py` |
 | Consequential review and correction dependencies | `consequential_review.py` |
 | Durable bounded review batches | `review_batching.py`; each batch is counted and saved by `investigation.py` |
+| Review field guidance and exact feedback deduplication | `review_feedback.py`; request projection only, never changes saved reviews or acceptance gates |
 | Aggregate structural repair diagnostics | `structural_diagnostics.py`; final validation remains in `state.py` |
 | Providers and network boundaries | `ports.py`, `providers.py`, `google_provider.py`, `live_provider.py`, `web_research.py` |
 | RAG and releases | `retrieval.py`, `ingest.py`, `corpus_release.py` |

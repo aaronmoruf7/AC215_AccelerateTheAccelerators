@@ -88,8 +88,10 @@ against a stale revision returns 409. Founder text is saved before inference.
 
 The new database table is additive; `create_all` creates it on startup. Existing
 application and interview tables are preserved. SQLite is used in isolated local
-tests; the deployed configuration uses the team's Postgres. A deployed Postgres
-and Cloud Run integration check is still required.
+tests. The isolated VM test also passed the real HTTP lifecycle against PostgreSQL
+17.6/pgvector 0.8.0, then confirmed unchanged records after restarting both application
+services. Private Cloud Run lifecycle verification remains a separate check; see
+the [current cloud record](ms3-cloud-verification.md).
 
 ## Local demo and verification
 
@@ -156,13 +158,20 @@ Frozen installation follows the [uv Docker guidance](https://docs.astral.sh/uv/g
 
 Cloud Run needs the actual reachable interview-service URL, persistent database
 and corpus provisioning, appropriate request timeouts, and the team's access
-control/service identity configuration. The current gateway sends ordinary HTTP
-requests and does not mint Cloud Run IAM identity tokens. Do not assume a private
-Cloud Run URL will work merely by changing the environment variable. The current
+control/service identity configuration. The gateway supports explicit Cloud Run IAM mode and a receiving-service audience.
+The Owner has granted the preview's Cloud SQL and secret-access permissions. Both
+private previews are Ready: anonymous health requests returned 403, authorized
+health requests returned 200, and anonymous application submission returned 403.
+The API service identity still needs its scoped backend invoker grant before the
+cloud lifecycle can be verified. The first cloud attempt saved the synthetic
+application but left its reservation pending; an explicit same-application retry
+retained the link and reported `interview_identity_rejected`. See
+[cloud verification and owner handoff](ms3-cloud-verification.md). The current
 API exposes reviewer state and has no founder/reviewer authorization layer; use
 synthetic examples in this local demonstration. Deployment/access validation
 belongs with the team's infrastructure work.
 
-No cloud image build, deployment, public curl check or new paid Gemini run is
-claimed by this local checkpoint. The October full-loop 429/504 failures and
+The first local checkpoint did not claim a cloud build or paid Gemini pass.
+The subsequent [container, cloud and live verification record](ms3-cloud-verification.md)
+tracks the actual follow-up runs and remaining blockers. The October full-loop 429/504 failures and
 remaining judgment limitations are retained in [verification.md](verification.md).

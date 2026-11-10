@@ -4,8 +4,15 @@
 
 For MS3, see the [application API connection and recovery contract](docs/ms3-interview-integration.md)
 and [real RAG retrieval demo and labelled evaluation](docs/ms3-rag-evaluation.md).
+See also the [container, cloud and live follow-up evidence](docs/ms3-cloud-verification.md).
 The application service calls this component over HTTP; reservation, preparation,
 answering and read-only reports have separate endpoints.
+
+The latest offline suites pass **88 API tests and 800 component tests**. An isolated
+VM run also passed the real HTTP lifecycle, PostgreSQL/pgvector storage and
+restart checks. Its 50 ranked RAG results matched the earlier SQLite development
+run. See the linked cloud record for current private-preview and live Gemini status;
+these are separate from the scripted container pass.
 
 A runnable AC215 MS2 interview pipeline: prepare an application, inspect a materials-only venture assessment, conduct a bounded text interview, and compare an evidence-linked post-interview assessment. The reasoning provider, retrieval backend, persistence adapter, program profile and UI have separate interfaces so the demo can grow without replacing the orchestration loop.
 
@@ -16,7 +23,7 @@ bounded live Gemini request, validates exact source quotes and graph references,
 and exports JSON and SVG. It does not run the full interview's research, evidence
 review or evaluation loop. See the [focused-view runbook](docs/local-demo.md#focused-questions-and-evidence-map).
 
-The opt-in [Gemini investigation loop](docs/investigation.md) adds model-led strategy, Google Search research, evidence review, and reviewed graph updates. New sessions separate evidence sufficiency from interview attention, check each consequential change, and trace correction dependencies. A runtime 1.1.4 recovery run accepted a graph, public research/RAG and a reviewed refinement, but exhausted its preparation-cycle budget before the opening strategy was reviewed. The fresh 1.1.5 run repaired structural and semantic errors, then stopped on a review HTTP 504 before accepting its initial graph; its new direct-refinement route is verified offline only. The graph preserves accepted state and rejected proposals, but **a complete current-runtime live integration pass is still outstanding**. See [recorded results and remaining fixes](docs/verification.md). The default local demo below uses scripted rules.
+The opt-in [Gemini investigation loop](docs/investigation.md) adds model-led strategy, Google Search research, evidence review, and reviewed graph updates. New sessions separate evidence sufficiency from interview attention, check each consequential change, and trace correction dependencies. The October recovery runs retained budget and HTTP 504 failures. A November live run subsequently exercised initial graph acceptance, RAG, grounded research, direct refinement and the opening strategy, but its first answer remained unassessed after review/repair failures. The graph preserves accepted state and rejected proposals. **A complete current-runtime live integration pass is still outstanding**; the [current cloud/live record](docs/ms3-cloud-verification.md) tracks the separate fresh rerun and remaining limitations. The default local demo below uses scripted rules.
 
 For the current milestone demo, use the [local stage runbook](docs/local-demo.md).
 `make local-stage` verifies the frozen v2 corpus (20 originals, 6 cards, 199
@@ -25,7 +32,8 @@ synthetic interview traces, contrasting-answer branches, and before/after
 evolution exports. `make demo-pinned` opens the
 same release in the app. These commands require the matching local snapshots
 and embedding setup described in the runbook; source-only ZIPs omit downloaded
-data. Container/VM execution remains the teammate's stage.
+data. The separate [VM container verification](docs/ms3-cloud-verification.md)
+has now exercised the frozen release and PostgreSQL path.
 
 The source inventory and six authored cards are tracked at
 `resources/corpus/sources.yaml` and `resources/corpus/cards/operational.yaml`.
@@ -208,7 +216,7 @@ docker compose cp app:/app/evidence/live_smoke.json evidence/live_smoke.json
 
 For direct host execution, install extras with `uv sync --frozen --extra postgres --extra embeddings` and explicitly export `OPENAI_API_KEY`, `INTERVIEW_MODE=live`, `EMBEDDING_BACKEND=sentence_transformers`, and a reachable `DATABASE_URL`. Then run ingestion and `uv run --frozen --extra postgres --extra embeddings python scripts/live_smoke.py`. **Direct uv commands do not load `.env` automatically.** The Compose database is internal to its network and does not publish a host port.
 
-Docker is unavailable in this environment, and no OpenAI API key was supplied. The supplied containerized PostgreSQL/pgvector path and live OpenAI calls remain **unverified here**. The optional Google adapter has now made real Gemini calls from the local application; this does not verify container hosting. A separate [semantic retrieval smoke run](evidence/semantic_retrieval.json) successfully used the pinned MiniLM model with real 384-dimensional SentenceTransformers embeddings on SQLite, indexing twelve originals and six cards. See [verification results](docs/verification.md) for actual checks, blockers and evidence. The default interactive demo still uses token hashing; a semantic smoke run does not establish general retrieval quality.
+Docker remains unavailable on the original development host. On 9 November, the separate course VM ran the actual application/interview containers with PostgreSQL 17.6, pgvector 0.8.0 and the frozen 20-source, six-card corpus: the real HTTP lifecycle and restart checks passed, and all 50 ranked development-query chunks matched SQLite. This used scripted reasoning, not live OpenAI or Gemini. The [container/cloud verification record](docs/ms3-cloud-verification.md) separates that completed test from current private Cloud Run access checks and live Gemini attempts. The default interactive demo above still uses token hashing; retrieval parity for ten development queries does not establish general passage or interview quality.
 
 ## Structure and extension points
 
@@ -237,6 +245,6 @@ The [architecture guide](docs/architecture.md) describes how to add a profile, r
 
 ## MS2 handoff
 
-The source includes a uv lockfile, Dockerfile/Compose pipeline, source inventory, tests and UI wireframe. This working copy also retains generated source manifests, synthetic traces and retrieval examples as ignored local artifacts. The implementation follows the [AC215 MS2 requirements](https://harvard-iacs.github.io/2026-AC215/milestone2/), with outstanding live/container verification stated above. No submission branch, commit hash or external submission is claimed by this README; inspect the actual Git state before preparing the course handoff.
+The source includes a uv lockfile, Dockerfile/Compose pipeline, source inventory, tests and UI wireframe. This working copy also retains generated source manifests, synthetic traces and retrieval examples as ignored local artifacts. The implementation follows the [AC215 MS2 requirements](https://harvard-iacs.github.io/2026-AC215/milestone2/), with the current MS3 results and remaining limits linked above. Component publication, reviewed milestone-branch merge and course submission are separate steps; inspect the actual Git state before preparing the course handoff.
 
 Engineering references: [Responses structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses), [GPT-6.1 Sol model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-sol), and [reasoning configuration](https://developers.openai.com/api/docs/guides/reasoning). These implementation references are separate from the interview retrieval corpus.

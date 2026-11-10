@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT_FILES = {
-    ".dockerignore", ".env.example", ".gitignore", "Dockerfile", "Makefile",
+    ".dockerignore", ".env.example", ".gitignore", "Dockerfile", "Dockerfile.preview", "Makefile",
     "README.md", "AGENTS.md", "compose.yaml", "pyproject.toml", "uv.lock",
     "LICENSE", "LICENSE.md", "LICENSE.txt",
     "CONTRIBUTIONS.md",
@@ -28,6 +28,7 @@ DOC_FILES = {
     "ms2-demo-checklist.md",
     "team-integration.md",
     "ms3-interview-integration.md", "ms3-rag-evaluation.md",
+    "ms3-cloud-verification.md",
 }
 DIRECTORY_RULES = {
     "src/interviewer": {".py", ".html", ".css", ".js"},
