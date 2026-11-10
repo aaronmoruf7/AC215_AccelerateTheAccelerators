@@ -7,6 +7,17 @@ Captured 2026-11-09 21:15 EST, against the service deployed by `./scripts/deploy
 The same three calls as [`api-container-run.md`](api-container-run.md), which ran the image on a
 laptop. The requests are identical; only the host changed.
 
+## The service in the console
+
+![Cloud Run service details for api-service: revision 00003-j5m serving 100% of traffic](cloud-run-service.png)
+
+Captured from the Cloud Run console after the restart below. Revision `00003-j5m` serves all
+traffic. Its settings match the deploy command: max instances 2, memory 1 GiB, port 8080, and the
+image from `us-east1-docker.pkg.dev/ac215-aaron/accelerator`. Revision `00001` is marked failed.
+It was the first deploy, before a project owner had allowed the service account to read the
+`DATABASE_URL` secret. It never served traffic. The browser tabs, address bar and the deploying
+account's email were cropped or blanked out.
+
 ## The service
 
 ```
