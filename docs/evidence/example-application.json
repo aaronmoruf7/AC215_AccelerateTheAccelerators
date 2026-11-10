@@ -1,0 +1,38 @@
+{
+  "venture_name": "Solar Kiosk Collective",
+  "answers": {
+    "what_you_make": "Solar charging kiosks for market traders.",
+    "why_this_idea": "We ran three market stalls for six years and watched traders lose a day's income to a dead phone.",
+    "how_you_make_money": "Pay-per-charge, plus a monthly trader subscription.",
+    "competitors": "Diesel generator rental. We are cheaper after four months and we do not smell.",
+    "how_far_along": "Fourteen kiosks live. Eleven of the fourteen traders renewed.",
+    "why_this_accelerator": "We need help with distribution, not with product."
+  },
+  "info_legal_status": "For-profit company",
+  "info_venture_country_hq": "Kenya",
+  "info_sector": "Energy",
+  "info_has_website": 1,
+  "fins_revenues_m1": 48000.0,
+  "fins_revenues_sincefound": 96000.0,
+  "inv_outequity_sincefound": 25000.0,
+  "inv_ownmoney_sincefound": 8000.0,
+  "inv_totaldebt_m1": 0.0,
+  "info_financial_goals": "Cover costs and earn some profit",
+  "info_target_margin": "11% - 15%",
+  "fins_ft_employees_m1": 4,
+  "fins_pt_employees_m1": 6.0,
+  "found_additional_cnt": 1,
+  "found_name2_education": "Bachelors degree",
+  "found_name3_education": null,
+  "found_name2_prior_np": 0,
+  "accel_benefits": {
+    "network": 2,
+    "business_skills": 4,
+    "mentorship": 5,
+    "access_investors": 3,
+    "direct_funding": 1,
+    "access_entrepreneurs": 7,
+    "awareness_credibility": 6
+  },
+  "fins_profit_m1": "0% - 5%"
+}

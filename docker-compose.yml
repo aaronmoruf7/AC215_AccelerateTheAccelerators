@@ -11,7 +11,10 @@
 #        data-processor  →  data/processed/  label it, select features, split by year
 #        model-training  →  data/models/     train the ranker, write metrics
 #
-#   2. The interview service — a long-running web app with its own database,
+#   2. The application API — a long-running web service. It serves the model the
+#      pipeline just trained, so it starts after model-training exits.
+#
+#   3. The interview service — a long-running web app with its own database,
 #      pulled in from src/interview-service/compose.yaml rather than copied here,
 #      so that component stays the owner of its own configuration.
 #
@@ -66,6 +69,35 @@ services:
     environment:
       DATA_DIR: /data/processed
       OUTPUT_DIR: /data/models
+      # Six variants exist; `form` is trained on exactly the fields the
+      # application form collects, and it is the one the API serves.
+      # See docs/model-findings.md.
+      VARIANT: ${VARIANT:-form}
     depends_on:
       data-processor:
         condition: service_completed_successfully
+
+  # --- the application API ------------------------------------------------
+  # Unlike the three stages above, this one does not exit. It opens a port and
+  # waits. Training writes a file and stops; serving keeps a door open.
+  api-service:
+    build: ./src/api-service
+    restart: unless-stopped
+    ports:
+      - "9000:8080"
+    volumes:
+      # The model trained above, read-only. In the deployed image the model is
+      # baked in instead (see src/api-service/build.sh) -- here it is mounted so
+      # a retrain is picked up by restarting one container.
+      - ./data/models:/models:ro
+    environment:
+      MODEL_DIR: /models
+      MODEL_VARIANT: ${VARIANT:-form}
+      DATABASE_URL: postgresql+psycopg://interviewer:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/interviewer
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PORT: 8080
+    depends_on:
+      model-training:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
