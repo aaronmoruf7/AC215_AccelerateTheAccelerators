@@ -31,7 +31,15 @@ REVENUE_MULTIPLE = 2.0
 
 # Profit is a category, not a number.
 PROFIT_POSITIVE = {"0% - 5%", "6% - 10%", "11% - 15%", "16% - 20%", "More than 20%"}
-PROFIT_NONPROFIT_PREFIX = "Not applicable"
+
+# "Not applicable (we are a nonprofit)" means the profit question does not apply
+# to this venture -- not that it passes. See build_label: these are judged on
+# whether they raised philanthropic funding instead.
+PROFIT_NOT_APPLICABLE_PREFIX = "Not applicable"
+
+# "Unsure" is not evidence of failure. A venture that does not know its margin
+# cannot be labelled either way, so those rows are dropped rather than scored 0.
+PROFIT_UNKNOWN = {"Unsure", "nan"}
 
 # Dropped because they are too sparse to rely on.
 DROP_COLUMNS = [
@@ -66,20 +74,53 @@ def load(path: Path) -> pd.DataFrame:
 
 
 def build_label(df: pd.DataFrame) -> pd.DataFrame:
-    """A venture succeeded if it grew and was not losing money.
+    """A venture succeeded if it grew AND its financial model worked.
 
-    Grew       revenue at least doubled, OR full-time headcount increased
-    Not losing a positive profit margin, or a nonprofit for which profit
-               does not apply
+    Grew        revenue at least doubled, OR full-time headcount increased
+    Sustained   a for-profit earned a positive margin;
+                a venture for which profit "is not applicable" raised
+                philanthropic funding
 
-    Headcount counts as an alternative to revenue so that ventures which hired
-    before they monetised are not scored as failures.
+    The second test is the part worth explaining, because it used to be unfair.
 
-    Only ventures that answered the first follow-up can be labelled.
+    It read `profitable OR nonprofit`: a for-profit had to clear two bars, and a
+    venture answering "Not applicable (we are a nonprofit)" cleared the second one
+    by construction -- the question it would have failed was not asked of it. The
+    consequence was not subtle. Nonprofits came out 50.5% positive against 38.5%
+    for for-profits, a 12-point gap, while their *growth* rates were 59.8% and
+    64.5%. Nonprofits grew slightly less and scored considerably better. The whole
+    gap was the waiver, so the model learned to prefer a legal status.
+
+    The fix is to ask every venture the same question -- did your financial model
+    work? -- in the currency that model actually runs on. A for-profit answers it
+    by earning money. A nonprofit answers it by raising money, which is what
+    `fu1inv_philan_m1` records, and it is populated for every venture that chose
+    the "not applicable" answer. That brings the gap to 6.1 points, and 280 of
+    those 725 ventures raised nothing and now fail a test they used to skip.
+
+    What is left is a finding rather than an artifact: nonprofits that secure
+    funding do tend to grow. We are no longer manufacturing that result.
+
+    Note this keys on the venture's own follow-up answer, not on
+    `info_legal_status`. The answer is the venture saying which test applies to
+    it, which is the thing we need to know; 116 ventures registered as for-profit
+    chose it, and legal status can change between application and follow-up.
+
+    Only ventures that answered the first follow-up can be labelled at all.
     """
     before = len(df)
     df = df.dropna(subset=["fins_revenues_m1", "fu1fins_revenues_m1"]).copy()
     print(f"labellable (answered follow-up): {len(df):,} of {before:,}")
+
+    profit = df["fu1fins_profit_m1"].astype(str).str.strip()
+
+    # Drop the rows we cannot judge before computing anything else.
+    unknown = profit.isin(PROFIT_UNKNOWN)
+    if unknown.any():
+        print(f"dropping {int(unknown.sum()):,} rows with an unknown margin "
+              f'("Unsure" or blank) -- not evidence of failure')
+        df = df[~unknown].copy()
+        profit = profit[~unknown]
 
     num = lambda c: pd.to_numeric(df[c], errors="coerce")
     rev_before, rev_after = num("fins_revenues_m1"), num("fu1fins_revenues_m1")
@@ -91,18 +132,30 @@ def build_label(df: pd.DataFrame) -> pd.DataFrame:
     hired = num("fu1fins_ft_employees_m1") > num("fins_ft_employees_m1")
     grew = doubled | hired
 
-    profit = df["fu1fins_profit_m1"].astype(str).str.strip()
     profitable = profit.isin(PROFIT_POSITIVE)
-    nonprofit = profit.str.startswith(PROFIT_NONPROFIT_PREFIX)
+    not_applicable = profit.str.startswith(PROFIT_NOT_APPLICABLE_PREFIX)
+    raised = num("fu1inv_philan_m1").fillna(0) > 0
+    sustained = profitable | (not_applicable & raised)
 
-    df["label"] = (grew & (profitable | nonprofit)).astype(int)
+    df["label"] = (grew & sustained).astype(int)
 
     print(f"  revenue doubled:     {int(doubled.sum()):,}")
     print(f"  headcount grew:      {int(hired.sum()):,}")
-    print(f"  either:              {int(grew.sum()):,}")
-    print(f"  grew and profitable: {int((grew & profitable).sum()):,}")
-    print(f"  grew, nonprofit:     {int((grew & nonprofit).sum()):,}")
+    print(f"  either (grew):       {int(grew.sum()):,}")
+    print(f"  earned a profit:     {int(profitable.sum()):,}")
+    print(f"  profit n/a, raised:  {int((not_applicable & raised).sum()):,} "
+          f"of {int(not_applicable.sum()):,}")
     print(f"  LABEL positive:      {int(df['label'].sum()):,}  ({100 * df['label'].mean():.0f}%)")
+
+    # Print the gap the label change exists to close, so a later change that
+    # reopens it is visible in the processing output rather than discovered later.
+    status = df["info_legal_status"].astype(str).str.strip()
+    rates = df.groupby(status)["label"].mean() * 100
+    for name in ("For-profit company", "Nonprofit"):
+        if name in rates:
+            print(f"  positive, {name:19} {rates[name]:.1f}%")
+    if {"For-profit company", "Nonprofit"} <= set(rates.index):
+        print(f"  gap: {abs(rates['Nonprofit'] - rates['For-profit company']):.1f} points")
     return df
 
 

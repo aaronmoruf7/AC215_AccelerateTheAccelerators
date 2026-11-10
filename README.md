@@ -41,10 +41,17 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 - Excluding all **19 protected founder characteristics** — gender, age, country of birth, country
   of residence — cost **0.003** test AUC. Fairness was close to free.
 - Regularizing took the train/test gap from **0.201 to 0.114** and *improved* test AUC.
-- **The label makes nonprofits easier to rank highly.** `label = grew AND (profitable OR nonprofit)`
-  waives the profitability condition for nonprofits, so they clear a lower bar by construction —
-  50.2% positive against 37.8%. This is an artifact of how we wrote the label, not a fact about the
-  world, and it is the open decision going into Milestone 4.
+- **The label used to be unfair to for-profits, and we fixed it.** It read
+  `grew AND (profitable OR nonprofit)`, which waived the profitability test for any venture
+  answering "profit is not applicable to us" — so they cleared a bar nobody set for them. The
+  result was a **12-point gap**: nonprofits 50.5% positive against 38.5%, while *growing less*
+  (59.8% against 64.5%). The whole advantage was the waiver. It now reads
+  `grew AND sustained`, where a for-profit is sustained by earning money and a nonprofit by
+  raising it (`fu1inv_philan_m1`) — the same question in the currency each model runs on. **The gap
+  is 6.1 points** and what remains is a real finding rather than something we manufactured.
+  Two things fell out of fixing it: 280 of those 725 ventures raised nothing and now fail a test
+  they used to skip, and 566 rows answering "Unsure" were being scored as *failures* — 298 of
+  which had grown. Missing evidence is not evidence, so those rows are dropped.
 
 ---
 

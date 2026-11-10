@@ -121,7 +121,9 @@ def evaluate(model: dsl.Input[dsl.Model], variant: str, minimum_auc: float) -> b
     pipeline_root=PIPELINE_ROOT,
 )
 def ranker_pipeline(
-    raw_uri: str = f"/gcs/{BUCKET}/raw/GALI_External_DataRelease_2020.xlsx",
+    # The bucket keeps the release under raw/gali/, not raw/. Vertex mounts the
+    # bucket at /gcs, so this is the same object the data-collector writes.
+    raw_uri: str = f"/gcs/{BUCKET}/raw/gali/GALI_External_DataRelease_2020.xlsx",
     variant: str = "form",
     minimum_auc: float = 0.65,
 ):
@@ -156,20 +158,16 @@ def main() -> int:
               "       uv pip install 'google-cloud-aiplatform>=1.70'", file=sys.stderr)
         return 1
 
-    # output_artifacts_gcs_dir is given explicitly on purpose. Without it the SDK
-    # tries to confirm the pipeline_root bucket belongs to this project by reading
-    # the bucket's project number -- a field our credential cannot read -- so the
-    # check cannot confirm ownership and prints a "bucket squatting attack"
-    # warning before submitting anyway. The bucket is ours (it is the only bucket
-    # `gcloud storage buckets list --project=ac215-aaron` returns). Naming the
-    # directory ourselves skips a probe that was never going to succeed.
-    aiplatform.init(
-        project=PROJECT,
-        location=REGION,
-        # Naming this is what skips the probe. staging_bucket does not: the check
-        # is specifically on the output artifacts directory.
-        output_artifacts_gcs_dir=PIPELINE_ROOT,
-    )
+    # Expect a "bucket squatting attack" traceback in the output here. It is
+    # noise, and it cannot be turned off. PipelineJob.submit() always tries to
+    # confirm the pipeline_root bucket belongs to this project by reading the
+    # bucket's project number -- a field our credential cannot read -- and wraps
+    # the attempt in a bare `except:` that logs the failure and carries on. So
+    # the check cannot succeed, cannot be skipped by any parameter, and does not
+    # stop the submission. The bucket is ours: it is the only bucket
+    # `gcloud storage buckets list --project=ac215-aaron` returns.
+    aiplatform.init(project=PROJECT, location=REGION)
+
     job = aiplatform.PipelineJob(
         display_name="accelerator-ranker",
         template_path=args.out,

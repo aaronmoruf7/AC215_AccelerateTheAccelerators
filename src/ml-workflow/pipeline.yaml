@@ -3,7 +3,7 @@
 # Description: Process the GALI release, train the ranker, and gate it on test AUC.
 # Inputs:
 #    minimum_auc: float [Default: 0.65]
-#    raw_uri: str [Default: '/gcs/ac215-accelerator-data/raw/GALI_External_DataRelease_2020.xlsx']
+#    raw_uri: str [Default: '/gcs/ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx']
 #    variant: str [Default: 'form']
 components:
   comp-evaluate:
@@ -182,7 +182,7 @@ root:
         isOptional: true
         parameterType: NUMBER_DOUBLE
       raw_uri:
-        defaultValue: /gcs/ac215-accelerator-data/raw/GALI_External_DataRelease_2020.xlsx
+        defaultValue: /gcs/ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx
         isOptional: true
         parameterType: STRING
       variant:
