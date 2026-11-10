@@ -78,9 +78,9 @@ but need a live `gcloud` token. Step 13 onward is Aaron Mc's and needs the same.
 | 10 | **Write the application API** — `POST /applications`, `GET /applications` | Aaron M  ✅ |
 | 11 | Test the application API | Aaron M  ✅ |
 | 11b | **Expose the interview as endpoints** — open, answer, report | Yicheng |
-| 12 | Build and push the image | Aaron Mc  🟡 |
-| 13 | **Deploy to Cloud Run** | Aaron Mc  |
-| 14 | **Verify from outside with `curl`** | Aaron Mc  🟡 |
+| 12 | Build and push the image | Aaron Mc  ✅ |
+| 13 | **Deploy to Cloud Run** | Aaron Mc  ✅ |
+| 14 | **Verify from outside with `curl`** | Aaron Mc  ✅ |
 | 15 | Add logging — *the code logs already; needs verifying in Cloud Logging* | Aaron Mc  🟡 |
 | 16 | Close the RAG feedback from MS2 | Yicheng  |
 | 17 | Add `uv.lock` files to the pipeline images | Aaron M  ✅ |

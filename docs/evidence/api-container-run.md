@@ -3,8 +3,8 @@
 Captured 2026-11-09 00:54 EST against the image built by `src/api-service/build.sh`,
 running locally with `docker run --rm -p 8080:8080 accelerator-api:local`.
 
-Once Cloud Run is deployed (MS3 step 13) the same three calls go to the public URL and
-this file gets a second section. The requests are identical; only the host changes.
+The same three calls against the deployed service on Cloud Run are in
+[`cloud-run-deploy.md`](cloud-run-deploy.md). The requests are identical; only the host changes.
 
 ## The image
 ```

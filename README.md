@@ -31,6 +31,7 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
 | **Vertex AI training** | `src/model-training/submit_vertex.py` — the same container, run on Google's machines instead of a laptop. |
 | **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a deployment gate on test AUC. |
+| **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
 | **Lockfiles** | `uv.lock` for all five services. `.gitignore` had been silently ignoring them. |
 | **Removed** | `src/mcp-service/`, which held only a template README. |
@@ -157,7 +158,8 @@ Compiling is offline. Nothing runs until it is submitted.
 
 ## How to reach the API
 
-Base URL is `http://localhost:9000` locally, or the Cloud Run URL once deployed.
+Base URL is `http://localhost:9000` locally, or https://api-service-117015234674.us-east1.run.app
+on Cloud Run.
 
 | endpoint | who | what it does |
 |---|---|---|
@@ -179,7 +181,8 @@ curl -X POST localhost:9000/applications \
 curl "localhost:9000/applications?limit=20"
 ```
 
-A captured run is in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md).
+Captured runs: locally in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md),
+and against Cloud Run in [`docs/evidence/cloud-run-deploy.md`](docs/evidence/cloud-run-deploy.md).
 
 ---
 
@@ -192,7 +195,9 @@ Cloud Run, from an image in Artifact Registry, with its data in Cloud SQL. One s
 ./scripts/deploy-api.sh deploy     # after a retrain: rebuild, push, redeploy
 ```
 
-**Live at `SERVICE_URL`** — try `/health`, or `/docs` for the interactive documentation.
+**Live at https://api-service-117015234674.us-east1.run.app** — try
+[`/health`](https://api-service-117015234674.us-east1.run.app/health), or
+[`/docs`](https://api-service-117015234674.us-east1.run.app/docs) for the interactive documentation.
 
 | | |
 |---|---|
