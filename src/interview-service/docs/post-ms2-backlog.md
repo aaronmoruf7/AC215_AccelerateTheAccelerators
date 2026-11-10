@@ -109,6 +109,9 @@ customer observation and challenges resource alignment from an absent plan.
 Unknown evidence must stay separate from adverse business evidence. A founder's
 explicit denial that an established plan exists can challenge that narrow
 proposition; it does not establish that the program's resources are a poor fit.
+The pricing-reasons requirement was marked captured without a reason for not
+offering a price. A partial/open parent target does not cure overstated coverage
+of an individual requirement; both levels need independent review.
 
 **Done when:** Independent review finds the paired unsupported/supported claims
 handled correctly across capability, competition and causal examples, including

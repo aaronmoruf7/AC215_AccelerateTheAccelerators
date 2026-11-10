@@ -184,6 +184,10 @@ application API or Cloud Run. The actual HTTP/container/cloud checks use scripte
 reasoning with real RAG. Full artifacts, immutable revisions, graph/strategy views,
 pre/post evaluations and the semantic audit are retained separately under
 `evidence/ms3-live-20261109-rerun-02/`. The earlier failed session remains intact.
+`final-summary.json`, `semantic-audit-final.json` and `final-verification.json`
+record the result, manual findings and artifact hashes. Verification confirmed
+the frozen pre-interview evaluation, runtime, prompts and profile were unchanged;
+both exact founder answers and all accepted source quotes retained attribution.
 
 The final semantic audit found material limitations:
 
@@ -196,6 +200,9 @@ The final semantic audit found material limitations:
   unestablished fit does not demonstrate actual misalignment. Challenging the
   separate, narrow proposition that an established milestone plan exists is
   defensible because the founder explicitly says it does not yet exist.
+- A pricing-reasons requirement was marked captured without evidence explaining
+  why the venture had never offered a price. The customer target correctly remains
+  partial/active, but that individual requirement is still overstated.
 - Deployment support refers to reported calendar time and headcount only. It
   cannot be presented as measured effort savings or a causal efficiency gain.
 
