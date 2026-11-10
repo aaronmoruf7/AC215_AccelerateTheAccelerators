@@ -1,11 +1,5 @@
 # Live Gemini preparation: a rejected inference and accepted repair
 
-> Team checkout note: the session database, screenshots, and JSON evidence linked
-> below are local development artifacts and are intentionally excluded from Git.
-> They are not present in a fresh source checkout; the localhost URL only works
-> with the separately provisioned recorded session and its local app. See
-> [team integration preparation](team-integration.md) for asset delivery limits.
-
 This walkthrough uses actual saved records from
 `session_61752a9c428d4fa0` on 19 October 2026. Gemini processed a synthetic
 founder application for CNC quotation software. These are real live-provider

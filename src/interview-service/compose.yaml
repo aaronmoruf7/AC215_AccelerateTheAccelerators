@@ -45,7 +45,7 @@ services:
         condition: service_healthy
   app:
     <<: *app
-    ports: ["127.0.0.1:${INTERVIEWER_PORT:-8002}:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db:
         condition: service_healthy

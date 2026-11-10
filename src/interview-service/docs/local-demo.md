@@ -96,6 +96,17 @@ falls back to hash vectors.
 
 ## Recover preparation or an interrupted answer
 
+Preparation and answer processing show the latest saved stage, such as checking
+evidence, reviewing a proposed update, searching public sources or preparing a
+question. The browser reads saved progress while its request is pending. This
+does not launch another model call. Stage names describe work in progress, not
+accepted findings, and the process can revisit a stage during a bounded repair.
+
+An in-flight request has a neutral progress notice. A recorded failure has a red
+error notice. After reopening a processing session, the UI labels its last saved
+stage and offers recovery without claiming the original worker has stopped.
+Polling is read-only; it never automatically retries a saved step.
+
 The browser first saves the application with
 `POST /api/sessions?defer_prepare=true`. The server returns its generated session
 ID and revision `0` with status `preparing`, before calling a reasoning model.
@@ -114,10 +125,19 @@ does not add a background worker or automatically repair failed proposals.
 In a trace, a successful provider response and an accepted proposal are
 different facts. `model_calls[].status` records provider completion;
 `proposal_status` records `pending_validation`, `accepted`, or `rejected`.
-A rejected domain proposal leaves a visible error and bounded safe
-`validation_feedback` for the next explicit retry. An accepted proposal clears
-that feedback. In live mode, retry can incur another model call; the controller
-does not automatically make paid repair calls after validation rejection.
+A stopped step leaves a visible error and bounded safe `validation_feedback` for
+the next explicit retry. Rejected proposals remain recorded; the investigation
+engine may attempt bounded repairs within an explicitly requested step. Browser
+progress reads neither launch those repairs nor reset their limits. A live retry
+can incur another model call.
+
+The isolated UI regression suite uses synthetic responses in a separate browser:
+with Node, Playwright and Chromium installed, run
+`node tests/ui_progress_browser.cjs`. Optional `PLAYWRIGHT_MODULE` and
+`CHROME_PATH` select existing local installations; `UI_PROGRESS_OUTPUT_DIR`
+selects a new evidence directory. The harness does not connect to the running
+app or call a provider. It checks progress, recovery, actual errors and responses
+arriving out of order while preserving answer drafts.
 
 ## Compare answers from one starting point
 
@@ -312,3 +332,31 @@ do not expect a negative finding to mean an inadequate answer. Actual live
 execution is verified with remaining semantic issues; recorded attempts and
 their limits are in [verification](verification.md). Then repeat against the container
 database on the teammate's VM and capture the final demo there.
+
+## Focused questions and evidence map
+
+For a proposal-based question list and graph without running the full interview
+research/review loop, start the optional live view with `make question-map PORT=8004`
+and open `http://127.0.0.1:8004/question-map`. Configure ADC and
+`GOOGLE_CLOUD_PROJECT` first as described in `gcp.md`. The command explicitly
+defaults to `gemini-3.5-flash`; an exported `GEMINI_MODEL` overrides that choice.
+
+This view makes one bounded Vertex Gemini request with low thinking effort,
+a 6,000-token output cap, a 120-second request timeout and no automatic retry.
+It produces linked proposal quotes, provisional hypotheses and interview
+questions. Exact quotes and reference integrity are checked before display.
+It does not perform RAG, online research, independent evidence review, interview
+updates or evaluations. General model knowledge is not treated as company proof.
+The full interview retains its existing review gates and runtime snapshots.
+
+The independently reusable service is `src/interviewer/question_map.py`.
+POST `/api/question-maps` takes `application`, optional `team_context`, and an
+optional `profile_name` contextual label. GET `/api/question-maps/{id}` only
+reads a saved draft. Records, including failures and actual model metadata,
+live under the configured data directory's `runtime/question-maps/`; they are
+excluded from source exports. Use `/question-map?map=ID` to reopen a saved map
+without another model call, or `?from_session=ID` to copy a saved interview's
+proposal into the form without changing the interview. Download JSON preserves
+the quotes, links and provenance for team integration. Download graph SVG exports
+a self-contained, zoomable diagram with draft/provenance labels. Fit all columns
+shows the complete diagram; the inspector retains exact quotes and uncertainty.

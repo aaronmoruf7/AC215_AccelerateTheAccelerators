@@ -44,6 +44,12 @@ values establish a context-design hazard; they do not prove an internal model ca
 including review feedback and references. Keep accepted persistent IDs stable
 and preserve the original proposal/review in the audit trail.
 
+**23 October progress:** Repair requests now rebind unaccepted preview and
+feedback references through the proven original/canonical bundle mapping.
+Accepted IDs and exact source text remain unchanged; ambiguous mappings fail
+before a provider call. Frozen-context and repair regressions pass. This fixes
+the observed namespace hazard; it does not establish general repair quality.
+
 **Done when:** A frozen rejected refinement can be repaired with all cross-record
 references intact; no unaccepted ID is treated as persisted, no accepted ID is
 rewritten, and the final authority gate remains in effect.
@@ -120,6 +126,27 @@ records do not reveal every SDK attempt or exact billed cost.
 dropping mandatory evidence/obligations, and evaluate stage-specific deadlines
 in a new pinned runtime. Distinguish transport retry, proposal repair and a new
 founder answer in progress reporting.
+
+**23 October progress:** Runtime 1.1.4 splits consequential review into durable
+batches of twelve obligations, retaining medium reasoning effort, complete
+evidence context and the final whole-proposal acceptance gate. Offline tests
+cover interruption, incomplete reviews, preserved objections and recovery
+without repeating completed batches. Each batch consumes the unchanged
+24-call cycle budget; preparation can still exhaust that budget before repair
+or an opening question. A separate low-effort probe returned faster but accepted
+semantically overreaching claims, so low effort is not the default. Batching
+addresses request duration and recovery, not demonstrated judgment quality,
+total latency or cost. See [verification](verification.md) for live outcomes.
+
+**Next work, not implemented:** Evaluate operation-specific ID schemas that
+distinguish new declarations from updates to accepted records. Reduce review
+context according to each batch's evidence dependencies, with checks preserving
+every assigned obligation, exact cited evidence and relevant contradiction or
+correction context. Measure bounded backoff and request queueing against the
+recorded 429/504 failures; preserve counted attempts and durable batch recovery.
+Runtime 1.1.5's direct initial-refinement route saves two calls in offline tests,
+but its fresh live run stopped during initial review before exercising that
+route. Neither smaller batches nor more waiting establishes semantic accuracy.
 
 **Done when:** Controlled tests report latency, failure and usage distributions,
 resume/idempotency behavior and quality tradeoffs. Do not raise budgets or remove

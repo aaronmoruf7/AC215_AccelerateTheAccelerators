@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const state = { profiles: [], session: null, sessionGeneration: 0, health: null, busy: false, view: 'interview', poll: null, transcriptSignature: '', pendingAnswer: null, draftQuestion: null, recoveredDrafts: [] };
+  const state = { profiles: [], session: null, sessionGeneration: 0, health: null, busy: false, view: 'interview', poll: null, pollRequest: null, pollError: '', transcriptSignature: '', pendingAnswer: null, draftQuestion: null, recoveredDrafts: [] };
   const explanation = { cache: new Map(), request: 0, trigger: null, pageScroll: null, conversationScroll: 0 };
   const evaluationUi = { phase: 'pre_interview', request: 0, loading: false, error: '', cache: new Map(), pendingKey: null };
   const storage = {
@@ -316,7 +316,9 @@
       }
       return result;
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('The request took longer than four minutes. Your session may still be processing. Refresh to recover the saved state.');
+      if (error.name === 'AbortError') throw new Error(body === undefined
+        ? 'Reading saved information took longer than four minutes. This does not tell us whether the server is still working.'
+        : 'This page stopped waiting after four minutes. The server may still be working. Check the saved progress before continuing the saved step; no automatic retry was made.');
       throw error;
     } finally { clearTimeout(timeout); }
   }
@@ -328,6 +330,103 @@
     $('processing-label').classList.toggle('pulse', value);
     $('prepare-button').textContent = value && !state.session ? 'Preparing your interview…' : 'Prepare interview ↗';
     $('send-button').textContent = value ? 'Working…' : 'Send answer ↑';
+    if (state.session) renderSessionProgress(state.session);
+    schedulePoll();
+  }
+  function savedProgress(session) {
+    const investigation = session.investigation || {};
+    const stage = session.recovery_stage || (investigation.phase ? `investigate_${investigation.phase.replace(/^investigate_/, '')}` : '');
+    const phase = stage.replace(/^investigate_/, '');
+    const proposals = {
+      initialize: 'Reading your application', update: 'Considering your answer',
+      refine: 'Updating the proposed assessment', strategy: 'Deciding what to investigate next',
+    };
+    // A repaired initialize/update is still dispatched under its original kind.
+    // Only counters for this current proposal establish that it is a repair;
+    // historical feedback alone must not relabel a new proposal.
+    const repairingProposal = Number(investigation.repairs) > 0;
+    const repairBasis = investigation.pending?.review ? 'after review' : 'after checks';
+    const repairs = {
+      initialize: `Revising the initial proposed graph ${repairBasis}`,
+      update: `Revising the proposed answer assessment ${repairBasis}`,
+      refine: `Revising the proposed graph ${repairBasis}`,
+      strategy: `Revising the proposed next action ${repairBasis}`,
+    };
+    const actions = {
+      research: 'Researching relevant public context', retrieve_program: 'Finding relevant program guidance',
+      retrieve_domain: 'Finding relevant business context', retrieve_venture: 'Finding related venture evidence',
+      refine: proposals.refine, ask: 'Preparing the next question',
+      request_material: 'Preparing a request for more information', finish: 'Preparing the final evidence review',
+    };
+    const stages = {
+      initialize: proposals.initialize, update: proposals.update, plan: 'Choosing the next useful question',
+      validate: 'Checking the proposed evidence', assess_requirements: 'Assessing what the supplied evidence answers',
+      assessment_validate: 'Checking the evidence assessment', review: 'Reviewing the proposed changes and open questions',
+      review_validate: 'Checking the review', repair: 'Revising the proposal after review',
+      accept: 'Saving the reviewed changes', research: actions.research, research_accept: 'Saving public source context',
+    };
+    let label = phase === 'propose' ? (repairingProposal ? repairs : proposals)[investigation.proposal_kind]
+      : phase === 'execute' ? actions[investigation.action?.action] : stages[phase];
+    if (phase === 'review' && Number(investigation.review_repairs) > 0) label = 'Completing the review after checks';
+    else if (phase === 'review' && repairingProposal) label = 'Reviewing the revised proposal and open questions';
+    const batches = investigation.pending?.review_batches;
+    const batchCount = Array.isArray(batches?.obligation_groups) ? batches.obligation_groups.length : 0;
+    const batchIndex = batches?.active_index;
+    if (['review', 'review_validate'].includes(phase) && !batches?.complete && batchCount > 1
+        && Number.isInteger(batchIndex) && batchIndex >= 0 && batchIndex < batchCount) {
+      label += ` — batch ${batchIndex + 1} of ${batchCount}`;
+    }
+    if (phase === 'assess_requirements' && Number(investigation.pending?.assessment_repairs) > 0) label = 'Revising the source-evidence assessment after checks';
+    return { stage, label: label || (session.status === 'preparing' ? 'Preparing your interview' : 'Reviewing the saved information') };
+  }
+  function investigationCallBudgetExhausted(session) {
+    const used = session?.investigation?.budget?.calls;
+    const limit = session?.investigation?.limits?.calls;
+    if (session?.status !== 'error' || !Number.isFinite(used) || !Number.isFinite(limit)
+        || limit <= 0 || used < limit) return false;
+    const stage = savedProgress(session).stage;
+    // A final paid result may already be checkpointed. Its validation,
+    // acceptance or execution can still recover without another model call.
+    if (['investigate_validate', 'investigate_assessment_validate', 'investigate_review_validate',
+      'investigate_accept', 'investigate_execute', 'investigate_research_accept'].includes(stage)) return false;
+    return /investigation model-call budget reached/i.test(session.error || '')
+      || ['investigate_propose', 'investigate_review'].includes(stage);
+  }
+  function canFinishInterview(session) {
+    return !!session?.started_at && ['active', 'error'].includes(session.status);
+  }
+  function renderSessionProgress(session) {
+    const processing = ['preparing', 'processing'].includes(session.status);
+    const failed = session.status === 'error' || !!session.error;
+    const exhausted = investigationCallBudgetExhausted(session);
+    const progress = savedProgress(session);
+    const notice = $('session-error');
+    notice.hidden = !processing && !failed;
+    notice.classList.toggle('error', failed);
+    notice.dataset.stage = progress.stage;
+    notice.dataset.progressState = failed ? 'error' : state.busy ? 'running' : 'saved';
+    notice.setAttribute('role', failed ? 'alert' : 'status');
+    $('session-progress-stage').textContent = failed ? `Last saved stage: ${progress.label}`
+      : state.busy ? progress.label : `Last saved stage: ${progress.label}`;
+    $('session-error-text').textContent = failed ? valueText(session.error || 'This step could not complete. The latest state has been saved.')
+      : state.busy ? 'Your request is in progress in this page. Saved progress updates automatically; no action is needed.'
+        : 'No request is pending in this page. This page cannot tell whether the server is still working. Saved progress updates automatically. If the earlier request was interrupted, you can continue the saved step.';
+    $('session-recovery-options').hidden = !exhausted;
+    $('session-recovery-options').textContent = exhausted
+      ? 'This investigation has used its model-call budget. Retrying cannot continue this saved step. Saved graph, research, and history remain available in Explore evidence graph and Reviewer. You can start a new interview'
+        + (canFinishInterview(session) ? ', or use Finish interview to save a final review with the remaining gaps.' : '.')
+      : '';
+    $('retry-button').textContent = failed ? 'Retry this step' : 'Continue saved step';
+    $('retry-button').hidden = exhausted || state.busy || (!processing && !failed);
+    $('retry-button').disabled = exhausted || state.busy;
+    $('session-progress-refresh').hidden = !state.pollError;
+    $('session-progress-refresh').textContent = state.pollError ? `Saved progress could not refresh: ${state.pollError} This does not tell us whether the server is still working. Another read will be attempted automatically.` : '';
+    if (processing || failed || !state.busy) {
+      $('processing-label').textContent = failed ? 'The latest saved state is shown. Review the error above.'
+        : processing ? `${state.busy ? '' : 'Last saved stage: '}${progress.label}.`
+          : 'Your answers are attributed to you; they are not independently verified.';
+      $('processing-label').classList.toggle('pulse', processing && state.busy && !failed);
+    }
   }
   function switchView(view) {
     state.view = view;
@@ -407,13 +506,25 @@
     });
   }
   function announceSession(prefix = '') {
-    const messages = { preparing: 'Your application is saved. Preparation is not complete; you can continue the saved step.', ready: 'Your interview is prepared. Start when you are ready.', active: 'The current question is ready for your answer.', processing: 'Your answer is saved. Processing is not complete; you can continue the saved step.', error: 'The latest state is saved, but a step needs another attempt. Use Retry this step to continue.', finished: 'Interview complete. Your review is ready.' };
+    const progress = state.session ? savedProgress(state.session).label : '';
+    const pending = state.busy ? `${progress}. Saved progress updates automatically.` : `Last saved stage: ${progress}. The server may still be working; you can continue the saved step if its request was interrupted.`;
+    const error = investigationCallBudgetExhausted(state.session)
+      ? 'The investigation call budget is exhausted. Saved graph and research remain available. Review the saved work or start a new interview.'
+      : 'The latest state is saved, but a step reported an error. Review the error before retrying.';
+    const messages = { preparing: pending, ready: 'Your interview is prepared. Start when you are ready.', active: 'The current question is ready for your answer.', processing: pending, error, finished: 'Interview complete. Your review is ready.' };
     announce(`${prefix}${messages[state.session?.status] || 'The latest saved state is shown.'}`);
   }
   function acceptSession(result) {
     const session = result.session || result;
     if (!session.session_id) throw new Error('The server did not return a session ID.');
-    if (state.session?.session_id === session.session_id && session.revision < state.session.revision) return;
+    if (state.session?.session_id === session.session_id && session.revision < state.session.revision) return false;
+    if (state.session?.session_id === session.session_id && session.revision === state.session.revision) {
+      // Saved revisions are immutable. Repeated reads must not rebuild open
+      // reviewer details or interfere with typing while a request is pending.
+      if (state.pollError) { state.pollError = ''; renderSessionProgress(state.session); }
+      return false;
+    }
+    state.pollError = '';
     reconcileAnswerDraft(session, state.session?.session_id !== session.session_id);
     if (state.session && state.session.session_id !== session.session_id) invalidateExplanation();
     if (state.session?.session_id !== session.session_id) {
@@ -430,33 +541,62 @@
     window.dispatchEvent(new CustomEvent('aperture:session', { detail: {
       session_id: session.session_id, revision: session.revision, status: session.status, mode: session.mode,
     } }));
+    return true;
   }
   function schedulePoll() {
     clearTimeout(state.poll);
-    if (!state.session || !['preparing', 'processing'].includes(state.session.status)) return;
+    // A submitted answer starts from an active snapshot. Poll before its POST
+    // returns so durable receipts and intermediate preparation stages are visible.
+    if (!state.session || (!state.busy && !['preparing', 'processing'].includes(state.session.status))) return;
     const sid = state.session.session_id; const generation = state.sessionGeneration;
     const stillCurrent = () => state.sessionGeneration === generation && state.session?.session_id === sid;
+    if (state.pollRequest?.sid === sid && state.pollRequest.generation === generation) return;
     state.poll = setTimeout(async () => {
       if (!stillCurrent()) return;
-      if (state.busy) { schedulePoll(); return; }
-      try { const result = await api(`/sessions/${encodeURIComponent(sid)}`); if (stillCurrent()) acceptSession(result); }
-      catch (error) { if (stillCurrent()) { showError(`Unable to refresh session: ${error.message}`); schedulePoll(); } }
+      const request = { sid, generation }; state.pollRequest = request;
+      try {
+        const result = await api(`/sessions/${encodeURIComponent(sid)}`);
+        if (stillCurrent() && (result.session || result).session_id === sid) acceptSession(result);
+      } catch (error) {
+        // A refresh failure says nothing about the mutation's outcome. Keep its
+        // error, if any, intact and report refresh health separately.
+        if (stillCurrent() && (state.busy || ['preparing', 'processing'].includes(state.session.status))) {
+          state.pollError = error.message; renderSessionProgress(state.session);
+        }
+      }
+      finally {
+        if (state.pollRequest === request) state.pollRequest = null;
+        // Even an older GET rejected by acceptSession must leave polling alive.
+        if (stillCurrent()) schedulePoll();
+      }
     }, 2500);
   }
   async function mutate(action, payload, progress) {
     if (state.busy || !state.session) return false;
+    const sid = state.session.session_id; const generation = state.sessionGeneration;
+    const path = `/sessions/${encodeURIComponent(sid)}`;
+    const stillCurrent = () => state.sessionGeneration === generation && state.session?.session_id === sid;
     showError(''); setBusy(true, progress);
     try {
-      acceptSession(await api(sessionUrl(action), { expected_revision: state.session.revision, ...payload }));
+      const result = await api(`${path}${action}`, { expected_revision: state.session.revision, ...payload });
+      if (!stillCurrent() || (result.session || result).session_id !== sid) return false;
+      acceptSession(result);
       announceSession();
       return true;
     } catch (error) {
+      if (!stillCurrent()) return false;
       showError(error.message);
       // A failed response does not imply the server rejected the answer.
       // Read its durable receipt before deciding which draft can be retried.
-      try { acceptSession(await api(sessionUrl())); announceSession(); if (error.status === 409) showError('The session changed in another request or browser tab. The latest saved state is shown; any unsent draft has been kept.'); } catch { /* Keep the original request error visible. */ }
+      try {
+        const result = await api(path);
+        if (stillCurrent() && (result.session || result).session_id === sid) {
+          acceptSession(result); announceSession();
+          if (error.status === 409) showError('The session changed in another request or browser tab. The latest saved state is shown; any unsent draft has been kept.');
+        }
+      } catch { /* Keep the original request error visible. */ }
       return false;
-    } finally { setBusy(false); renderSession(); }
+    } finally { if (stillCurrent()) { setBusy(false); renderSession(); } }
   }
   function renderProfileChoice() {
     const profile = state.profiles.find((p) => p.profile_id === $('profile-select').value);
@@ -499,7 +639,8 @@
     const messages = transcript.map((item) => ({ role: item.role, text: item.text || item.content || '', turn_id: item.turn_id, question_id: item.question_id }));
     const assessedTurns = new Set([...asArray(s.assessments), s.assessment || {}].map((assessment) => assessment.turn_id).filter(Boolean));
     if (pending?.text && !messages.some((item) => item.role === 'interviewer' && item.text === pending.text)) messages.push({ role: 'interviewer', text: pending.text, turn_id: pending.question_id, question_id: pending.question_id });
-    const signature = JSON.stringify([s.status, messages, [...assessedTurns]]);
+    const exhausted = investigationCallBudgetExhausted(s);
+    const signature = JSON.stringify([s.status, exhausted, messages, [...assessedTurns]]);
     if (state.transcriptSignature === signature) return;
     state.transcriptSignature = signature;
     const wasNearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 90;
@@ -507,6 +648,7 @@
     if (!messages.length) {
       const box = el('div', 'empty-conversation'); box.append(el('span', 'empty-glyph', '◎'));
       if (s.status === 'ready') box.append(el('h3', '', 'A little preparation goes a long way.'), el('p', '', 'Your application has been read and the first question is ready. Start whenever you are ready to talk.'));
+      else if (exhausted) box.append(el('h3', '', 'Preparation reached its call limit.'), el('p', '', 'Your saved work is available to inspect. A new interview starts a separate investigation.'));
       else if (s.status === 'error') box.append(el('h3', '', 'Preparation needs another attempt.'), el('p', '', 'Your application has been saved. Retry the interrupted step below.'));
       else box.append(el('h3', '', 'Getting to know your venture.'), el('p', '', 'Reading your brief, gathering relevant context, and preparing a focused first question.'));
       node.append(box);
@@ -540,25 +682,18 @@
     $('turn-count').textContent = `${s.turn_count || 0} / ${s.max_turns || '—'}`;
     $('turn-progress').style.width = `${Math.min(100, ((s.turn_count || 0) / (s.max_turns || 1)) * 100)}%`;
     $('session-status').textContent = human(s.status).toUpperCase();
-    const titles = { preparing: 'Reading your application', ready: 'Ready when you are', active: 'A focused conversation', processing: 'Considering your answer', error: 'A step needs your attention', finished: 'Conversation complete' };
+    const titles = { preparing: 'Preparing your interview', ready: 'Ready when you are', active: 'A focused conversation', processing: 'Considering your answer', error: 'A step needs your attention', finished: 'Conversation complete' };
     $('conversation-title').textContent = titles[s.status] || 'Interview';
     $('ready-actions').hidden = s.status !== 'ready';
     $('answer-form').hidden = !s.pending_question || !['active', 'processing'].includes(s.status);
     $('completed-actions').hidden = s.status !== 'finished';
-    $('finish-button').hidden = !['active', 'error'].includes(s.status) || !s.started_at;
+    $('finish-button').hidden = !canFinishInterview(s);
     const processing = ['processing', 'preparing'].includes(s.status);
-    $('session-error').hidden = !processing && s.status !== 'error' && !s.error;
-    $('session-error').classList.toggle('error', s.status === 'error' || !!s.error);
-    $('session-error').setAttribute('role', processing ? 'status' : 'alert');
-    $('session-error-text').textContent = processing ? 'This step has been saved but has not completed. If its request was interrupted, continue it below. An ongoing request may finish first.' : valueText(s.error || 'The interrupted step can be retried.');
-    $('retry-button').textContent = processing ? 'Continue saved step' : 'Retry this step';
+    renderSessionProgress(s);
     $('completion-caption').textContent = s.stop_reason ? `Saved. Stop reason: ${human(s.stop_reason)}.` : 'Your conversation and evidence review have been saved.';
     if (!state.busy) {
       $('answer').disabled = processing;
       ['start-button', 'send-button', 'skip-button', 'finish-button'].forEach((id) => { $(id).disabled = processing; });
-      $('retry-button').disabled = false;
-      $('processing-label').textContent = processing ? 'Processing the saved state. You can safely leave this page and return.' : 'Your answers are attributed to you; they are not independently verified.';
-      $('processing-label').classList.toggle('pulse', processing);
     }
     renderRecoveredDrafts(); renderConversation(); renderTimer();
   }
@@ -963,7 +1098,8 @@
   function resetSession() {
     invalidateExplanation();
     evaluationUi.request += 1; evaluationUi.loading = false; evaluationUi.error = ''; evaluationUi.pendingKey = null; evaluationUi.phase = 'pre_interview'; evaluationUi.cache.clear();
-    clearTimeout(state.poll); state.sessionGeneration += 1; state.session = null; state.pendingAnswer = null; state.draftQuestion = null; state.recoveredDrafts = []; state.transcriptSignature = ''; storage.remove('current-session');
+    clearTimeout(state.poll); state.sessionGeneration += 1; state.session = null; state.pollError = ''; state.pendingAnswer = null; state.draftQuestion = null; state.recoveredDrafts = []; state.transcriptSignature = ''; storage.remove('current-session');
+    setBusy(false);
     window.ApertureGraph?.setSession(null);
     const url = new URL(window.location.href); url.searchParams.delete('session'); history.replaceState({}, '', url);
     $('answer').value = ''; $('new-session-dialog').close(); showError(''); renderSession(); renderReviewer(); switchView('interview');
@@ -1007,16 +1143,24 @@
     if (!$('setup-form').reportValidity()) return;
     const data = Object.fromEntries(new FormData($('setup-form'))); data.application = data.application.trim();
     if (data.application.length < 30) { showError('Please share at least 30 characters about your venture.'); return; }
+    // Starting a new setup also invalidates a slow initial restore request.
+    state.sessionGeneration += 1;
+    let generation = state.sessionGeneration; let sid = state.session?.session_id || null;
+    const stillCurrent = () => state.sessionGeneration === generation && (state.session?.session_id || null) === sid;
     showError(''); saveSetup(); setBusy(true, 'Preparing the interview…');
     try {
       // Reserve and remember the server-generated ID before any model work.
       // Reloading during preparation can now recover this durable session.
-      acceptSession(await api('/sessions?defer_prepare=true', data));
-      acceptSession(await api(sessionUrl('/retry'), { expected_revision: state.session.revision }));
+      const created = await api('/sessions?defer_prepare=true', data);
+      if (!stillCurrent()) return;
+      acceptSession(created); generation = state.sessionGeneration; sid = state.session.session_id;
+      const result = await api(`/sessions/${encodeURIComponent(sid)}/retry`, { expected_revision: state.session.revision });
+      if (!stillCurrent() || (result.session || result).session_id !== sid) return;
+      acceptSession(result);
       announceSession();
     }
-    catch (error) { showError(`${state.session ? 'Your session is saved. Continue the saved step or refresh to recover it.' : 'Unable to save the interview.'} ${error.message}`); }
-    finally { setBusy(false); renderSession(); }
+    catch (error) { if (stillCurrent()) showError(`${state.session ? 'Your session is saved. Check the saved progress below before continuing.' : 'Unable to save the interview.'} ${error.message}`); }
+    finally { if (stillCurrent()) { setBusy(false); renderSession(); } }
   });
   $('start-button').addEventListener('click', async () => { if (await mutate('/start', {}, 'Starting your interview…')) $('answer').focus(); });
   $('answer-form').addEventListener('submit', (event) => { event.preventDefault(); submitAnswer(); });
@@ -1024,7 +1168,9 @@
   $('answer').addEventListener('keydown', (event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); submitAnswer(); } });
   $('skip-button').addEventListener('click', () => submitAnswer(true));
   $('finish-button').addEventListener('click', () => mutate('/finish', {}, 'Preparing the final evidence review…'));
-  $('retry-button').addEventListener('click', () => mutate('/retry', {}, 'Retrying the interrupted step with saved state…'));
+  $('retry-button').addEventListener('click', () => {
+    if (!investigationCallBudgetExhausted(state.session)) mutate('/retry', {}, 'Continuing from the saved step…');
+  });
   $('new-session-button').addEventListener('click', () => $('new-session-dialog').showModal());
   $('cancel-new-session').addEventListener('click', () => $('new-session-dialog').close());
   $('confirm-new-session').addEventListener('click', resetSession);
@@ -1067,10 +1213,15 @@
     const params = new URL(window.location.href).searchParams;
     const urlId = params.get('session'); const saved = urlId || (params.has('new') ? null : storage.get('current-session'));
     if (saved) {
+      const generation = state.sessionGeneration;
+      const stillRestoring = () => generation === state.sessionGeneration && !state.session && !state.busy;
       try {
-        acceptSession(await api(`/sessions/${encodeURIComponent(saved)}`));
+        const result = await api(`/sessions/${encodeURIComponent(saved)}`);
+        if (!stillRestoring() || (result.session || result).session_id !== saved) return;
+        acceptSession(result);
         announceSession('Your saved interview has been restored. ');
       } catch (error) {
+        if (!stillRestoring()) return;
         if (error.status === 404) { storage.remove('current-session'); showError('The previous session was not found in this server’s storage. You can prepare a new interview below.'); }
         else showError(`Unable to restore the saved session: ${error.message}. Refresh to try again.`);
       }

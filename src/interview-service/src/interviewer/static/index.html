@@ -9,10 +9,10 @@
   <link rel="stylesheet" href="/static/graph.css">
   <link rel="stylesheet" href="/static/evolution.css">
   <link rel="stylesheet" href="/static/contrast-demo.css">
-  <link rel="stylesheet" href="/static/workspace.css">
+  <link rel="stylesheet" href="/static/workspace.css?v=progress-20261023-1">
   <script src="/static/evolution.js" defer></script>
   <script src="/static/graph.js" defer></script>
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=review-budget-20261023-2" defer></script>
   <script src="/static/contrast-demo.js" defer></script>
 </head>
 <body>
@@ -37,6 +37,7 @@
           <p class="eyebrow">A BETTER LOOK AT WHAT YOU'RE BUILDING</p>
           <h1>Every venture starts<br>with a good question<span class="accent">.</span></h1>
           <p class="intro-copy">A focused conversation about your business, the evidence behind it,<br class="desktop-break"> and the possibilities worth investigating next.</p>
+          <p class="small-copy"><a href="/question-map">Need a quicker starting point? Build a question map ↗</a></p>
           <span class="intro-index" aria-hidden="true">01—03</span>
         </div>
         <div class="setup-layout">
@@ -88,7 +89,7 @@
           <section class="card conversation-card" aria-label="Interview conversation">
             <header class="conversation-header"><div class="label-line"><span class="status-dot green"></span><h2 id="conversation-title">Preparing your interview</h2></div><span id="session-status" class="quiet-tag">PREPARING</span></header>
             <div id="conversation" class="conversation" role="log" aria-label="Conversation transcript" aria-live="polite" aria-relevant="additions"></div>
-            <div id="session-error" class="notice error session-error" role="alert" hidden><p id="session-error-text"></p><button id="retry-button" class="button secondary" type="button">Retry this step</button></div>
+            <div id="session-error" class="notice session-error" role="status" aria-atomic="true" hidden><p id="session-progress-stage" class="session-progress-stage"></p><p id="session-error-text"></p><p id="session-recovery-options" hidden></p><p id="session-progress-refresh" hidden></p><button id="retry-button" class="button secondary" type="button">Retry this step</button></div>
             <div id="ready-actions" class="ready-actions" hidden><div><p>Your brief is ready. The clock begins when you start.</p><button id="view-pre-evaluation-button" class="explain-button" type="button">View pre-interview evaluation</button></div><button id="start-button" class="button primary" type="button">Start interview <span aria-hidden="true">→</span></button></div>
             <form id="answer-form" class="answer-form" hidden><label for="answer" class="sr-only">Your answer</label><textarea id="answer" rows="4" maxlength="20000" placeholder="Your answer… Share specifics, or tell us what is still unknown."></textarea><div class="composer-bottom"><div><span id="answer-hint" class="field-hint">⌘ / Ctrl + Enter to send</span><button id="skip-button" class="text-button" type="button">I can't answer this</button></div><button id="send-button" class="button primary" type="submit">Send answer <span aria-hidden="true">↑</span></button></div></form>
             <div id="completed-actions" class="completed-actions" hidden><span class="completion-mark" aria-hidden="true">✓</span><div><h3>Interview complete</h3><p id="completion-caption">Your conversation and evidence review have been saved.</p><button id="explain-finish-button" class="explain-button" type="button" aria-haspopup="dialog">Why did the interview finish?</button></div><button id="open-review-button" class="button secondary" type="button">View post-interview evaluation <span aria-hidden="true">↗</span></button></div>

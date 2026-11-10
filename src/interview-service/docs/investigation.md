@@ -15,12 +15,28 @@ flowchart LR
   G --> H[Search or local RAG]
   H --> I[Saved context]
   I --> F
+  I -->|initial required context complete, opt-in| B
   G -->|refine interpretation| B
   G --> J[Ask / request material / finish]
   J -->|founder answer| A
 ```
 
 The model selects actions; code enforces valid references, source boundaries, available actions, time and call budgets. It does not rank the proposed questions. New sessions require an initial shared/program corpus lookup and an online-research attempt before the opening question; Gemini chooses the gaps, queries and order. Disable this product requirement with the validated runtime field `investigation_require_initial_context: false` when integrating into a workflow that supplies its own context. Later cycles choose research only when useful. A new research result must go through a reviewed graph refinement before the next question is released. The model may decide a result is irrelevant and retain the graph, recording why. Asking/finishing does not automatically mean a hypothesis is supported.
+
+Runtime 1.1.5 enables `investigation_direct_initial_refinement` for new Google
+sessions. Once the required initial research attempt and public corpus lookup
+are recorded and new public passages await review, the controller routes directly to refinement,
+reserving one refinement slot. It records a `required_transition` event with
+`source: controller`; this is not a Gemini strategy choice. The route avoids a
+strategy request and its review merely to choose the already-required next
+step. Gemini still writes the refinement, and structural validation, source-only
+assessment when applicable, and every consequential review remain required.
+The 24-call per-cycle limit is unchanged. Missing/false pins, disabled initial-context
+requirements, later cycles, empty context and exhausted budgets retain the
+existing strategy flow. Both research-first and corpus-first orders work;
+completed context does not bypass the final model-selected question.
+The research counter records attempts, including failures; this route does not
+claim that search succeeded or require using ungrounded research as evidence.
 
 ## Run locally
 
@@ -43,6 +59,30 @@ export PYTHONPATH=src
 The project identifier above is this team's project, not a public test account. Other teams must use their own configured Google project. This configuration also works with ADC supplied by a GCP service account; container deployment, roles, API availability and persistent storage remain separate integration work.
 
 The example explicitly selects Gemini 3.5 Flash for the new investigation demo after repeated 3.8 service timeouts. This is an operational test choice, not a model-quality comparison or an automatic fallback. The chosen model and runtime are pinned and recorded for every session. Google's [model guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-3-5-flash) documents this model ID and its supported thinking levels.
+
+Runtime 1.1.3 also makes that model the new-session default, with one SDK attempt
+and a 180-second transport timeout instead of two possible 90-second attempts.
+The installed Google SDK also sends this value as `X-Server-Timeout`; it is a
+per-request deadline, not a total preparation deadline. A
+failed request remains at its durable stage for explicit retry. Existing saved
+sessions retain their original model, timeout and retry settings; changing the
+server environment does not migrate them. Call metadata records the configured
+limits separately from actual elapsed time, without inferring how many internal
+SDK attempts occurred.
+
+Runtime 1.1.4 additionally pins `investigation_review_batch_size: 12`. Each batch
+is one counted, durable review request at the original medium reasoning setting.
+Every consequential obligation must be covered before the existing acceptance
+gate runs. Completed batch responses and failed attempts stay in history; retry
+resumes the incomplete batch. Zero or an absent batch setting retains the older
+single-review path. The per-cycle call budget is unchanged, so a budget stop
+preserves incomplete review and cannot accept an incompletely checked proposal.
+
+An optional `GEMINI_REVIEW_REASONING_EFFORT` override is pinned for review alone;
+generation and source-only assessment keep their configured effort. It is an
+explicit experiment, not an automatic timeout fallback. The recorded low-effort
+probe returned quickly but missed substantive overstatements; the default
+therefore remains medium for every reasoning role.
 
 For an explicit synthetic paid run, `python scripts/investigation_smoke.py --output evidence/investigation-prepare.json` prepares and prints the saved session ID. Inspect its actual question, then run the same script with `--session-id ID --answer 'your synthetic answer' --finish --output evidence/investigation-complete.json`. It never overwrites an output. There is no implicit paid call in tests, imports, graph reads, replay, evaluation rendering or export.
 
@@ -95,6 +135,20 @@ Research uses the pinned `max_output_tokens` unless `research_max_output_tokens`
 Google runtime version 1.1.1 gives new structured reasoning calls a 24,000-token ceiling, with research explicitly capped at 14,000. A live refinement exhausted the earlier shared 14,000-token allowance after substantial thinking. These are maximum budgets, not target response lengths; existing sessions keep their saved settings.
 
 Reasoning requests carry one deduplicated evidence collection. Reviews receive the complete text of every passage cited by the canonical proposal and graph preview before optional background. Raw grounding offsets, repeated summaries and long redirect URLs remain in saved research and UI views, outside the reasoning payload. Required evidence that exceeds the request bound fails visibly before transport instead of being silently truncated. A refinement consumes newly retrieved context; older sources cited by the accepted graph remain available. This avoids resending every historical lookup as mandatory input on each turn. Context versions and request sizes are recorded alongside model calls.
+
+Context version `consequential_evidence_v6` also shares identical structured
+records across previews, review obligations and repair proposals. A request-local
+`context_ref` points to the complete object in `context_records`; all obligation
+entries, distinct before/after values and exact source quotes remain present.
+These are transport references, never graph IDs. The response schema and durable
+state format are unchanged. Each repair uses the original proposal's temporary
+IDs consistently: an original/canonical bundle comparison must prove the mapping
+before references in generated feedback can be rebound. Accepted IDs and source
+quotations remain unchanged. Ambiguous mappings fail before a paid request.
+Historical passing-review explanations are omitted from repair input; the
+current objections and every review obligation remain available, and full
+history remains in storage. Encoding checks establish data preservation, not
+that the model will interpret every reference correctly.
 
 Use untimed mode for this demo: multiple reasoning/review/search requests can take minutes. Existing elapsed interview budgets still apply before releasing questions; an answer already submitted can still be assessed. Explicit Finish stops without an additional model request and projects the accepted state into the qualitative assessment.
 

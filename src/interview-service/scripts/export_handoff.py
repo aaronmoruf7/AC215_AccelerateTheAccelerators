@@ -37,7 +37,8 @@ DIRECTORY_RULES = {
     "tests": {".py"},
 }
 EXTRA_FILES = {"resources/README.md", "evidence/README.md",
-               "tests/view_dimensions_browser.cjs"}
+               "tests/view_dimensions_browser.cjs", "tests/ui_progress_browser.cjs",
+               "tests/question_map_browser.cjs"}
 EXCLUDED_DIR_NAMES = {
     "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".git",
     ".venv", "venv", "node_modules", "dist", "build", "cache", "runtime",

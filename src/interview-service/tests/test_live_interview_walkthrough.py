@@ -128,6 +128,23 @@ def prepare(walkthrough, controller, directory):
     return walkthrough.run_step(controller, directory, action="prepare")
 
 
+def test_safe_call_retains_bounded_transport_diagnostics_not_raw_errors(walkthrough):
+    metadata = {
+        "provider_error_type": "ReadTimeout", "provider_error_code": 504,
+        "provider_error_category": "timeout_or_service_unavailable",
+        "configured_timeout_seconds": 180, "configured_max_sdk_attempts": 1,
+        "provider_retry_delay_seconds": 3.0, "error_diagnostics_version": "google_safe_errors_v2",
+        "raw_response": "SECRET_RESPONSE", "headers": {"authorization": "SECRET_AUTH"},
+        "error_body": "SECRET_MESSAGE", "actual_attempts": 999,
+    }
+    exported = walkthrough.safe_call(metadata)
+    assert exported["provider_error_type"] == "ReadTimeout"
+    assert exported["configured_max_sdk_attempts"] == 1
+    assert exported["provider_retry_delay_seconds"] == 3.0
+    assert "SECRET" not in json.dumps(exported)
+    assert "actual_attempts" not in exported
+
+
 def test_initial_id_and_every_successful_save_exist_before_later_calls(walkthrough, tmp_path):
     controller = FakeController()
     original_store = controller.store

@@ -7,7 +7,7 @@ DEMO_OUT ?= evidence/local-stage-v2
 # Local development commands always use this checkout, even before editable install.
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 
-.PHONY: setup demo demo-semantic demo-pinned api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo corpus-checks contrast-demo local-stage
+.PHONY: setup demo demo-semantic demo-pinned question-map api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo corpus-checks contrast-demo local-stage
 setup:
 	$(UV) sync --frozen
 demo:
@@ -18,6 +18,8 @@ demo-pinned:
 	CORPUS_RELEASE_MANIFEST=$(RELEASE) INTERVIEW_MODE=demo EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
 api:
 	$(UV) run --frozen uvicorn interviewer.api:create_headless_app --factory --host 127.0.0.1 --port $(PORT)
+question-map:
+	INTERVIEW_MODE=live INTERVIEWER_LLM_PROVIDER=google_vertex GEMINI_MODEL=$${GEMINI_MODEL:-gemini-3.5-flash} EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra google --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
 test:
 	$(UV) run --frozen pytest -q
 lint:

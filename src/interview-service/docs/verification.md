@@ -1,14 +1,223 @@
 # Verification and remaining prerequisites
 
-Updated with the confirmed local and live checkpoints on 20 October 2026. All applicant examples are synthetic. This document distinguishes code and data-flow checks from live model judgment quality. Subsequent prompt changes and additional live/browser checks are not counted until their evidence is recorded.
+Updated with the confirmed local and live checkpoints on 23 October 2026. All applicant examples are synthetic. This document distinguishes code and data-flow checks from live model judgment quality. Subsequent prompt changes and additional live/browser checks are not counted until their evidence is recorded.
 
-The user has deferred the live-loop deficiencies until after MS2; the
-[post-MS2 backlog](post-ms2-backlog.md) records the work and completion criteria.
-This deferral does not replace the milestone's reproducible data/container setup.
+The [post-MS2 backlog](post-ms2-backlog.md) records the deficiencies deferred on
+19 October and their completion criteria. The 23 October recovery work below
+addresses some technical blockers without declaring those criteria complete.
+It does not replace the milestone's reproducible data/container setup.
 
 Evidence links below refer to retained local run outputs. These generated files
 are ignored by Git and excluded from source-only exports; see [evidence notes](../evidence/README.md)
 for regeneration and deliberate inclusion in a team or milestone review.
+
+## Full-loop recovery diagnosis — 23 October 2026
+
+The user's preserved ShiftLedger session `session_f056e064a05f4c6f` stopped at
+r23 before any proposed graph was accepted. Its first generation and source-only
+assessment succeeded; review then failed with HTTP 504/429 before succeeding at
+100.6 seconds. That review rejected partial coverage of post-pilot renewal:
+trial pricing and first-invoice payment did not establish renewal intent.
+Three subsequent repair-generation attempts failed with HTTP 504, HTTP 429 and
+a read timeout. This is a mixture of service/transport failures and a substantive
+proposal rejection, not evidence that local execution cannot access Gemini.
+
+The review request was approximately 92 KB and the repair request 153 KB. Size
+and duplicated context are plausible contributors, not proven sole causes of
+Google errors. The old runtime selected 3.8 Flash with a 90-second timeout and
+up to two SDK attempts. Runtime 1.1.3 selects 3.5 Flash explicitly for new
+sessions and allows one attempt with a 180-second transport timeout. It does not
+migrate saved runtime snapshots or promise a total preparation duration.
+
+Google documents HTTP 429 as potentially either quota exhaustion or shared
+capacity overload, and HTTP 504 as a request missing its deadline. These codes
+alone do not establish depleted course credits or a particular model failure
+mechanism. See the [official API error guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/models/api-errors).
+
+The repair guidance also confused two labels: source-only sufficiency
+`unavailable` can describe an absent observation, whereas persisted coverage
+`unavailable` requires an attributed absence/inability/decline. New prompts and
+request contracts preserve `unexplored` for an unasked/unreported topic. The
+existing evidence, reference, closure and review gates remain in force.
+
+Reconstructing the same frozen calls with the revised context reduced review
+input from 92,282 to 76,115 characters (17.5%) and repair input from 153,039 to
+85,279 (44.3%). All 41 review obligations and their exact evidence remained.
+Twenty-three unaccepted graph IDs were consistently rebound to the original
+temporary namespace using the proven original/canonical bundle mapping. A
+separate fake-transport audit decoded the full shared-record payload and checked
+equality, including distinct before/after versions and exact source text. These
+checks establish preservation, not improved model judgment or latency by
+themselves.
+
+The new safe diagnostics retain transport exception class, configured limits,
+and bounded provider reason/retry/request identifiers when supplied. They do not
+infer actual SDK attempts or preserve raw error bodies. UI progress distinguishes
+graph repair from initial reading. **Twelve isolated browser checks passed**
+without real API/provider calls; see
+`evidence/ui-progress-20261023/offline-repair-02/summary.json`.
+
+The original state hash, call history, fixed synthetic case and founder fact
+sheet are preserved under `evidence/full-loop-recovery-20261023/`. Fresh live
+results must be recorded separately before claiming that the full loop passes.
+
+The first fresh run, `session_97d271efa23d42bc`, reached r12. Gemini 3.5 at
+medium effort returned initialization in 60.2 seconds, corrected a non-contiguous
+quote in 48.8 seconds, and completed source-only assessment in 26.5 seconds.
+Its 44-obligation review still returned HTTP 504 after 177.8 seconds on an 84 KB
+request. No graph was accepted. Smaller requests and a longer deadline alone
+therefore did not resolve the full loop.
+
+A separate one-call experiment reviewed that exact quarantined proposal at low
+effort in 28.6 seconds, returning all 44 checks with an accept verdict. The
+interview, runtime and budget were unchanged. An independent manual audit still
+found causal overstatement and unsupported capability descriptions. This probe
+is a transport success and a failed semantic control; low review effort was not
+made the default. Its input/output/hash records and audit are in
+`review-low-probe-01/` beneath the recovery evidence directory. Initial automated
+approval review could not establish authorization; resubmission supplied the
+human's explicit live-test request and confirmed the synthetic input, and the
+one-call experiment was approved before execution.
+
+A separate medium-effort batch probe returned twelve checks in 29.0 seconds.
+The live runtime 1.1.4 run, `session_6987a93ff132405f`, then completed its first
+four review batches in 33.4, 36.7, 46.5 and 52.6 seconds. Review rejected five
+unsupported partial-coverage findings. A 63.7-second generation repaired them
+to `unexplored`; the source-only assessment was reused only after its exact
+request fingerprint matched. Three repaired-proposal batches completed in
+26.8, 38.3 and 44.3 seconds. The final eight-obligation batch twice returned
+HTTP 504 after approximately 178 seconds. Completed batches remained saved.
+
+Inspection of installed `google-genai` 1.75.0 showed that the configured timeout
+also populates `X-Server-Timeout`; it is not solely a client waiting limit.
+An isolated copy of the failed batch, changing only the deadline to 300 seconds,
+returned in 37.5 seconds and passed its contract checks. Because this is below
+180 seconds, the experiment does not establish that a longer deadline fixes
+the problem. The same-size request had previously succeeded and failed; service
+variability or model-generation variability remains unresolved. The probe did
+not change interview state, prompts, budgets or acceptance. Records are in
+`review-deadline-probe-01/` and `sdk-deadline-audit.json` beneath the recovery
+directory. The normal saved interview must pass its own remaining stages.
+
+A subsequent normal retry, under the unchanged 180-second runtime, completed
+the final batch. Hash comparison confirms its first three completed batch
+responses were reused unchanged. The repaired initial graph was accepted at
+r44. Semantic RAG retrieval, public research and reviewed context refinement
+then completed; a changed-contract-version error was also rejected and repaired
+before refinement acceptance at r86. The run stopped at r90 with **24/24
+preparation-cycle calls used**, before review of its generated opening strategy. Its three targets,
+eleven attributed claims and two context lookups remain inspectable. No opening
+question, founder answer or pre/post evaluation was released. This is successful
+repair and recovery evidence, **not a complete preparation or interview pass**.
+See `batched-run-endpoint.json`, `before-batch-resume.json` and
+`after-batch-resume.json` in the recovery evidence directory.
+
+The preceding batch/scope checkpoint passed 741 offline tests and thirteen
+isolated browser groups. The **final frozen runtime 1.1.5 source passed 763 tests
+in 23.49 seconds; Ruff was clean**. The recorded [test log](../evidence/full-loop-recovery-20261023/pytest-final-frozen-01.log)
+is separate from the live execution evidence. **Fifteen isolated browser groups
+passed**, including exhausted-budget controls, with zero real API calls, provider
+calls or external requests; see the [browser summary](../evidence/ui-progress-20261023/offline-budget-02/summary.json).
+
+Runtime 1.1.5 enables direct initial refinement after the required research
+attempt and public corpus lookup have produced unreviewed public context.
+Offline complete-loop comparisons save two calls in either collection order;
+Gemini still writes the refinement and every applicable assessment/review gate
+runs. The limit remains **24 calls per cycle**: preparation is cycle zero, a
+new saved founder answer starts a new cycle, and retrying never resets a cycle.
+The controller records this required route explicitly, without calling it a
+model-selected strategy. Historical sessions are not migrated.
+
+The fresh 1.1.5 session, `session_85210b2449054ef7`, stopped at **r42** in
+`investigate_review`, with **13/24 preparation-cycle calls used**. Its first
+initialization returned HTTP 429 (`RESOURCE_EXHAUSTED`) in 90.38 seconds. One
+explicit bounded resume then generated a proposal whose 21 new entity IDs
+lacked the required `new:` prefix; the normal structural repair corrected them.
+At r29, review rejected invented existing assets and four unsupported partial
+requirement-coverage findings. The repaired proposal at r41 removed those asset
+claims and the four coverage conflicts, as confirmed by a read-only audit.
+
+The repaired proposal's first two review batches completed in 28.6 and 46.2
+seconds and remain saved. Its third batch (index 2 of 5) returned HTTP 504 after
+**178.20 seconds** on a **67,721-character request**. This was a transport stop,
+not exhaustion of the cycle budget. No graph was accepted, and this run reached
+no opening question, research/RAG, founder answer or evaluation. The direct
+initial-refinement route therefore remains verified offline only; this run did
+not reach it. Paid testing stopped at this checkpoint without resetting limits
+or accepting the incomplete review. HTTP 429 alone does not establish quota
+versus shared-capacity exhaustion, and this 504 does not identify a single cause.
+
+The first attempt, bounded resume, immutable snapshots and semantic audit are
+under `evidence/full-loop-recovery-20261023/`: `prepare-direct-context-01.log`,
+`prepare-direct-context-resume-01.log`, `live-direct-context-run/` and
+`runtime-1.1.5-readonly-audit.json`. The next proposed work in
+[POST-06](post-ms2-backlog.md#post-06--review-latency-service-recovery-and-cost-observability)
+is operation-specific ID schemas, smaller review contexts with evidence
+preservation checks, and measured bounded backoff/queueing. Those changes are
+not implemented or validated by this checkpoint.
+
+New prompt wording clarifies that a batch verdict concerns its assigned
+obligations, while the complete graph remains available for contradictions
+affecting them. Saved sessions retain their original prompt snapshots; this
+wording is not retroactively part of the 1.1.4 run. Semantic limitations remain:
+unsupported assistance intensity, an assumption that repeatability requires
+zero-touch delivery, and overly narrow value criteria appeared in inspected
+proposals. Earlier accepted traces also contained premature coverage/closure,
+causal overstatement and stale dependent capability descriptions. Exact quotes,
+complete checks and a source-only assessor do not prove entailment or independent
+verification. Faster or smaller requests do not establish better judgment;
+a complete current-runtime live preparation/interview pass and broader human
+evaluation remain outstanding.
+
+## Focused proposal question map — 23 October 2026
+
+The separate question-map service completed one live Vertex Gemini 3.5 Flash
+request in **7.95 seconds**, producing **five questions, three provisional
+hypotheses and five exact proposal quotes** for fictional ShiftLedger. The
+saved result passed schema, identifier/reference and exact-quote checks.
+Its request contained 1,362 material characters and used 2,474 total tokens;
+there were no automatic retries or provider substitutions. This single observed
+latency is not a service guarantee. Input, output, metadata and failure records
+are persisted separately from interview sessions.
+
+The actual local browser restored the saved live result and displayed the
+questions, graph links and inspector without another model call. **58 focused
+Python tests** passed across the new service/API, integration and export seams.
+The isolated browser checks cover graph selection, safe text, read-only restore,
+error handling and mobile layout. Evidence:
+`evidence/question-map-20261023/live-result-01.json` and
+`evidence/question-map-browser-20261023/summary.json`.
+
+This is a proposal-only draft path: no RAG, public research, independent evidence
+assessment, iterative answer updates or venture evaluation runs here. Exact
+quoting does not establish semantic correctness. It preserves the full engine's
+review gates and does **not** turn the earlier full-interview failures into a
+pass. Shareable renders are saved under `evidence/question-map-20261023/share/`.
+
+## Preparation progress UI — 23 October 2026
+
+Normal preparation and answer processing now show neutral saved-stage progress.
+Recorded failures retain red error styling; a reopened processing session offers
+explicit recovery without claiming that the original worker has stopped. GET
+polling continues while a request is pending, with revision/session guards,
+single-flight reads and preservation of answer drafts and open reviewer details.
+Versioned asset URLs prevent an older cached script from overriding the new UI.
+
+**Nine isolated browser scenarios passed**, including desktop/mobile rendering,
+stage changes during a held request, actual error styling, legacy/unknown stages,
+out-of-order replies, delayed startup restoration and durable answer receipts.
+The synthetic harness made zero real API, provider or external requests. **27
+focused integration/export tests**, JavaScript syntax and changed Python-file
+lint checks also passed. Browser evidence:
+`evidence/ui-progress-20261023/offline-fixtures-02/summary.json`.
+
+The existing live browser session independently stopped at revision 11 with a
+Google HTTP 429 review error. A separate read-only view confirmed the updated
+UI shows that real error and its last saved review stage. The UI work did not
+restart the backend, resubmit preparation, retry a provider request or edit saved
+interview state. The record/hash checkpoint is
+`evidence/ui-progress-20261023/final-checkpoint.json`. This is UI verification,
+not a successful new live-interview test or a resolution of the provider error.
 
 ## Tracked corpus resources — 20 October 2026
 

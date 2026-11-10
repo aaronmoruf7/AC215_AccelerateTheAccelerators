@@ -8,9 +8,13 @@ thoughts are requested, persisted, or used as interview explanations.
 from __future__ import annotations
 
 import json
+import re
 import time
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
+
+import httpx
 
 from .models import PlanBundle, UpdateBundle
 from .ports import ProviderError
@@ -40,11 +44,41 @@ SAFE_PROVIDER_STATUSES = {
     "DATA_LOSS",
     "UNAUTHENTICATED",
 }
+SAFE_ERROR_REASONS = {
+    "RATE_LIMIT_EXCEEDED", "QUOTA_EXCEEDED", "RESOURCE_QUOTA_EXCEEDED",
+    "SERVICE_DISABLED", "BILLING_DISABLED", "CONSUMER_INVALID",
+    "ACCESS_TOKEN_EXPIRED", "ACCESS_TOKEN_INVALID", "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+    "IAM_PERMISSION_DENIED", "API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED",
+}
+ERROR_DIAGNOSTICS_VERSION = "google_safe_errors_v2"
+
+
+def _safe_request_id(value: Any) -> str | None:
+    # Opaque identifiers only: exclude URLs, whitespace, header/body prose and
+    # arbitrary metadata. Never fall back to exception messages or repr().
+    if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}", value):
+        return value
+    return None
+
+
+def _safe_retry_seconds(value: Any, *, duration=False) -> float | None:
+    if not isinstance(value, str) or len(value) > 20:
+        return None
+    pattern = r"\d+(?:\.\d{1,9})?s" if duration else r"\d+(?:\.\d{1,9})?"
+    if not re.fullmatch(pattern, value):
+        return None
+    seconds = float(value[:-1] if duration else value)
+    return seconds if 0 <= seconds <= 86400 else None
 
 
 def _safe_error_metadata(exc: Exception) -> dict:
-    """Keep a numeric HTTP code/known status, never bodies, URLs or credentials."""
-    result = {}
+    """Extract bounded diagnostic fields, never serialize bodies or credentials.
+
+    Google APIError.details is an already parsed error envelope. Only named
+    google.rpc detail types/fields below are inspected; their messages, quota
+    dimensions, arbitrary metadata and the raw response are never copied.
+    """
+    result = {"provider_error_type": type(exc).__name__}
     for code in (
         getattr(exc, "code", None),
         getattr(exc, "status_code", None),
@@ -56,7 +90,71 @@ def _safe_error_metadata(exc: Exception) -> dict:
     status = getattr(exc, "status", None)
     if isinstance(status, str) and status in SAFE_PROVIDER_STATUSES:
         result["provider_error_status"] = status
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    if isinstance(headers, Mapping):
+        for name in ("x-request-id", "x-goog-request-id", "x-google-request-id"):
+            identity = _safe_request_id(headers.get(name))
+            if identity:
+                result["provider_request_id"] = identity
+                break
+        delay = _safe_retry_seconds(headers.get("retry-after"))
+        if delay is not None:
+            result["provider_retry_after_seconds"] = delay
+    envelope = getattr(exc, "details", None)
+    if isinstance(envelope, dict):
+        error = envelope.get("error", envelope)
+        details = error.get("details", []) if isinstance(error, dict) else []
+        for item in details[:16] if isinstance(details, list) else []:
+            if not isinstance(item, dict):
+                continue
+            kind = item.get("@type")
+            if kind == "type.googleapis.com/google.rpc.ErrorInfo":
+                reason = item.get("reason")
+                if isinstance(reason, str) and reason in SAFE_ERROR_REASONS:
+                    result.setdefault("provider_error_reason", reason)
+            elif kind == "type.googleapis.com/google.rpc.RetryInfo":
+                delay = _safe_retry_seconds(item.get("retryDelay"), duration=True)
+                if delay is not None:
+                    result.setdefault("provider_retry_delay_seconds", delay)
+            elif kind == "type.googleapis.com/google.rpc.RequestInfo":
+                identity = _safe_request_id(item.get("requestId"))
+                if identity:
+                    result.setdefault("provider_request_id", identity)
+    code = result.get("provider_error_code")
+    status = result.get("provider_error_status")
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)) or code in {408, 504} or status == "DEADLINE_EXCEEDED":
+        category = "timeout"
+    elif isinstance(exc, (ConnectionError, httpx.NetworkError)):
+        category = "connection"
+    elif code == 429 or status == "RESOURCE_EXHAUSTED":
+        category = "quota_or_capacity"
+    elif code in {401, 403} or status in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
+        category = "authentication_or_access"
+    elif code in {500, 502, 503} or status in {"UNAVAILABLE", "INTERNAL"}:
+        category = "service_unavailable"
+    else:
+        category = "other"
+    result["provider_error_category"] = category
     return result
+
+
+def _error_guidance(metadata: dict) -> str:
+    category = metadata.get("provider_error_category")
+    if category == "timeout":
+        return (
+            "The model request timed out before a complete response was received. "
+            "Inspect the saved stage and configured timeout/retry limits before retrying. "
+        )
+    if category in {"connection", "service_unavailable"}:
+        return "The connection or service was unavailable; retry the saved step when available. "
+    if category == "quota_or_capacity":
+        return (
+            "Quota or service capacity was exceeded; HTTP 429 alone does not distinguish them. "
+            "Review any saved reason/retry delay and project quota before retrying later. "
+        )
+    if category == "authentication_or_access":
+        return "Check Google credentials and model/project access before retrying the saved step. "
+    return "Inspect the saved error and runtime configuration before retrying the saved step. "
 
 
 def _citation_chunk_ids(session: dict, passages: list[dict]) -> list[str]:
@@ -174,6 +272,16 @@ class GoogleVertexProvider:
             "usage": None,
             "max_output_tokens": runtime.get("max_output_tokens", 14000),
             "request_content_characters": len(contents),
+            "error_diagnostics_version": ERROR_DIAGNOSTICS_VERSION,
+            # These are the pinned configuration, not an observed attempt count
+            # or a total deadline. SDK retries/backoff can extend wall time.
+            "configured_timeout_seconds": runtime.get("timeout_seconds", 90),
+            "configured_max_retries": runtime.get("max_retries", 1),
+            "configured_max_sdk_attempts": runtime.get("max_retries", 1) + 1,
+            "transport_configuration_source": (
+                "injected_client" if self.client is not None else
+                "session_runtime" if session.get("runtime_snapshot") else "provider_runtime"
+            ),
         }
         client = self.client
         try:
@@ -234,16 +342,10 @@ class GoogleVertexProvider:
             self.last_call.update(_safe_error_metadata(exc))
             code = self.last_call.get("provider_error_code")
             diagnostic = f"; HTTP {code}" if code else ""
-            guidance = (
-                "The service timed out or was unavailable; retry the saved step. "
-                if code in {408, 500, 502, 503, 504} else
-                "Quota or service capacity was exceeded; retry later or review project quota. "
-                if code == 429 else
-                "Check Google credentials, model access and runtime, then retry the saved step. "
-            )
             raise ProviderError(
                 f"Google live {operation} failed ({type(exc).__name__}{diagnostic}). "
-                + guidance + "Successful stages remain saved. No alternative provider was substituted."
+                + _error_guidance(self.last_call)
+                + "Successful stages remain saved. No alternative provider was substituted."
             ) from exc
         finally:
             self.last_call["latency_seconds"] = time.monotonic() - started

@@ -6,13 +6,13 @@ below; `INTERVIEWER_ORCHESTRATION=investigation_v1` enables it for new Google li
 sessions. Search is a separate grounded request; it does not change the frozen RAG
 corpus. The older baseline described below remains available.
 
-## Current local result — 19 October 2026
+## Earlier legacy-engine result — 19 October 2026
 
 Access to the team project `ac215-aaron` now works. ADC refresh, project billing and API checks passed, the ADC quota project was set, and real `gemini-3.8-flash` calls completed Prepare → Start → Answer → follow-up planning → Finish using the pinned local MiniLM corpus. No further credential setup is needed on this Mac unless the login expires or permissions change. This verifies local application → Google inference; it is not a GCP-hosted deployment or confirmation of course-credit balance.
 
 The first live attempts exposed schema and patch-contract mismatches that the simulator could not establish. The adapter now requires explicit complete records on the wire, while patch collections contain only changed records. Rejected proposals preserve accepted state and receive bounded validation feedback on an explicit retry. API completion and state acceptance are recorded separately. The browser saves its session ID before paid preparation and reconciles saved answers after interrupted responses.
 
-The first fresh end-to-end run passed all execution and historical-view checks but selected `no_lookup`, so its strict combined smoke result remains false on the RAG-exercised check. A separate accepted live preparation did retrieve and cite a public original. Manual review also found overconfident interpretation and premature requirement closure; evidence-scope prompts were tightened, and semantic quality remains a human-review task. The final current-prompt session subsequently completed with real RAG after explicit planner recovery, and its 15 history checks and 15 browser checks passed. Source/schema failures remain recorded; this is not a claim of first-pass reliability or validated model judgment. See [verification](verification.md) for exact attempts, artifacts and current limits.
+The first fresh end-to-end run passed all execution and historical-view checks but selected `no_lookup`, so its strict combined smoke result remains false on the RAG-exercised check. A separate accepted live preparation did retrieve and cite a public original. Manual review also found overconfident interpretation and premature requirement closure; evidence-scope prompts were tightened, and semantic quality remains a human-review task. The final session under those 19 October prompts subsequently completed with real RAG after explicit planner recovery, and its 15 history checks and 15 browser checks passed. Source/schema failures remain recorded; this is not a claim of first-pass reliability or validated model judgment. See [verification](verification.md) for exact attempts, artifacts and current limits.
 
 ## Start here if you do not know where the course credits are
 
@@ -34,7 +34,9 @@ The application can stay on your laptop while Gemini runs through Google Cloud, 
 
 The `google` dependency extra installs the Google Gen AI SDK; the lockfile currently pins 1.75.0. The adapter explicitly selects its Google Cloud endpoint using the SDK's `vertexai=True` compatibility parameter, with a pinned project/location and Application Default Credentials (ADC). Current Google documentation calls the service Gemini Enterprise Agent Platform. The runtime identifier stays `google_vertex` so existing integration code has a stable name. SDK imports and transports are lazy. [Google Gen AI SDK](https://googleapis.github.io/python-genai/).
 
-`config/runtimes/google_vertex.yaml` selects `gemini-3.8-flash` at `medium` effort. Google's current model page lists structured output and low/medium/high thinking levels, and availability at `global`. This is a documented compatibility baseline, not an evaluated quality recommendation. `GEMINI_MODEL` can override the model, but confirm that a replacement supports this request configuration. [Gemini 3.8 Flash](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-8-flash).
+New Google sessions use runtime **1.1.5**: `gemini-3.5-flash` at `medium` effort, one SDK attempt with a 180-second transport timeout, and up to twelve consequential obligations per durable review batch. Runtime 1.1.3 introduced the model/deadline changes; 1.1.4 introduced batching. Version 1.1.5 additionally routes to model-written refinement once the required initial research attempt and public corpus lookup are recorded and new public passages await review, avoiding a redundant strategy request and its review. All evidence/acceptance gates and the **24-call per-cycle budget** remain unchanged. Preparation is cycle zero; a new saved founder answer starts a new cycle, while Retry never resets its budget. Existing sessions keep their saved runtime; `GEMINI_MODEL` remains an explicit override.
+
+The 1.1.4 live run accepted a graph, collected public research and RAG, and accepted a reviewed refinement, but exhausted its preparation-cycle budget before the opening strategy could be reviewed. The fresh 1.1.5 run stopped at r42 with 13/24 preparation calls used: after an initial HTTP 429 and one explicit bounded resume, a missing-ID-prefix violation and identified semantic overclaims were repaired, but the third repaired review batch returned HTTP 504 after 178.20 seconds. Its first two completed batches remain saved. This fresh run accepted no graph and reached no opening question, research/RAG or evaluation, so direct initial refinement has not yet been exercised live. Paid testing ended at that checkpoint. Batching improved several observed request times but did not eliminate deadline failures or establish judgment quality. See [recorded failures, current checks and proposed next work](verification.md#full-loop-recovery-diagnosis--23-october-2026).
 
 The adapter sends a Google-compatible JSON response schema: fixed values use enum, every declared object field is required, and nullable values and empty lists remain valid. This prevents omitted collections from silently defaulting away referenced records. Complete fields do not require a full-state patch: unchanged records are omitted from patch collections. A scoped citation-ID index accompanies the request; every returned citation is checked locally against actual session passages. The result is still validated against the same Pydantic `UpdateBundle`/`PlanBundle` contracts and state guards. `include_thoughts=false` is enforced; raw thought parts are excluded from fallback parsing. Visible explanations come from saved evidence and structured state. They do not reveal or claim to reproduce hidden model reasoning. Token usage, latency, and a response ID are recorded; raw provider response/error bodies are not saved. [Structured output](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/capabilities/control-generated-output).
 
@@ -90,7 +92,7 @@ uv sync --frozen --extra google --extra embeddings
 export INTERVIEW_MODE=live
 export INTERVIEWER_LLM_PROVIDER=google_vertex
 export GOOGLE_CLOUD_LOCATION=global
-export GEMINI_MODEL=gemini-3.8-flash
+export GEMINI_MODEL=gemini-3.5-flash
 export EMBEDDING_BACKEND=sentence_transformers
 export DATABASE_URL="sqlite:///$PWD/data/runtime/live-smoke.sqlite"
 export CORPUS_RELEASE_MANIFEST="$PWD/data/releases/ms2-local-v2.json"
@@ -123,7 +125,7 @@ INTERVIEWER_LLM_PROVIDER=google_vertex
 WITH_GOOGLE=true
 GOOGLE_CLOUD_PROJECT=your-course-project-id
 GOOGLE_CLOUD_LOCATION=global
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash
 ```
 
 Then run `docker compose up --build`. Compose still binds the app to VM loopback; use an SSH tunnel for a private demo. The repository has no production authentication. Publishing a shared service needs the team's access controls. Local host ADC is not automatically copied into a Docker container; an attached VM service account avoids adding credentials to the image.
@@ -160,6 +162,6 @@ export DATABASE_URL="sqlite:///$PWD/data/runtime/live-smoke-access-20261019.sqli
 PYTHONPATH=src .venv/bin/uvicorn interviewer.api:app --host 127.0.0.1 --port 8001
 ```
 
-Open `http://127.0.0.1:8001/?new=1` for a new live interview. Select **Untimed** for the first demonstration: answer processing currently makes an updater call followed by a planner call, and the existing timed mode includes that latency. Inspect `/api/health` to verify `live` and `google_vertex`; seeing port 8000 does not mean Gemini is enabled. Opening saved graphs, strategy, replay and evaluations makes no additional model calls. The contrasting-answer launcher remains a separately labeled scripted demonstration and is unavailable in live mode.
+Open `http://127.0.0.1:8001/?new=1` for a new live interview. Select **Untimed** for the first demonstration: the legacy engine uses updater/planner calls, while `investigation_v1` also performs assessment, review and strategy stages with a variable call count. Timed mode includes processing latency. Inspect `/api/health` to verify `live` and `google_vertex`; seeing port 8000 does not mean Gemini is enabled. Opening saved graphs, strategy, replay and evaluations makes no additional model calls. The contrasting-answer launcher remains a separately labeled scripted demonstration and is unavailable in live mode.
 
 Do not change a saved session's pinned runtime/prompts to retrofit a fix. Start a new session for revised prompts; retry an existing failed session only to resume its preserved stage under its original configuration. The live smoke uses a fixed synthetic answer that may not address the generated opening; inspect the actual question, contract and assessment, not only the execution check. An overall false result due solely to `public_original_retrieved` means the model chose not to exercise RAG in that run, not that generation failed.

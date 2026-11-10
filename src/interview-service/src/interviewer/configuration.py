@@ -80,6 +80,10 @@ class Runtime(ExtensibleConfig):
         description="Explicit investigation review model override; otherwise uses planner_model. A separate review request is not independent proof.",
     )
     reasoning_effort: Literal["low", "medium", "high", "xhigh", "max"]
+    reviewer_reasoning_effort: Literal["low", "medium", "high"] | None = Field(
+        default=None,
+        description="Explicit investigation review-only thinking override; generators and source-only assessment retain reasoning_effort. Pinned per session.",
+    )
     timeout_seconds: float = Field(gt=0, le=180)
     max_retries: int = Field(ge=0, le=3)
     max_output_tokens: int = Field(ge=1000, le=64000)
@@ -95,8 +99,16 @@ class Runtime(ExtensibleConfig):
     investigation_max_refinements: int = Field(default=2, ge=1, le=4)
     investigation_max_repairs: int = Field(default=2, ge=0, le=3)
     investigation_require_initial_context: bool = True
+    investigation_direct_initial_refinement: bool = Field(
+        default=False,
+        description="Opt in to a controller-required refinement after mandated initial public context collection; all model refinement/review gates and call budgets remain unchanged.",
+    )
     investigation_review_contract: Literal["legacy", "consequential_v1"] = "consequential_v1"
     investigation_requirement_assessment: bool = True
+    investigation_review_batch_size: int = Field(
+        default=0, ge=0, le=32,
+        description="Maximum consequential obligations in one durable review call; zero retains the original single-review path. Every call counts against the cycle budget.",
+    )
 
     @model_validator(mode="after")
     def supported_experiment(self):
@@ -189,6 +201,8 @@ class Configuration:
                 "google_location", "global"
             )
             override = os.getenv("GEMINI_MODEL")
+            if os.getenv("GEMINI_REVIEW_REASONING_EFFORT"):
+                runtime["reviewer_reasoning_effort"] = os.environ["GEMINI_REVIEW_REASONING_EFFORT"]
         else:
             override = os.getenv("OPENAI_MODEL")
         runtime["provider"] = provider

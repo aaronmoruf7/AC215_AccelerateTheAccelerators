@@ -232,8 +232,15 @@ def compare_requirement_assessment(obligations: list[dict], assessment: dict) ->
                     "kind": "judgment",
                     "record_id": identity,
                     "issue": f"Proposed {proposed} coverage disagrees with evidence-first assessment {row['sufficiency']}",
-                    "required_change": row["remaining_gap"]
-                    or "Revise the proposed coverage to reflect the independently assessed evidence; do not change the assessment to obtain acceptance.",
+                    "required_change": (
+                        "Revise proposed coverage without inventing evidence or changing the assessment. "
+                        "Assessor sufficiency 'unavailable' can mean the source is silent: keep coverage "
+                        "unexplored for an unasked/unreported topic. Coverage 'unavailable' needs an "
+                        "attributed claim establishing absence, inability or decline. Preserve the gap. "
+                        if row["sufficiency"] == "unavailable" else
+                        "Revise proposed coverage to reflect the independently assessed evidence; "
+                        "do not change the assessment to obtain acceptance. "
+                    ) + ("Missing observation: " + row["remaining_gap"] if row["remaining_gap"] else ""),
                 }
             )
     return issues

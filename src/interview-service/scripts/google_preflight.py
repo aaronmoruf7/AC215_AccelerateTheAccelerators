@@ -50,11 +50,11 @@ def run_preflight(
     check("embedding_dependency", installed("sentence_transformers"),
           "Real embeddings require the embeddings extra; model weights are not loaded by this check.")
     check("documented_model_settings", all(
-        runtime.get(key) == "gemini-3.8-flash" for key in ("updater_model", "planner_model")
+        runtime.get(key) in {"gemini-3.5-flash", "gemini-3.8-flash"} for key in ("updater_model", "planner_model")
     ) and runtime.get("reasoning_effort") in {"low", "medium", "high"}
           and runtime.get("google_location") in {"global", "us", "eu"}
           and not runtime.get("include_thoughts", False),
-          "This checker verifies the documented 3.8 Flash baseline; review other models separately.")
+          "This checker recognizes the locally exercised 3.5/3.8 Flash configurations; it does not establish model access, reliability or judgment quality.")
     database = env.get("DATABASE_URL", "")
     check("database_configured", database.startswith(
         ("sqlite:///", "postgresql://", "postgres://", "postgresql+psycopg://")

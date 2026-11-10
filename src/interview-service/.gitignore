@@ -25,6 +25,7 @@ build/
 node_modules/
 
 # Downloaded sources, model caches and applicant/session state.
+/data/
 data/raw/
 data/normalized/
 data/runtime/
@@ -41,16 +42,9 @@ data/ingestion_report.json
 .DS_Store
 
 # Generated local evidence is opt-in for a separately reviewed submission.
-/evidence/
+evidence/*
+!evidence/README.md
 
 # User-provided implementation brief remains local; it is not project source.
 docs/implementation-brief.txt
 VC_Interviewer_MS2_Codex_Brief.txt
-
-
-# Team repository policy: all component data stays outside Git.
-/data/
-/evidence/
-
-# The parent ignores every uv.lock; allow only this component lockfile.
-!/uv.lock
