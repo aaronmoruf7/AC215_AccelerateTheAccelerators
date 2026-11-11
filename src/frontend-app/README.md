@@ -22,8 +22,18 @@ screening.
 The interview side also has its own wireframes, written by the component's author, in
 `src/interview-service/docs/wireframe.md`.
 
-## Still to build
+## Status
 
-A JavaScript app with its own `package.json`, `Dockerfile` and `tests/`, talking to
-`api-service`. The working app skeleton for Milestone 2 lives in `src/interview-service`, which
-serves its own UI.
+**Not built yet, and not in Milestone 3's scope.** MS3 is a backend milestone — training,
+deployment, pipeline, monitoring, API — and the reviewer frontend is Milestone 4's deliverable. This
+folder holds the mock-ups it will be built to, so the design is settled before the code starts.
+
+Until then both halves are reachable without it:
+
+- `api-service` serves the queue and a single application as JSON, with interactive docs at `/docs`
+- `interview-service` serves its own UI for the interview half
+
+## Still to build (Milestone 4)
+
+A JavaScript app with its own `package.json`, `Dockerfile` and `tests/`, calling `api-service` for
+the ranked queue and one application, and `interview-service` for what an interview established.

@@ -106,8 +106,11 @@ does not yet track.
 
 - `pipeline-run.log` — the full output of `docker compose up --build`, both pipeline stages
 - `metrics.json` — the artifact the last stage produced
-- `full-stack-run.md` — the same command bringing up all five services, ending with the
-  interview service answering on its health endpoint
+- `full-stack-run.md` — the same command bringing up the interview half alongside the pipeline
+  (`app`, `db`, `ingest` and the three batch stages), ending with the interview service answering
+  on its health endpoint. Recorded on the Milestone 2 checkout, before `api-service` joined
+  compose — the API's own evidence is `api-container-run.md` and, in the cloud,
+  `cloud-end-to-end.md`
 - `vm-running.png` — the Compute Engine instance running in the console
 
 Results from that run:

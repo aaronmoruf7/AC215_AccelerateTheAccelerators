@@ -38,7 +38,7 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
 | **Lockfiles** | `uv.lock` for all six services. `.gitignore` had been silently ignoring them. |
-| **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so neither folder had a job. |
+| **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so none of them had a job. |
 
 **Yicheng’s MS3 backend/RAG scope — steps 11b and 16 — is implemented and verified.**
 The integration source is published on `yicheng/ms3-integration` in
@@ -153,8 +153,8 @@ records a run locally that `wandb sync` uploads later.
 **On Vertex AI**, which is where retraining belongs — it does not need anyone's laptop awake:
 
 ```bash
+./scripts/push-images.sh                  # from the repo root: build both for linux/amd64, push
 cd src/model-training
-./scripts/push-images.sh                  # build both for linux/amd64, push to Artifact Registry
 python submit_vertex.py --variant form    # returns once submitted; the job outlives it
 ```
 
@@ -352,8 +352,26 @@ scripts/
   score-examples.py             score worked examples through the served bundle
 ```
 
-Each service has its own `Dockerfile`, `pyproject.toml` managed with `uv`, `uv.lock`, `README.md`
-and `tests/`.
+Every component has its own `README.md`, and every component that runs Python has its own
+`pyproject.toml` managed with `uv` and a committed `uv.lock`. The two gaps are deliberate:
+
+| component | Dockerfile | tests |
+|---|---|---|
+| `api-service` | ✅ | ✅ |
+| `data-collector` | ✅ | ✅ |
+| `interview-service` | ✅ | ✅ |
+| `data-processor` | ✅ | — |
+| `model-training` | ✅ | — |
+| `ml-workflow` | — ships no image of its own | — |
+| `frontend-app` | — mock-ups only, built in MS4 | — |
+
+`ml-workflow` has no `Dockerfile` because it is a pipeline *definition*: it runs the
+`data-processor` and `model-training` images, so giving it a third image would only add something
+to keep in sync. `frontend-app` holds the mock-ups the Milestone 4 app is built to.
+
+Tests cover the API — the Milestone 3 testing requirement — plus the data collector and the
+interview service. The three without tests are batch steps, checked by their output instead: the
+pipeline's `evaluate` gate fails a model that misses the AUC threshold, so it is never deployed.
 
 ## Configuration and secrets
 
