@@ -46,6 +46,15 @@ PASSWORD_SECRET=accelerator-db-password
 URL_SECRET=api-database-url
 SA_NAME=api-service
 SA="$SA_NAME@$PROJECT.iam.gserviceaccount.com"
+
+# The interview backend. It is deliberately private -- anonymous requests to it
+# return 403 -- and this API is the public front door that calls it with a Google
+# identity token. INTERVIEW_AUTH_MODE=iam makes the gateway mint that token, and
+# the audience must be the receiving service's bare HTTPS URL. Without these the
+# gateway falls back to http://localhost:8002, cannot reach anything, and every
+# interview comes back "interview_unavailable" while still saving the link.
+INTERVIEW_SERVICE=interview-ms3-preview
+INTERVIEW_URL="${INTERVIEW_SERVICE_URL:-https://interview-ms3-preview-hiv6rq5i5a-ue.a.run.app}"
 CONNECTION="$PROJECT:$REGION:$INSTANCE"
 HOST="$REGION-docker.pkg.dev"
 IMAGE="$HOST/$PROJECT/$REPO/$SERVICE"
@@ -216,6 +225,7 @@ deploy() {
     --service-account="$SA" \
     --add-cloudsql-instances="$CONNECTION" \
     --set-secrets="DATABASE_URL=$URL_SECRET:latest" \
+    --set-env-vars="INTERVIEW_SERVICE_URL=$INTERVIEW_URL,INTERVIEW_AUTH_MODE=iam,INTERVIEW_TOKEN_AUDIENCE=$INTERVIEW_URL" \
     --memory=1Gi \
     --max-instances=2 \
     || DEPLOY_STATUS=$?
