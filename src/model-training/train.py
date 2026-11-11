@@ -226,6 +226,42 @@ def auc(model, X: pd.DataFrame, y: pd.Series) -> float:
     return roc_auc_score(y, model.predict_proba(X)[:, 1])
 
 
+def precision_at_k(model, X: pd.DataFrame, y: pd.Series,
+                   fractions=(0.05, 0.10, 0.20, 0.30)) -> dict:
+    """How good is the top of the queue -- which is the only part anyone reads.
+
+    AUC answers "pick one good venture and one bad one at random; how often does
+    the model rank the good one higher?" Nobody uses the tool that way. A reviewer
+    reads from the top until their interview slots run out and never sees the rest,
+    so the measure that matches the product is: of the top k, how many were good?
+
+    Reported against the base rate, because precision alone is not interpretable.
+    If 33% of applicants are good, then 33% precision is what guessing gets you;
+    the number worth quoting is the lift over that.
+
+    k is a fraction rather than a count so it is comparable across cohort sizes.
+    """
+    scores = model.predict_proba(X)[:, 1]
+    truth = y.to_numpy()
+    base = float(truth.mean())
+    # Descending by score. argsort is ascending, so negate.
+    order = (-scores).argsort(kind="stable")
+
+    out = {"base_rate": round(base, 4), "k": {}}
+    for f in fractions:
+        n = max(1, int(round(len(truth) * f)))
+        hits = int(truth[order[:n]].sum())
+        precision = hits / n
+        out["k"][f"top_{int(f * 100)}pct"] = {
+            "n": n,
+            "hits": hits,
+            "precision": round(precision, 4),
+            # How many more good ventures than reading in arbitrary order.
+            "lift": round(precision / base, 3) if base else None,
+        }
+    return out
+
+
 def decay_curve(train: pd.DataFrame, test: pd.DataFrame, variant: Variant) -> list[dict]:
     """How fast does the model go stale?
 
@@ -331,6 +367,14 @@ def run(variant: Variant, train: pd.DataFrame, test: pd.DataFrame) -> dict:
     gap = train_auc - test_auc
     print(f"\nAUC  train {train_auc:.3f}   test {test_auc:.3f}   gap {gap:+.3f}   (0.50 = coin flip)")
 
+    # The measure that matches how a reviewer uses this: they read the top of the
+    # queue and stop. See precision_at_k.
+    pak = precision_at_k(model, X_test, y_test)
+    print(f"\ntop of the queue (test set, base rate {pak['base_rate']:.1%})")
+    for label, row in pak["k"].items():
+        print(f"  {label:11s} n={row['n']:>5,}  {row['hits']:>4,} good  "
+              f"precision {row['precision']:.1%}  lift {row['lift']:.2f}x")
+
     # What is actually carrying the ranking. This list is what the real
     # application form asks founders for.
     imp = permutation_importance(model, X_test, y_test, n_repeats=5,
@@ -352,6 +396,7 @@ def run(variant: Variant, train: pd.DataFrame, test: pd.DataFrame) -> dict:
         "train_auc": round(train_auc, 4),
         "test_auc": round(test_auc, 4),
         "gap": round(gap, 4),
+        "precision_at_k": pak,
         "n_train": len(train),
         "n_test": len(test),
         "n_features": int(X_train.shape[1]),
@@ -389,6 +434,11 @@ def run(variant: Variant, train: pd.DataFrame, test: pd.DataFrame) -> dict:
             "test_auc": test_auc,
             "gap": gap,
             "n_features": int(X_train.shape[1]),
+            # The product-facing numbers, so the W&B comparison table can be sorted
+            # by what a reviewer would actually feel.
+            "base_rate": pak["base_rate"],
+            "precision_at_20pct": pak["k"]["top_20pct"]["precision"],
+            "lift_at_20pct": pak["k"]["top_20pct"]["lift"],
         })
         # log -> curves, summary -> the comparison table
         for row in curve:
@@ -427,10 +477,13 @@ def main() -> None:
 
     if len(results) > 1:
         print(f"\n{'=' * 72}\nwhat each decision cost\n{'=' * 72}")
-        print(f"{'variant':12s} {'features':>9s} {'train':>7s} {'test':>7s} {'gap':>7s}")
+        print(f"{'variant':12s} {'features':>9s} {'train':>7s} {'test':>7s} {'gap':>7s} "
+              f"{'p@20%':>7s} {'lift':>6s}")
         for m in results:
+            p20 = m["precision_at_k"]["k"]["top_20pct"]
             print(f"{m['variant']:12s} {m['n_features']:>9d} "
-                  f"{m['train_auc']:>7.3f} {m['test_auc']:>7.3f} {m['gap']:>7.3f}")
+                  f"{m['train_auc']:>7.3f} {m['test_auc']:>7.3f} {m['gap']:>7.3f} "
+                  f"{p20['precision']:>7.1%} {p20['lift']:>5.2f}x")
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         (OUTPUT_DIR / "ablation.json").write_text(json.dumps(results, indent=2))
         print(f"\nwrote {OUTPUT_DIR / 'ablation.json'}")

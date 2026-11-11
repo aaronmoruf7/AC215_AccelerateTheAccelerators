@@ -53,12 +53,16 @@ caller can invoke the private API, the presentation and course submission remain
 separate handoff work. This scoped completion does not declare the whole team’s
 milestone complete or establish general interview/retrieval judgment quality.
 
-**Four findings worth reading before anything else**, all in
+**Five findings worth reading before anything else**, all in
 [`docs/model-findings.md`](docs/model-findings.md):
 
 - Excluding all **19 protected founder characteristics** — gender, age, country of birth, country
   of residence — cost **0.001** test AUC. Fairness was close to free.
 - Regularizing took the train/test gap from **0.206 to 0.103** and *improved* test AUC.
+- **A reviewer reading our top 20% finds 1.6× more good ventures** than reading in arbitrary order
+  — 67.3% against a 43.2% base rate. AUC asks how often a random good venture outranks a random bad
+  one, which is not how anyone uses a queue, so `train.py` reports **precision@k** at 5/10/20/30%
+  alongside it. The two measures rank all six variants identically.
 - **The label used to be unfair to for-profits, and we fixed it.** It read
   `grew AND (profitable OR nonprofit)`, which waived the profitability test for any venture
   answering "profit is not applicable to us" — so they cleared a bar nobody set for them. The

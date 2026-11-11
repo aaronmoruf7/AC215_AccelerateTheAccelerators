@@ -9,7 +9,8 @@ workbook — 606 rows, one per variable, with the original survey wording.** Not
 the model expects these exact names and values.
 
 Which fields to ask for at all comes from the model's top-importance features
-(`docs/evidence/metrics.json`). Which to *exclude* is a deliberate product decision, recorded below.
+(`docs/evidence/metrics-form.json`, the shipped 25-feature model). Which to *exclude* is a
+deliberate product decision, recorded below.
 
 ---
 

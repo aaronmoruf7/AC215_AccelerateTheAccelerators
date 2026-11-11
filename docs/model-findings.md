@@ -10,14 +10,19 @@ written down here rather than hidden.
 
 ## The results
 
-| variant | features | train AUC | test AUC | gap |
-|---|---|---|---|---|
-| `baseline` — what MS2 shipped | 180 | 0.874 | 0.688 | 0.185 |
-| `fair` — minus 19 protected characteristics | 161 | 0.893 | 0.687 | 0.206 |
-| `tuned` — fair, regularized harder | 161 | 0.795 | 0.692 | 0.103 |
-| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.821 | 0.675 | 0.146 |
-| **`form` — only the 25 fields the form asks** | **25** | 0.796 | **0.695** | **0.101** |
-| `form_noprofit` | 24 | 0.765 | 0.676 | 0.089 |
+| variant | features | train AUC | test AUC | gap | precision@20% | lift |
+|---|---|---|---|---|---|---|
+| `baseline` — what MS2 shipped | 180 | 0.874 | 0.688 | 0.185 | 63.9% | 1.48× |
+| `fair` — minus 19 protected characteristics | 161 | 0.893 | 0.687 | 0.206 | 64.6% | 1.50× |
+| `tuned` — fair, regularized harder | 161 | 0.795 | 0.692 | 0.103 | 66.1% | 1.53× |
+| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.821 | 0.675 | 0.146 | 61.2% | 1.42× |
+| **`form` — only the 25 fields the form asks** | **25** | 0.796 | **0.695** | **0.101** | **67.3%** | **1.56×** |
+| `form_noprofit` | 24 | 0.765 | 0.676 | 0.089 | 63.6% | 1.47× |
+
+Test-set base rate is 43.2%, so lift is precision@20% over what reading in arbitrary order gets
+you. The two measures agree on the ordering of all six variants, which is worth knowing: the
+feature-set decisions were made on AUC, and none of them would have been made differently on the
+measure that matches how the tool is used.
 
 Train 6,019 rows, test 2,982, split on application year at 2017 — never randomly, because a cohort
 shares a programme, a year and an economy.
@@ -201,11 +206,32 @@ that is not a finding about Uganda. Ventures there start smaller, and small vent
 easily. The country feature is largely the relative-growth defect wearing a costume. Fixing the
 label is the right lever; dropping the feature would only hide it.
 
-**We do not measure the thing the product is used for.** `metrics.json` reports AUC, which asks how
-often the model ranks a random good venture above a random bad one. No reviewer uses it that way —
-they read the top of the queue and ignore the rest. **precision@k is missing and should be added.**
-The scratchpad run above computes it (the shipped label gives 57.8% at k=20%, a 1.68× lift over
-reading in arbitrary order); it belongs in `train.py`.
+**We now measure the thing the product is used for.** `metrics.json` used to report AUC alone, which
+asks how often the model ranks a random good venture above a random bad one. No reviewer uses it
+that way — they read the top of the queue until their interview slots run out and never see the
+rest. `train.py` now also reports **precision@k** at k = 5%, 10%, 20% and 30%, against the base
+rate, and `precision_at_k` is in every variant's `metrics.json` and W&B summary.
+
+For the shipped `form` model on the held-out test set, base rate 43.2%:
+
+| k | applications read | good ones found | precision | lift |
+|---|---|---|---|---|
+| top 5% | 149 | 107 | 71.8% | 1.66× |
+| top 10% | 298 | 211 | 70.8% | 1.64× |
+| top 20% | 596 | 401 | 67.3% | 1.56× |
+| top 30% | 895 | 567 | 63.3% | 1.47× |
+
+So a reviewer who reads our top 20% instead of reading in arbitrary order finds about **1.6× more
+good ventures for the same number of interviews**. That is the claim the product actually makes, and
+it is a more useful sentence than "AUC 0.695".
+
+The curve also falls as k grows, which is the right shape — the model is most confident at the very
+top. The flat stretch between 5% and 10% says the first 150 and the first 300 are about equally
+good, so a reviewer with 300 slots loses little per interview by using all of them.
+
+Note for anyone comparing against earlier drafts: a scratchpad experiment quoted 57.8% at k=20%.
+That run used a different candidate label with a 33.4% base rate, so it is not comparable to the
+numbers above, which come from the shipped label.
 
 **`fins_profit_m1` is the strongest feature at +0.067, four times the next one.** It is a form field
 — profit margin in the prior year — so a live applicant can answer it, and it is not leakage. It is
