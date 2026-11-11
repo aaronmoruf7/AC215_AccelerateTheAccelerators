@@ -398,9 +398,14 @@ word, not ours.
 ## 18. Clean up the repo structure
 
 Delete `src/mcp-service/`. Fix `docs/pipeline.md`'s Quick Start, which starts `postgres` and
-`chromadb` — neither is in `docker-compose.yml`. Keep `src/api-service/`, `src/ml-workflow/`,
-`src/model-deploy/`, `src/deployment/` and `src/frontend-app/`; the first four get filled this week
-and the last is MS4.
+`chromadb` — neither is in `docker-compose.yml`. Keep `src/api-service/`, `src/ml-workflow/` and
+`src/frontend-app/`.
+
+`src/model-deploy/` and `src/deployment/` were kept on the assumption they would be filled this
+week. They were not: deployment turned out to live in `scripts/deploy-api.sh` and the model is
+baked into the API image, so neither folder has a job. Both are deleted. The TF's words were
+"remove the empty folders", and keeping one on the promise of future content is how the deduction
+happens twice.
 
 **Why.** This is the MS2 deduction, −0.25 for structure and setup docs, and it is the only part of
 the feedback that cost points.

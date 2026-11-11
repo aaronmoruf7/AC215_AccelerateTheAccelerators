@@ -37,8 +37,8 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a deployment gate on test AUC. |
 | **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
-| **Lockfiles** | `uv.lock` for all five services. `.gitignore` had been silently ignoring them. |
-| **Removed** | `src/mcp-service/`, which held only a template README. |
+| **Lockfiles** | `uv.lock` for all six services. `.gitignore` had been silently ignoring them. |
+| **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so neither folder had a job. |
 
 **Yicheng’s MS3 backend/RAG scope — steps 11b and 16 — is implemented and verified.**
 The integration source is published on `yicheng/ms3-integration` in
@@ -53,12 +53,12 @@ caller can invoke the private API, the presentation and course submission remain
 separate handoff work. This scoped completion does not declare the whole team’s
 milestone complete or establish general interview/retrieval judgment quality.
 
-**Three findings worth reading before anything else**, all in
+**Four findings worth reading before anything else**, all in
 [`docs/model-findings.md`](docs/model-findings.md):
 
 - Excluding all **19 protected founder characteristics** — gender, age, country of birth, country
-  of residence — cost **0.003** test AUC. Fairness was close to free.
-- Regularizing took the train/test gap from **0.201 to 0.114** and *improved* test AUC.
+  of residence — cost **0.001** test AUC. Fairness was close to free.
+- Regularizing took the train/test gap from **0.206 to 0.103** and *improved* test AUC.
 - **The label used to be unfair to for-profits, and we fixed it.** It read
   `grew AND (profitable OR nonprofit)`, which waived the profitability test for any venture
   answering "profit is not applicable to us" — so they cleared a bar nobody set for them. The
@@ -70,6 +70,16 @@ milestone complete or establish general interview/retrieval judgment quality.
   Two things fell out of fixing it: 280 of those 725 ventures raised nothing and now fail a test
   they used to skip, and 566 rows answering "Unsure" were being scored as *failures* — 298 of
   which had grown. Missing evidence is not evidence, so those rows are dropped.
+- **Fixing that did not fix the ranking, and we know why.** `scripts/score-examples.py` scores
+  three worked ventures through the same bundle the API serves, and a $0-revenue nonprofit still
+  outranks a $320k venture with 19 staff. The remaining cause is the *other* half of the label:
+  growth is measured **relatively**, so doubling $1k counts the same as doubling $320k. Positive
+  rate falls from 50.5% at $1–1k revenue to 33.6% above $200k. Larger ventures fail our own
+  yardstick more often, and the model learns that faithfully — it is the definition, not a bug.
+  That also explains the country feature: US ventures are 24.6% positive against Uganda's 58.6%,
+  which is a statement about starting size, not about Uganda. **This is an open product question,
+  not an MS3 one**, and `docs/model-findings.md` records the candidate labels we tested — including
+  why a "raised $50k" bar scores a far better AUC and is nonetheless the wrong answer.
 
 ---
 
@@ -336,8 +346,10 @@ src/
   api-service/                  the application and ranking API
   interview-service/            the interview half: RAG corpus, question selection, grading
   frontend-app/                 mockups now; the React app is Milestone 4
-  model-deploy/                 Cloud Run deployment
-  deployment/                   infrastructure as code
+scripts/
+  deploy-api.sh                 deploy and redeploy the API on Cloud Run
+  push-images.sh                build and push the pipeline images
+  score-examples.py             score worked examples through the served bundle
 ```
 
 Each service has its own `Dockerfile`, `pyproject.toml` managed with `uv`, `uv.lock`, `README.md`
