@@ -2,7 +2,7 @@
 #
 #     docker compose up --build
 #
-# Two things start from this file. They are independent on purpose.
+# Three things start from this file. They are independent on purpose.
 #
 #   1. The ML pipeline — three batch containers that run in order and exit.
 #      Each one reads what the previous one wrote, through the shared ./data folder.

@@ -51,7 +51,7 @@ login, so wording is not guaranteed official). The last one is adapted to us.
 - A form of only numbers does not read like an application to a founder.
 - **The interview needs claims to test.** Its job is to assess fit against the rubric, and it picks
   each question from what the application leaves unresolved. If the founder never writes a sentence,
-  there is no claim to probe. The worked example in `interview-flow.md` — founder writes "we have
+  there is no claim to probe. The worked example — founder writes "we have
   paying customers and strong retention", the interview asks for the retention number, the founder
   answers "eleven of the fourteen renewed" — requires question 5 to exist.
 

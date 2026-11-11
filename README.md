@@ -38,7 +38,7 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
 | **Lockfiles** | `uv.lock` for all six services. `.gitignore` had been silently ignoring them. |
-| **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so neither folder had a job. |
+| **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so none of them had a job. |
 
 **Yicheng’s MS3 backend/RAG scope — steps 11b and 16 — is implemented and verified.**
 The integration source is published on `yicheng/ms3-integration` in
@@ -126,6 +126,44 @@ Compose picks the override up automatically and `.gitignore` keeps it out of the
 
 ---
 
+## Reproducing this without access to our project
+
+Worth stating plainly, because most of this repo cannot be run by someone outside the team and it
+should not look as though it can.
+
+The GALI External Data Release is **licensed research data**. It is not in git, and the bucket it
+lives in is private, so access is granted per Google account. Everything that starts from the raw
+file therefore needs a grant first.
+
+| | needs access to `ac215-aaron`? | |
+|---|---|---|
+| **The deployed API** | **No** | Public. `curl` it, or open `/docs` — see [How to reach the API](#how-to-reach-the-api) |
+| **The evidence of every run** | **No** | [`docs/evidence/`](docs/evidence/) — the Vertex pipeline run, the W&B runs, the Cloud Run deploy, the logs, the end-to-end request |
+| **The committed pipeline** | **No** | `cd src/ml-workflow && python pipeline.py` compiles `pipeline.yaml` offline, with no credentials |
+| **The tests** | **No** | `uv run pytest` in `src/api-service` (84 pass, 2 skip) and `src/interview-service` (796 pass, 4 skip) |
+| Fetching the data, training, building the API image | **Yes** | needs `objectViewer` on `gs://ac215-accelerator-data` |
+
+So a reviewer can exercise the running system, read the proof of every run, compile the pipeline and
+run the tests without us granting anything. **For the training half, ask us for bucket access** —
+`data-collector` exits with a message telling you which of the two is missing, a login or a grant.
+
+### The data is pinned by hash
+
+`gali.dvc` at the repo root records the md5 and size of the exact file every run in this repo
+trained on, with `gs://ac215-accelerator-data/dvc-store` as the DVC remote. A commit hash therefore
+identifies the data as well as the code. With bucket access:
+
+```bash
+uv tool install "dvc[gs]"
+dvc pull                                  # -> data/raw/GALI_External_DataRelease_2020.xlsx
+```
+
+That is the alternative to letting `data-collector` fetch it, and it is the one to use when you need
+the *same bytes* rather than whatever is currently in the bucket. Details, and how to repin after a
+new release, are in [`src/data-collector/README.md`](src/data-collector/README.md#data-versioning-dvc).
+
+---
+
 ## How to reproduce a training run
 
 Locally, all six variants with the comparison table at the end:
@@ -153,8 +191,8 @@ records a run locally that `wandb sync` uploads later.
 **On Vertex AI**, which is where retraining belongs — it does not need anyone's laptop awake:
 
 ```bash
+./scripts/push-images.sh                  # from the repo root: build both for linux/amd64, push
 cd src/model-training
-./scripts/push-images.sh                  # build both for linux/amd64, push to Artifact Registry
 python submit_vertex.py --variant form    # returns once submitted; the job outlives it
 ```
 
@@ -352,8 +390,28 @@ scripts/
   score-examples.py             score worked examples through the served bundle
 ```
 
-Each service has its own `Dockerfile`, `pyproject.toml` managed with `uv`, `uv.lock`, `README.md`
-and `tests/`.
+Every component has its own `README.md`, and every component that runs Python has its own
+`pyproject.toml` managed with `uv` and a committed `uv.lock`. The two gaps are deliberate:
+
+| component | Dockerfile | tests |
+|---|---|---|
+| `api-service` | ✅ | ✅ 84 pass, 2 skip |
+| `interview-service` | ✅ | ✅ 796 pass, 4 skip |
+| `data-collector` | ✅ | — (an empty `tests/` placeholder) |
+| `data-processor` | ✅ | — |
+| `model-training` | ✅ | — |
+| `ml-workflow` | — ships no image of its own | — |
+| `frontend-app` | — mock-ups only, built in MS4 | — |
+
+`ml-workflow` has no `Dockerfile` because it is a pipeline *definition*: it runs the
+`data-processor` and `model-training` images, so giving it a third image would only add something
+to keep in sync. `frontend-app` holds the mock-ups the Milestone 4 app is built to.
+
+Tests cover the two long-running services: the API — which is the Milestone 3 testing requirement —
+and the interview service. The batch steps are checked by their output instead: the pipeline's
+`evaluate` step is a gate, so a model that misses the AUC threshold is never deployed. `build_label`
+in `data-processor` is the gap worth closing next, because the label definition is the one piece of
+this system a silent change would not show up anywhere else.
 
 ## Configuration and secrets
 
