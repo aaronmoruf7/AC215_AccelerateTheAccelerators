@@ -31,6 +31,7 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
 | **Vertex AI training** | `src/model-training/submit_vertex.py` — the same container, run on Google's machines instead of a laptop. |
 | **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a deployment gate on test AUC. |
+| **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
 | **Lockfiles** | `uv.lock` for all five services. `.gitignore` had been silently ignoring them. |
 | **Removed** | `src/mcp-service/`, which held only a template README. |
@@ -157,7 +158,8 @@ Compiling is offline. Nothing runs until it is submitted.
 
 ## How to reach the API
 
-Base URL is `http://localhost:9000` locally, or the Cloud Run URL once deployed.
+Base URL is `http://localhost:9000` locally, or https://api-service-117015234674.us-east1.run.app
+on Cloud Run.
 
 | endpoint | who | what it does |
 |---|---|---|
@@ -179,13 +181,77 @@ curl -X POST localhost:9000/applications \
 curl "localhost:9000/applications?limit=20"
 ```
 
-A captured run is in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md).
+Captured runs: locally in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md),
+and against Cloud Run in [`docs/evidence/cloud-run-deploy.md`](docs/evidence/cloud-run-deploy.md).
 
 ---
 
 ## How the service is deployed
 
-Cloud Run, from an image in Artifact Registry.
+Cloud Run, from an image in Artifact Registry, with its data in Cloud SQL. One script does all of it:
+
+```bash
+./scripts/deploy-api.sh            # first time: creates whatever is missing, then builds, pushes, deploys
+./scripts/deploy-api.sh deploy     # after a retrain: rebuild, push, redeploy
+```
+
+**Live at https://api-service-117015234674.us-east1.run.app** — try
+[`/health`](https://api-service-117015234674.us-east1.run.app/health), or
+[`/docs`](https://api-service-117015234674.us-east1.run.app/docs) for the interactive documentation.
+
+| | |
+|---|---|
+| **Service** | Cloud Run `api-service`, region `us-east1`, project `ac215-aaron` |
+| **Image** | `us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:<UTC timestamp>`, also tagged `:latest`. Built for `linux/amd64`. |
+| **Database** | Cloud SQL `accelerator-db`: Postgres 17, `db-f1-micro`, `us-east1`. Database and user `interviewer`, shared with the interview service as it is locally. Reached through the unix socket Cloud Run mounts at `/cloudsql/ac215-aaron:us-east1:accelerator-db`, so there is no public IP allow-list to maintain. |
+| **Runs as** | `api-service@ac215-aaron.iam.gserviceaccount.com`, with `roles/cloudsql.client` and `secretmanager.secretAccessor` on one secret. Not the default compute account, not `roles/editor`, and nothing on the bucket: the model is inside the image. |
+| **`DATABASE_URL`** | Read from Secret Manager, secret `api-database-url`. The script generated the password and put it straight there; it has never been in a file or in this repo. It is also stored alone as `accelerator-db-password`, for when the interview service is deployed. |
+| **Access** | Public (`allUsers` has `roles/run.invoker`), so the teaching staff need no Google account. |
+| **Changed from Cloud Run's defaults** | `--memory=1Gi`, because scikit-learn, pandas and the model sit near the 512Mi default. `--max-instances=2`, because `db-f1-micro` allows about 25 connections, shared with the interview service. Everything else is default: 1 CPU, concurrency 80, minimum instances 0. |
+
+The deploy command the script runs:
+
+```bash
+gcloud run deploy api-service \
+  --image=us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:<tag> \
+  --region=us-east1 --project=ac215-aaron \
+  --service-account=api-service@ac215-aaron.iam.gserviceaccount.com \
+  --add-cloudsql-instances=ac215-aaron:us-east1:accelerator-db \
+  --set-secrets=DATABASE_URL=api-database-url:latest \
+  --memory=1Gi --max-instances=2
+```
+
+**Why Cloud SQL and not the SQLite default.** Cloud Run throws containers away and starts new ones
+whenever it likes. A SQLite file inside the container goes with it, and every submitted application
+disappears — it would demo fine and be broken. The check that catches this is to submit an
+application, restart the service, and list the queue again; it is in
+[`docs/evidence/cloud-run-deploy.md`](docs/evidence/cloud-run-deploy.md).
+
+**Redeploying after a retrain.** The model is baked into the image, so a new model means a new image
+and a new revision:
+
+```bash
+cd src/model-training
+DATA_DIR=$PWD/../../data/processed OUTPUT_DIR=$PWD/../../data/models uv run python train.py --variant form
+cd ../..
+./scripts/deploy-api.sh deploy
+```
+
+Every deploy is a new revision pinned to its own dated image, so rolling back the image rolls back the
+model with it:
+
+```bash
+gcloud run revisions list --service=api-service --region=us-east1 --project=ac215-aaron
+gcloud run services update-traffic api-service --to-revisions=<revision>=100 \
+  --region=us-east1 --project=ac215-aaron
+```
+
+**Who can run the script.** Anyone with `roles/editor` on the project can create everything it
+needs, but `roles/editor` cannot change IAM. The first time through, three grants — the service
+account's two roles and public access — need a project owner. The script checks which are already
+in place and prints the exact commands for whichever are not, rather than failing halfway.
+
+### Running the same image locally
 
 ```bash
 cd src/api-service

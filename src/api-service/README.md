@@ -46,6 +46,24 @@ MODEL_DIR=../../data/models MODEL_VARIANT=form \
 | `DATABASE_URL` | `sqlite:///./applications.db` | SQLite locally; Postgres in deployment |
 | `LOG_LEVEL` | `INFO` | |
 | `PORT` | `8080` | Cloud Run sets this; it is not ours to choose |
+| `PLATFORM` | this machine's | `build.sh` only. `linux/amd64` for Cloud Run |
+
+## Deployment
+
+On Cloud Run, with applications stored in Cloud SQL Postgres rather than the SQLite default — Cloud
+Run discards containers, and a SQLite file inside one goes with it. `DATABASE_URL` comes from Secret
+Manager in the Cloud SQL unix-socket form:
+
+```
+postgresql+psycopg://interviewer:<password>@/interviewer?host=/cloudsql/ac215-aaron:us-east1:accelerator-db
+```
+
+```bash
+./scripts/deploy-api.sh deploy        # from the repo root: rebuild, push, redeploy
+```
+
+The configuration, the service account, and how to roll back are in the root README under
+[How the service is deployed](../../README.md#how-the-service-is-deployed).
 
 ## Which model it serves, and why `form`
 
