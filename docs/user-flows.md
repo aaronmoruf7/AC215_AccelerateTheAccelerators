@@ -60,7 +60,7 @@ questions are about is what the rubric has to grade. Writing one is most of writ
 
 ### Structured fields
 
-Drawn from the model's top-importance features (`docs/evidence/metrics.json`), with the exact survey
+Drawn from the model's top-importance features (`docs/evidence/metrics-form.json`), with the exact survey
 wording available in the GALI workbook's **"Data Dictionary" sheet — 606 rows, one per variable,
 with the original question text.** Do not invent wording; the trained model expects these fields.
 
