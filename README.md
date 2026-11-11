@@ -126,6 +126,44 @@ Compose picks the override up automatically and `.gitignore` keeps it out of the
 
 ---
 
+## Reproducing this without access to our project
+
+Worth stating plainly, because most of this repo cannot be run by someone outside the team and it
+should not look as though it can.
+
+The GALI External Data Release is **licensed research data**. It is not in git, and the bucket it
+lives in is private, so access is granted per Google account. Everything that starts from the raw
+file therefore needs a grant first.
+
+| | needs access to `ac215-aaron`? | |
+|---|---|---|
+| **The deployed API** | **No** | Public. `curl` it, or open `/docs` — see [How to reach the API](#how-to-reach-the-api) |
+| **The evidence of every run** | **No** | [`docs/evidence/`](docs/evidence/) — the Vertex pipeline run, the W&B runs, the Cloud Run deploy, the logs, the end-to-end request |
+| **The committed pipeline** | **No** | `cd src/ml-workflow && python pipeline.py` compiles `pipeline.yaml` offline, with no credentials |
+| **The tests** | **No** | `uv run pytest` in `src/api-service` (84 pass, 2 skip) and `src/interview-service` (796 pass, 4 skip) |
+| Fetching the data, training, building the API image | **Yes** | needs `objectViewer` on `gs://ac215-accelerator-data` |
+
+So a reviewer can exercise the running system, read the proof of every run, compile the pipeline and
+run the tests without us granting anything. **For the training half, ask us for bucket access** —
+`data-collector` exits with a message telling you which of the two is missing, a login or a grant.
+
+### The data is pinned by hash
+
+`gali.dvc` at the repo root records the md5 and size of the exact file every run in this repo
+trained on, with `gs://ac215-accelerator-data/dvc-store` as the DVC remote. A commit hash therefore
+identifies the data as well as the code. With bucket access:
+
+```bash
+uv tool install "dvc[gs]"
+dvc pull                                  # -> data/raw/GALI_External_DataRelease_2020.xlsx
+```
+
+That is the alternative to letting `data-collector` fetch it, and it is the one to use when you need
+the *same bytes* rather than whatever is currently in the bucket. Details, and how to repin after a
+new release, are in [`src/data-collector/README.md`](src/data-collector/README.md#data-versioning-dvc).
+
+---
+
 ## How to reproduce a training run
 
 Locally, all six variants with the comparison table at the end:
@@ -357,9 +395,9 @@ Every component has its own `README.md`, and every component that runs Python ha
 
 | component | Dockerfile | tests |
 |---|---|---|
-| `api-service` | ✅ | ✅ |
-| `data-collector` | ✅ | ✅ |
-| `interview-service` | ✅ | ✅ |
+| `api-service` | ✅ | ✅ 84 pass, 2 skip |
+| `interview-service` | ✅ | ✅ 796 pass, 4 skip |
+| `data-collector` | ✅ | — (an empty `tests/` placeholder) |
 | `data-processor` | ✅ | — |
 | `model-training` | ✅ | — |
 | `ml-workflow` | — ships no image of its own | — |
@@ -369,9 +407,11 @@ Every component has its own `README.md`, and every component that runs Python ha
 `data-processor` and `model-training` images, so giving it a third image would only add something
 to keep in sync. `frontend-app` holds the mock-ups the Milestone 4 app is built to.
 
-Tests cover the API — the Milestone 3 testing requirement — plus the data collector and the
-interview service. The three without tests are batch steps, checked by their output instead: the
-pipeline's `evaluate` gate fails a model that misses the AUC threshold, so it is never deployed.
+Tests cover the two long-running services: the API — which is the Milestone 3 testing requirement —
+and the interview service. The batch steps are checked by their output instead: the pipeline's
+`evaluate` step is a gate, so a model that misses the AUC threshold is never deployed. `build_label`
+in `data-processor` is the gap worth closing next, because the label definition is the one piece of
+this system a silent change would not show up anywhere else.
 
 ## Configuration and secrets
 

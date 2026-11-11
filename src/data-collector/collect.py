@@ -14,6 +14,8 @@ import os
 import sys
 from pathlib import Path
 
+from google.api_core.exceptions import Forbidden, NotFound
+from google.auth.exceptions import DefaultCredentialsError
 from google.cloud import storage
 
 # ---------------------------------------------------------------- configuration
@@ -31,8 +33,45 @@ def main() -> int:
     if creds and not Path(creds).is_file():
         del os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
 
-    blob = storage.Client().bucket(GCS_BUCKET).blob(GCS_OBJECT)
-    blob.reload()  # fails loudly here if the object or our access is missing
+    # This is the first container `docker compose up` runs, so it is also the first
+    # thing anyone outside the team meets. Without credentials the Google library
+    # raises DefaultCredentialsError, and without bucket access it raises Forbidden
+    # -- both as tracebacks that say nothing about what to do. Someone reading one
+    # of those cannot tell a missing login from a missing grant from a broken repo,
+    # so say which it is and what fixes it. The exit code is unchanged: compose
+    # still stops here, because nothing downstream can run without the data.
+    try:
+        blob = storage.Client().bucket(GCS_BUCKET).blob(GCS_OBJECT)
+        blob.reload()
+    except DefaultCredentialsError:
+        print(
+            f"error: no Google credentials on this machine, so gs://{GCS_BUCKET} cannot be read.\n"
+            "       On a laptop:  gcloud auth application-default login\n"
+            "                     cp docker-compose.override.yml.example docker-compose.override.yml\n"
+            "       On a GCE VM:  credentials come from the metadata server; check the VM's\n"
+            "                     service account has objectViewer on the bucket.\n"
+            "       Note that `gcloud auth login` is NOT enough -- it does not write the file\n"
+            "       containers read. See docs/pipeline.md.",
+            file=sys.stderr,
+        )
+        return 1
+    except Forbidden:
+        print(
+            f"error: these credentials cannot read gs://{GCS_BUCKET}/{GCS_OBJECT}.\n"
+            "       The GALI release is licensed data in a private bucket, so access is granted\n"
+            "       per account. Ask the team for objectViewer on the bucket, or train from a\n"
+            "       local copy: see 'Reproducing this without access to our project' in README.md.",
+            file=sys.stderr,
+        )
+        return 1
+    except NotFound:
+        print(
+            f"error: gs://{GCS_BUCKET}/{GCS_OBJECT} does not exist.\n"
+            "       Override GCS_BUCKET or GCS_OBJECT if the release moved.",
+            file=sys.stderr,
+        )
+        return 1
+
     dest = OUTPUT_DIR / Path(GCS_OBJECT).name
 
     # Skip the download when an identical copy is already there. The bucket's

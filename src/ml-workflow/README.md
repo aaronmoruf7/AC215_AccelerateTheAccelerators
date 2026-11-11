@@ -27,6 +27,14 @@ Compiling and submitting are separate on purpose: `pipeline.yaml` is a descripti
 until it is submitted. The compiled file is committed, so the graded repo holds the exact pipeline
 that ran.
 
+**Recompile and commit `pipeline.yaml` whenever you change `pipeline.py`.** `evaluate` is a Python
+component, so its source — docstring included — is embedded in the compiled YAML. Editing the
+`.py` without recompiling leaves the two disagreeing with nothing to warn you:
+
+```bash
+python pipeline.py && git diff --stat pipeline.yaml   # empty diff means they agree
+```
+
 ## Parameters
 
 | parameter | default | notes |
