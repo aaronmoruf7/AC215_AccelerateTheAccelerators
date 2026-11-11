@@ -132,6 +132,16 @@
 .graph-passage > summary, .graph-lookup h4 { font-size: 13px; }
 .graph-canvas-footer { padding: 10px 16px; }
 
+/* Saved progress is informational. Only a recorded failure uses the error tone. */
+.session-error:not(.error) {
+  color: var(--ink);
+  background: #f1f3e9;
+  border-color: #d8ddcb;
+}
+.session-error .session-progress-stage { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.session-error #session-error-text { font-size: 13px; line-height: 1.6; }
+.session-error #session-progress-refresh { margin-top: 8px; font-size: 12px; line-height: 1.6; }
+
 @media (max-width: 1000px) {
   .graph-workspace { grid-template-columns: minmax(0, 1fr) 300px; }
   .graph-controls { gap: 8px; }

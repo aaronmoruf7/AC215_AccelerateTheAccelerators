@@ -109,3 +109,10 @@ def test_errors_are_sanitized_and_release_failure_is_not_success(preflight):
 def test_different_model_requires_separate_compatibility_review(preflight):
     result = preflight.run_preflight({**RUNTIME, "planner_model": "unreviewed-model"}, **options())
     assert not result["checks"]["documented_model_settings"]["passed"]
+
+
+def test_current_35_baseline_is_recognized_without_claiming_generation(preflight):
+    runtime = {**RUNTIME, "updater_model": "gemini-3.5-flash", "planner_model": "gemini-3.5-flash"}
+    result = preflight.run_preflight(runtime, **options())
+    assert result["checks"]["documented_model_settings"]["passed"]
+    assert result["generation_verified"] is False

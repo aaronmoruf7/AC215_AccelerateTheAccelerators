@@ -7,11 +7,16 @@ from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
 from interviewer.configuration import Configuration, Runtime
-from interviewer.google_provider import GoogleVertexProvider, _google_json_schema
+from interviewer.google_provider import (
+    GoogleVertexProvider,
+    _google_json_schema,
+    _safe_error_metadata,
+)
 from interviewer.models import PlanBundle, StatePatch, UpdateBundle
 from interviewer.ports import ProviderError
 from interviewer.providers import DemoProvider, create_provider
@@ -386,6 +391,8 @@ def test_google_failure_drops_arbitrary_error_attributes_and_accepts_numeric_htt
 def test_google_adc_client_uses_snapshot_project_timeout_and_retry_count(
     google_session, monkeypatch
 ):
+    # Preserve an older session's settings after defaults change.
+    google_session["runtime_snapshot"].update(timeout_seconds=90, max_retries=1)
     calls, options, closed = [], [], []
     client = fake_client(UpdateBundle(patch=StatePatch()), calls)
     client.close = lambda: closed.append(True)
@@ -422,7 +429,7 @@ def test_explicit_google_configuration_and_factory_keep_existing_defaults(
     later = Configuration().runtime
     assert later["updater_model"] == "new-gemini-model"
     assert snapshot["google_project_id"] == "test-course-project"
-    assert snapshot["updater_model"] == "gemini-3.8-flash"
+    assert snapshot["updater_model"] == "gemini-3.5-flash"
     assert isinstance(create_provider("live", snapshot), GoogleVertexProvider)
     assert isinstance(create_provider("demo", snapshot), DemoProvider)
     monkeypatch.delenv("INTERVIEWER_LLM_PROVIDER")
@@ -450,3 +457,113 @@ def test_google_request_schema_is_accepted_by_locked_optional_sdk(google_session
     validated = types.GenerateContentConfig.model_validate(calls[0]["config"])
     assert validated.thinking_config.include_thoughts is False
     assert validated.response_json_schema["$defs"]
+
+
+@pytest.mark.parametrize("error_type", [httpx.ReadTimeout, httpx.ConnectTimeout, TimeoutError])
+def test_timeout_guidance_and_elapsed_time_do_not_infer_attempts_or_credentials(
+    google_session, monkeypatch, error_type
+):
+    google_session["runtime_snapshot"].update(timeout_seconds=90, max_retries=1)
+    before = deepcopy(google_session)
+    ticks = iter([100.0, 278.0])
+    monkeypatch.setattr("interviewer.google_provider.time.monotonic", lambda: next(ticks))
+    calls = []
+
+    def fail(**kwargs):
+        calls.append(kwargs)
+        raise error_type("private applicant / bearer-secret")
+
+    provider = GoogleVertexProvider(
+        {"timeout_seconds": 180, "max_retries": 0},
+        SimpleNamespace(models=SimpleNamespace(generate_content=fail)),
+    )
+    with pytest.raises(ProviderError) as raised:
+        provider.initialize(google_session)
+    message = str(raised.value)
+    assert "timed out" in message and "configured timeout/retry limits" in message
+    assert "credentials" not in message and "bearer-secret" not in message
+    assert provider.last_call["provider_error_category"] == "timeout"
+    assert provider.last_call["provider_error_type"] == error_type.__name__
+    assert provider.last_call["configured_timeout_seconds"] == 90
+    assert provider.last_call["configured_max_retries"] == 1
+    assert provider.last_call["configured_max_sdk_attempts"] == 2
+    assert provider.last_call["transport_configuration_source"] == "injected_client"
+    assert provider.last_call["latency_seconds"] == 178
+    assert provider.last_call["error_diagnostics_version"] == "google_safe_errors_v2"
+    assert "actual_attempts" not in provider.last_call
+    assert "provider_error_code" not in provider.last_call
+    assert len(calls) == 1 and google_session == before
+
+
+def test_real_sdk_error_extracts_only_bounded_allowlisted_diagnostics():
+    errors = pytest.importorskip("google.genai.errors")
+    response = httpx.Response(429, headers={
+        "X-Request-Id": "request-12345678", "Retry-After": "45",
+        "Authorization": "Bearer private-secret", "X-Private": "private-secret",
+    }, text="private-secret raw body")
+    error = errors.ClientError(429, {"error": {
+        "status": "RESOURCE_EXHAUSTED", "message": "private-secret message",
+        "details": [
+            {"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "RATE_LIMIT_EXCEEDED",
+             "metadata": {"consumer": "private-secret", "quota_limit": "private-secret"}},
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "12.250s"},
+            {"@type": "type.googleapis.com/google.rpc.RequestInfo", "requestId": "alternate-12345678",
+             "servingData": "private-secret"},
+            {"@type": "type.googleapis.com/google.rpc.DebugInfo", "detail": "private-secret"},
+        ],
+    }}, response)
+    assert _safe_error_metadata(error) == {
+        "provider_error_type": "ClientError",
+        "provider_error_code": 429,
+        "provider_error_status": "RESOURCE_EXHAUSTED",
+        "provider_request_id": "request-12345678",
+        "provider_retry_after_seconds": 45.0,
+        "provider_error_reason": "RATE_LIMIT_EXCEEDED",
+        "provider_retry_delay_seconds": 12.25,
+        "provider_error_category": "quota_or_capacity",
+    }
+
+
+def test_error_diagnostics_drop_untrusted_values_and_never_read_response_body():
+    class NoBody:
+        status_code = 429
+        headers = {"x-request-id": "https://host/private-secret", "retry-after": "private-secret"}
+
+        @property
+        def text(self):
+            raise AssertionError("Must not read raw body")
+
+        def json(self):
+            raise AssertionError("Must not parse raw body")
+
+    error = RuntimeError("private-secret")
+    error.response = NoBody()
+    error.details = {"error": {"details": [
+        {"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "private-secret"},
+        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "999999999s"},
+        {"@type": "type.googleapis.com/google.rpc.RequestInfo", "requestId": "Bearer private-secret"},
+    ]}}
+    assert _safe_error_metadata(error) == {
+        "provider_error_type": "RuntimeError",
+        "provider_error_code": 429, "provider_error_category": "quota_or_capacity",
+    }
+
+
+@pytest.mark.parametrize("code,category,phrase", [
+    (429, "quota_or_capacity", "HTTP 429 alone does not distinguish"),
+    (504, "timeout", "timed out"),
+    (503, "service_unavailable", "service was unavailable"),
+    (403, "authentication_or_access", "credentials and model/project access"),
+])
+def test_http_guidance_preserves_uncertain_cause(google_session, code, category, phrase):
+    def fail(**_):
+        error = RuntimeError("private-secret")
+        error.code = code
+        raise error
+
+    provider = GoogleVertexProvider({}, SimpleNamespace(models=SimpleNamespace(generate_content=fail)))
+    with pytest.raises(ProviderError) as raised:
+        provider.initialize(google_session)
+    assert phrase in str(raised.value)
+    assert provider.last_call["provider_error_category"] == category
+    assert "private-secret" not in str(raised.value) + json.dumps(provider.last_call)

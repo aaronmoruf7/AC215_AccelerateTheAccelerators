@@ -1,0 +1,89 @@
+# Isolated synthetic HTTP/PostgreSQL/frozen-corpus verification, not deployment.
+# Use a distinct -p project name; never combine with the team's root Compose.
+services:
+  db:
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_USER: interviewer
+      POSTGRES_PASSWORD: ${MS3_POSTGRES_PASSWORD:?Set MS3_POSTGRES_PASSWORD to a fresh hexadecimal password}
+      POSTGRES_DB: interviewer
+    volumes:
+      - verification_database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U interviewer -d interviewer"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  interviewer:
+    image: ${MS3_INTERVIEW_IMAGE:-yicheng-interview-ms3:47b2dc7}
+    environment:
+      DATABASE_URL: postgresql://interviewer:${MS3_POSTGRES_PASSWORD:?Set MS3_POSTGRES_PASSWORD to a fresh hexadecimal password}@db:5432/interviewer
+      INTERVIEW_MODE: demo
+      INTERVIEWER_ORCHESTRATION: legacy
+      INTERVIEWER_DATA_DIR: /app/data
+      CORPUS_RELEASE_MANIFEST: /app/data/releases/ms2-local-v2.json
+      EMBEDDING_BACKEND: sentence_transformers
+      EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
+      EMBEDDING_REVISION: c9745ed1d9f207416be6d2e6f8de32d1f16199bf
+      SENTENCE_TRANSFORMERS_HOME: /cache/embeddings
+      HF_HOME: /cache/huggingface
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TOKENIZERS_PARALLELISM: "false"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      PORT: "8000"
+    # Explicitly bound PyTorch pools as well as the BLAS/OpenMP environment.
+    command:
+      - python
+      - -c
+      - "import torch, uvicorn; torch.set_num_threads(2); torch.set_num_interop_threads(2); uvicorn.run('interviewer.api:app', host='0.0.0.0', port=8000)"
+    volumes:
+      - type: bind
+        source: ${MS3_FROZEN_DATA_DIR:?Set MS3_FROZEN_DATA_DIR to the absolute frozen-data directory}
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+      - verification_embeddings:/cache
+    ports:
+      - "127.0.0.1:18081:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import json, urllib.request; h=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)); assert h['mode']=='demo' and h['storage']=='postgresql'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 180s
+      retries: 30
+
+  api:
+    image: ${MS3_API_IMAGE:-yicheng-api-ms3:preview}
+    environment:
+      DATABASE_URL: postgresql+psycopg://interviewer:${MS3_POSTGRES_PASSWORD:?Set MS3_POSTGRES_PASSWORD to a fresh hexadecimal password}@db:5432/interviewer
+      INTERVIEW_SERVICE_URL: http://interviewer:8000
+      INTERVIEW_AUTH_MODE: none
+      MODEL_DIR: /models
+      MODEL_VARIANT: form
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      interviewer:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import json, urllib.request; h=json.load(urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)); assert h['status']=='ok' and h['model_loaded'] is True"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  verification_database:
+  verification_embeddings:

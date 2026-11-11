@@ -282,6 +282,21 @@ def test_missing_assessment_is_contract_failure(case):
     assert len(issues) == 1 and issues[0]["kind"] == "contract"
 
 
+def test_absent_observation_repair_preserves_unexplored_option_and_gap(case):
+    obligations = case[1]["review_obligations"]
+    obligations[0]["asserted_coverage"] = "partial"
+    judgment = assessment(sufficiency="unavailable", ids=[])
+    before = deepcopy((obligations, judgment))
+    issues = compare_requirement_assessment(obligations, judgment)
+    assert len(issues) == 1 and issues[0]["kind"] == "judgment"
+    assert "unexplored for an unasked/unreported topic" in issues[0]["required_change"]
+    assert "attributed claim establishing absence" in issues[0]["required_change"]
+    assert judgment["requirements"][0]["remaining_gap"] in issues[0]["required_change"]
+    assert (obligations, judgment) == before
+    obligations[0]["asserted_coverage"] = "unexplored"
+    assert compare_requirement_assessment(obligations, judgment) == []
+
+
 def test_assessment_comparison_does_not_mutate_inputs(case):
     request = build_requirement_evidence_request(*case)
     result = assessment()

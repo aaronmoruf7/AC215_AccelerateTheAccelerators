@@ -43,6 +43,14 @@ CALL_FIELDS = {
     "investigation_context_version", "common_prompt", "reviewer_model_override",
     "request_content_characters", "research_adapter_version", "output_budget_source",
     "structural_rules_version",
+    "provider_error_type", "provider_error_category", "provider_error_code", "provider_error_status",
+    "provider_request_id", "provider_error_reason", "provider_retry_after_seconds",
+    "provider_retry_delay_seconds", "error_diagnostics_version", "configured_timeout_seconds",
+    "configured_max_retries", "configured_max_sdk_attempts", "transport_configuration_source",
+    "context_unshared_characters", "context_record_count", "context_record_encoding",
+    "reviewer_reasoning_effort_override",
+    "review_batch_index", "review_batch_count", "review_batch_obligation_count",
+    "review_total_obligation_count", "review_proposal_digest",
 }
 SECRET_KEY = re.compile(r"(?:api_key|secret|password|authorization|credentials?|private_key|access_token|refresh_token)", re.I)
 OMIT_KEYS = {"headers", "request_headers", "response_headers", "raw_response", "database_url", "cookie"}

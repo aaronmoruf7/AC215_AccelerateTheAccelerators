@@ -80,17 +80,20 @@ def test_exports_root_instructions_and_exact_browser_test_without_broadening_tes
     browser_test = "// Offline browser dimension test\nconst assert = require('node:assert/strict');\n"
     write(project, "AGENTS.md", instructions)
     write(project, "tests/view_dimensions_browser.cjs", browser_test)
+    write(project, "tests/ui_progress_browser.cjs", browser_test)
     write(project, "tests/private-browser-notes.cjs", "Not explicitly allowlisted")
     write(project, "data/AGENTS.md", "Runtime-adjacent notes must not be swept in")
     result = exporter.export_handoff(project, name="narrow-browser-export", headless=headless)
     tree = Path(result["directory"])
     assert (tree / "AGENTS.md").read_text() == instructions
     assert (tree / "tests/view_dimensions_browser.cjs").read_text() == browser_test
+    assert (tree / "tests/ui_progress_browser.cjs").read_text() == browser_test
     assert not (tree / "tests/private-browser-notes.cjs").exists()
     assert not (tree / "data/AGENTS.md").exists()
     with zipfile.ZipFile(result["archive"]) as archive:
         assert archive.read("narrow-browser-export/AGENTS.md").decode() == instructions
         assert archive.read("narrow-browser-export/tests/view_dimensions_browser.cjs").decode() == browser_test
+        assert archive.read("narrow-browser-export/tests/ui_progress_browser.cjs").decode() == browser_test
 
 
 @pytest.mark.parametrize("existing", ["directory", "archive"])

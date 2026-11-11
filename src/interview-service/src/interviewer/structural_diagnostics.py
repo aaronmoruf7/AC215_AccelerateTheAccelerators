@@ -15,7 +15,7 @@ from hashlib import sha256
 
 from .state import InvalidProposal
 
-STRUCTURAL_RULES_VERSION = "graph_structure_v1"
+STRUCTURAL_RULES_VERSION = "graph_structure_v2"
 MAX_DIAGNOSTIC_ISSUES = 24
 MAX_DIAGNOSTIC_CHARACTERS = 12000
 PARKING_REASONS = (
@@ -36,6 +36,7 @@ def graph_writer_rules() -> dict:
             "definition": "All contract fields except contract_version, and all information_requirements fields except coverage and linked_claim_ids. Requirement IDs and ordering are part of the definition.",
             "changed_definition": "For an existing target, increment contract_version by exactly one and supply nonblank target.change_reason. accepted_uncertainty and reopening_triggers are definition fields.",
             "unchanged_definition": "Keep the same contract_version. Coverage/linked_claim_ids updates alone do not justify a version increment.",
+            "evidence_absence": "Assessor sufficiency unavailable may mean the source contains no requested observation. It does not require coverage unavailable: an unasked/unreported topic may stay unexplored. Coverage unavailable requires an attributed claim of absence, inability or decline; do not invent a claim to fill silence. Captured/unavailable coverage requires linked_claim_ids.",
         },
         "target_disposition": {
             "active": "disposition_reason may explain the material gap in prose.",

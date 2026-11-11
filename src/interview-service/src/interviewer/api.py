@@ -5,14 +5,21 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, FastAPI, Query, Request
+from fastapi import APIRouter, FastAPI, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from .controller import InterviewController
-from .models import AnswerRequest, CreateSession, RevisionRequest
+from .models import AnswerRequest, CreateSession, ReserveSession, RevisionRequest
 from .storage import StorageConflict
+
+
+class QuestionMapRequest(BaseModel):
+    application: str = Field(min_length=30, max_length=30000)
+    team_context: str = Field(default="", max_length=10000)
+    profile_name: str = Field(default="", max_length=200)
 
 
 class InterviewRoute(APIRoute):
@@ -74,6 +81,35 @@ def create_router(controller: InterviewController | None = None) -> APIRouter:
     def resolve(request: Request) -> InterviewController:
         return controller if controller is not None else request.app.state.controller
 
+    def question_maps(request: Request):
+        # This optional draft service has its own records and never changes an
+        # interview's pinned runtime, accepted evidence, or review contract.
+        from .paths import data_root
+        from .question_map import QuestionMapService
+
+        service = getattr(request.app.state, "question_map_service", None)
+        if service is None:
+            ctl = resolve(request)
+            directory = getattr(ctl.retrieval, "data_dir", None) or data_root(root=ctl.config.root)
+            service = QuestionMapService(ctl.config.runtime, Path(directory) / "runtime/question-maps")
+            request.app.state.question_map_service = service
+        return service
+
+    @router.post("/question-maps", status_code=201)
+    def create_question_map(body: QuestionMapRequest, request: Request):
+        ctl = resolve(request)
+        if ctl.mode != "live" or ctl.config.runtime.get("provider") != "google_vertex":
+            return JSONResponse(status_code=409, content={"detail":
+                "Question maps require live Vertex Gemini mode. No model request was made."})
+        return question_maps(request).create(**body.model_dump())
+
+    @router.get("/question-maps/{map_id}")
+    def get_question_map(map_id: str, request: Request):
+        try:
+            return question_maps(request).get(map_id)
+        except (KeyError, FileNotFoundError):
+            return JSONResponse(status_code=404, content={"detail": "Question map not found"})
+
     @router.get("/health")
     def health(request: Request):
         ctl = resolve(request)
@@ -88,9 +124,23 @@ def create_router(controller: InterviewController | None = None) -> APIRouter:
     def create(body: CreateSession, request: Request, defer_prepare: bool = False):
         return resolve(request).create(body, defer_prepare=defer_prepare)
 
+    @router.post("/session-reservations", status_code=201)
+    def reserve(body: ReserveSession, request: Request, response: Response):
+        state, created = resolve(request).reserve(body)
+        response.status_code = 201 if created else 200
+        return state
+
     @router.get("/sessions/{session_id}")
     def get(session_id: str, request: Request):
         return resolve(request).get(session_id)
+
+    @router.post("/sessions/{session_id}/prepare")
+    def prepare(session_id: str, body: RevisionRequest, request: Request):
+        return resolve(request).prepare(session_id, body.expected_revision)
+
+    @router.get("/sessions/{session_id}/report")
+    def report(session_id: str, request: Request):
+        return resolve(request).get_report(session_id)
 
     @router.post("/sessions/{session_id}/start")
     def start(session_id: str, body: RevisionRequest, request: Request):
@@ -203,6 +253,10 @@ def create_app(
         @app.get("/", include_in_schema=False)
         def index():
             return FileResponse(static / "index.html")
+
+        @app.get("/question-map", include_in_schema=False)
+        def question_map_page():
+            return FileResponse(static / "question-map.html")
 
     return app
 

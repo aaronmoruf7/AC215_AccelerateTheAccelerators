@@ -1,10 +1,10 @@
 runtime_id: google_vertex_baseline
-version: 1.1.2
+version: 1.1.5
 provider: google_vertex
 endpoint: google_vertex_ai
-updater_model: gemini-3.8-flash
-planner_model: gemini-3.8-flash
-summarizer_model: gemini-3.8-flash
+updater_model: gemini-3.5-flash
+planner_model: gemini-3.5-flash
+summarizer_model: gemini-3.5-flash
 reasoning_effort: medium
 supported_reasoning_efforts: [low, medium, high]
 google_project_id: null
@@ -15,11 +15,20 @@ include_thoughts: false
 # 14,000-token refinement exhausted it before completing the structured result.
 max_output_tokens: 24000
 research_max_output_tokens: 14000
-timeout_seconds: 90
-max_retries: 1
+# A completed review was observed at 100.6 seconds. Give one request a longer
+# deadline instead of two implicit 90-second attempts. Explicit retry resumes
+# the saved stage; these settings do not migrate existing session snapshots.
+timeout_seconds: 180
+max_retries: 0
 decision_experiment_mode: 'off'
 investigation_review_contract: consequential_v1
 investigation_requirement_assessment: true
+# Each batch is a saved/counted medium-effort call. Acceptance still requires
+# every obligation; an error resumes the incomplete batch, not the whole review.
+investigation_review_batch_size: 12
+# Skip only the redundant strategy/review choosing the already-required initial
+# refinement. The model still writes and reviews the graph; budgets are unchanged.
+investigation_direct_initial_refinement: true
 provider_failure_policy: visible_error_and_retry_successful_stages_only
-reviewed_at: '2026-10-19'
-model_basis: Official model page lists structured outputs and LOW/MEDIUM/HIGH thinking support. Local calls through ac215-aaron verified initialization, answer updates and planning on 2026-10-19. Execution checks do not validate semantic judgment or GCP hosting; see docs/verification.md.
+reviewed_at: '2026-10-23'
+model_basis: Explicit 3.5 Flash baseline used by the recorded investigation runs and the successful 23 October proposal-map request. Repeated 3.8 Flash review/repair timeouts motivated this new-session selection. It is not an automatic fallback or a claim of complete live integration or judgment quality; see docs/verification.md.

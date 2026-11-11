@@ -17,6 +17,13 @@ from .requirement_evidence import (
     reuse_requirement_assessment,
     validate_requirement_assessment,
 )
+from .review_batching import (
+    aggregate_rejection,
+    aggregate_reviews,
+    batch_obligations,
+    batch_scope,
+    create_review_batches,
+)
 from .state import InvalidProposal, apply_bundle, new_id, validate_candidate
 from .structural_diagnostics import StructuralPreflightError, diagnose_graph_structure
 
@@ -25,6 +32,29 @@ GRAPH_FIELDS = (
     "context_graph", "investigation_graph", "transitions",
 )
 LOOKUP_ACTIONS = {"retrieve_program", "retrieve_domain", "retrieve_venture"}
+
+
+def should_direct_initial_refinement(s: dict) -> bool:
+    """Route a mandated initial-context transition, never a semantic decision."""
+    runtime, inv = s.get("runtime_snapshot", {}), s.get("investigation") or {}
+    budget, limits = inv.get("budget", {}), inv.get("limits", {})
+    if (not runtime.get("investigation_direct_initial_refinement", False)
+            or not runtime.get("investigation_require_initial_context", False)
+            or s.get("started_at") is not None or inv.get("cycle") != 0
+            or inv.get("direct_initial_refinement_routed", False)
+            or not inv.get("context_pending")
+            or any(budget.get(key, 0) < 1 for key in ("research", "retrieval", "guidance"))
+            or budget.get("refinements", 0) >= limits.get("refinements", 0)
+            or budget.get("calls", 0) >= limits.get("calls", 0)):
+        return False
+    # Empty attempts and applicant-private text do not manufacture a public
+    # context refinement. Previously accepted context is not new evidence.
+    return any(
+        chunk.get("scope") in {"program_guidance", "shared_knowledge"}
+        and chunk.get("chunk_id") and isinstance(chunk.get("text"), str) and chunk["text"].strip()
+        for lookup in s.get("lookups", [])[inv.get("context_lookup_start", 0):]
+        for chunk in lookup.get("chunks", [])
+    )
 
 
 def initial_investigation(runtime):
@@ -262,6 +292,19 @@ class InvestigationEngine:
         if pending:
             s["model_calls"][pending["call_index"]]["proposal_status"] = "rejected"
         inv["review_feedback"] = deepcopy(feedback)
+        if pending and pending.get("review_batches"):
+            # Schema-bounded aggregate issues are a display summary. Every
+            # distinct raw batch objection must still reach proposal repair.
+            known = {digest(issue) for issue in feedback.get("issues", [])}
+            additional = []
+            for attempt in pending["review_batches"]["attempts"]:
+                for issue in attempt["review"].get("issues", []):
+                    key = digest(issue)
+                    if key not in known:
+                        additional.append(deepcopy(issue))
+                        known.add(key)
+            if additional:
+                inv["review_feedback"]["additional_issues"] = additional
         if inv["repairs"] >= inv["limits"]["repairs"]:
             self.save(s, "investigate_blocked")
             raise InvalidProposal("Evidence/structure review still requires changes after bounded repairs. Accepted graph is preserved; inspect the review or finish with gaps.")
@@ -275,15 +318,28 @@ class InvestigationEngine:
             review_input["review_obligations"] = deepcopy(pending["review_obligations"])
         if "requirement_assessment" in pending:
             review_input["requirement_assessment"] = deepcopy(pending["requirement_assessment"])
+        size = s["runtime_snapshot"].get("investigation_review_batch_size", 0)
+        batched = size > 0 and s["runtime_snapshot"].get("investigation_review_contract") == "consequential_v1"
+        if batched:
+            try:
+                if "review_batches" not in pending:
+                    pending["review_batches"] = create_review_batches(pending, size)
+                plan = pending["review_batches"]
+                review_input["review_obligations"] = batch_obligations(pending, plan["active_index"])
+                review_input["review_scope"] = batch_scope(pending, plan["active_index"])
+            except (KeyError, ValueError) as exc:
+                raise InvalidProposal("Saved review batch plan is inconsistent; no model request was made") from exc
         value = self.call(s, "review", None, review_input).model_dump()
         pending["review"] = value
         pending["review_call_index"] = len(s["model_calls"]) - 1
+        if batched:
+            plan["attempts"].append({"batch_index": plan["active_index"], "review": deepcopy(value),
+                                     "call_index": pending["review_call_index"],
+                                     "status": "awaiting_validation", "validation_issues": []})
         self.save(s, "investigate_review_validate")
 
-    def validate_review(self, s):
-        """A reviewer cannot invent a citation to make its verdict look grounded."""
-        inv, pending = s["investigation"], s["investigation"]["pending"]
-        value = deepcopy(pending["review"])
+    def _review_findings(self, s, pending, value, obligations):
+        """The same reference, completeness and sufficiency gates at both scopes."""
         record_ids = {"strategy", pending["kind"]}
         def collect(value):
             if isinstance(value, dict):
@@ -306,12 +362,96 @@ class InvestigationEngine:
                or not set(support["evidence_ids"]) <= evidence_ids]
         check_errors = []
         if s["runtime_snapshot"].get("investigation_review_contract") == "consequential_v1":
-            check_errors = validate_review_checks(pending.get("review_obligations", []), value, evidence_ids)
+            check_errors = validate_review_checks(obligations, value, evidence_ids)
         if "requirement_assessment" in pending:
-            check_errors.extend(compare_requirement_assessment(pending.get("review_obligations", []),
-                                                              pending["requirement_assessment"]))
+            check_errors.extend(compare_requirement_assessment(obligations, pending["requirement_assessment"]))
+        return bad, check_errors
+
+    def _validate_review_batch(self, s):
+        """Return True when another batch/repair checkpoint owns the next step."""
+        inv, pending = s["investigation"], s["investigation"]["pending"]
+        plan = pending["review_batches"]
+        try:
+            obligations = batch_obligations(pending, plan["active_index"])
+            attempt = plan["attempts"][-1]
+            if (attempt["batch_index"] != plan["active_index"]
+                    or attempt["call_index"] != pending["review_call_index"]
+                    or attempt["review"] != pending["review"]
+                    or attempt["status"] != "awaiting_validation"
+                    or len(plan["results"]) != plan["active_index"]):
+                raise ValueError("Inconsistent saved batch response")
+        except (KeyError, IndexError, ValueError) as exc:
+            raise InvalidProposal("Saved review batch response is inconsistent; accepted state preserved") from exc
+        value = deepcopy(attempt["review"])
+        bad, errors = self._review_findings(s, pending, value, obligations)
+        contracts = [x for x in errors if x.get("kind", "contract") == "contract"]
+        judgments = [x for x in errors if x.get("kind") == "judgment"]
+        attempt["validation_issues"] = deepcopy(errors)
+        attempt["invalid_supports"] = deepcopy(bad)
+        if bad or contracts:
+            attempt["status"] = "rejected"
+            s["model_calls"][attempt["call_index"]]["proposal_status"] = "rejected"
+            self.event(s, "review_batch", {"proposal_kind": pending["kind"],
+                                          "scope": batch_scope(pending, plan["active_index"]),
+                                          **deepcopy(attempt)})
+            if judgments or value["verdict"] == "revise":
+                # Preserve a substantive objection even when the response is
+                # incomplete. The unchanged full gate routes proposal repair;
+                # it cannot accept an incomplete collection of checks.
+                plan["aborted"] = True
+                pending["review"] = aggregate_rejection(pending, value, judgments)
+                self.save(s, "investigate_review_validate")
+                return False
+            feedback = {"verdict": "revise", "summary": "Consequential review incomplete",
+                        "issues": [{"record_id": x["record_id"],
+                                    "issue": "Review references unknown records or evidence IDs",
+                                    "required_change": "Use actual reviewed records and supplied evidence IDs."} for x in bad]}
+            feedback["issues"].extend({k: x.get(k) for k in ("record_id", "issue", "required_change")} for x in contracts)
+            self.event(s, "review", {"proposal_kind": pending["kind"], "reviewer": "consequential_validator",
+                                     "review_batch_index": plan["active_index"], **feedback})
+            inv["review_feedback"] = feedback
+            if inv.get("review_repairs", 0) >= inv["limits"]["repairs"]:
+                self.save(s, "investigate_blocked")
+                raise InvalidProposal("Review completeness/citation repair budget exhausted; accepted state preserved")
+            inv["review_repairs"] = inv.get("review_repairs", 0) + 1
+            self.save(s, "investigate_review")
+            return True
+        attempt["status"] = "validated"
+        s["model_calls"][attempt["call_index"]]["proposal_status"] = "accepted"
+        plan["results"].append({"batch_index": plan["active_index"], "review": value,
+                                "call_index": attempt["call_index"]})
+        self.event(s, "review_batch", {"proposal_kind": pending["kind"],
+                                      "scope": batch_scope(pending, plan["active_index"]), **deepcopy(attempt)})
+        plan["active_index"] += 1
+        inv["review_feedback"] = None
+        if plan["active_index"] < len(plan["obligation_groups"]):
+            self.save(s, "investigate_review")
+            return True
+        try:
+            pending["review"] = aggregate_reviews(pending)
+        except (KeyError, ValueError) as exc:
+            raise InvalidProposal("Incomplete saved review aggregate; accepted state preserved") from exc
+        plan["complete"] = True
+        # Separate durable aggregate checkpoint: an interruption cannot require
+        # repeating the last paid batch or lose a previous negative judgment.
+        self.save(s, "investigate_review_validate")
+        return False
+
+    def validate_review(self, s):
+        """A reviewer cannot invent a citation to make its verdict look grounded."""
+        inv, pending = s["investigation"], s["investigation"]["pending"]
+        if (pending.get("review_batches") and not pending["review_batches"]["complete"]
+                and not pending["review_batches"].get("aborted")):
+            if self._validate_review_batch(s):
+                return
+        value = deepcopy(pending["review"])
+        bad, check_errors = self._review_findings(s, pending, value, pending.get("review_obligations", []))
         contract_errors = [x for x in check_errors if x.get("kind", "contract") == "contract"]
         judgment_errors = [x for x in check_errors if x.get("kind") == "judgment"]
+        if pending.get("review_batches", {}).get("aborted"):
+            # Explicit semantic issues survive even if missing/invalid checks
+            # prevented a complete aggregate. This path can only reject.
+            judgment_errors.extend({"kind": "judgment", **deepcopy(issue)} for issue in value["issues"])
         # A known substantive objection must not be lost just because another
         # check is incomplete. Repair the proposal, preserving both diagnostics.
         if (bad or contract_errors) and not judgment_errors:
@@ -343,10 +483,12 @@ class InvestigationEngine:
                                         "issue": "Review also contained invalid support references.",
                                         "required_change": "Preserve valid substantive objections; re-review the revised proposal with valid references."})
             pending["review"] = deepcopy(value)
-        s["model_calls"][pending["review_call_index"]]["proposal_status"] = "accepted"
+        if not pending.get("review_batches", {}).get("aborted"):
+            s["model_calls"][pending["review_call_index"]]["proposal_status"] = "accepted"
         self.event(s, "review", {"proposal_kind": pending["kind"], **value,
                                 "requirement_assessment": deepcopy(pending.get("requirement_assessment")),
-                                "obligations": deepcopy(pending.get("review_obligations", []))})
+                                "obligations": deepcopy(pending.get("review_obligations", [])),
+                                **({"review_batches": deepcopy(pending["review_batches"])} if pending.get("review_batches") else {})})
         self.save(s, "investigate_accept" if value["verdict"] == "accept" else "investigate_repair")
 
     def next_proposal(self, s, kind):
@@ -354,6 +496,24 @@ class InvestigationEngine:
         inv["proposal_kind"], inv["pending"], inv["review_feedback"], inv["repairs"] = kind, None, None, 0
         inv["review_repairs"] = 0
         self.save(s, "investigate_propose")
+
+    def _after_context(self, s):
+        """Save an explicit controller-required route or return strategy control."""
+        if should_direct_initial_refinement(s):
+            inv = s["investigation"]
+            inv["budget"]["refinements"] += 1
+            inv["direct_initial_refinement_routed"] = True
+            inv["allowed_actions"] = ["refine"]
+            self.event(s, "required_transition", {
+                "source": "controller", "action": "refine",
+                "rule": "initial_public_context_requires_reviewed_refinement",
+                "reason": "The required initial research attempt and public corpus lookup are recorded, with new public context awaiting refinement. Route directly to model-written refinement; all structural, evidence and review gates remain required.",
+            })
+            # Reservation, routing marker and next stage share one saved
+            # checkpoint. Resuming cannot reserve this refinement again.
+            self.next_proposal(s, "refine")
+        else:
+            self.next_proposal(s, "strategy")
 
     def accept(self, s):
         inv, pending = s["investigation"], s["investigation"]["pending"]
@@ -396,7 +556,7 @@ class InvestigationEngine:
             inv["context_pending"] = bool(passages) or inv["context_pending"]
             self.event(s, "retrieval", {"query": action["query"], "route": kind, "chunk_ids": [p["chunk_id"] for p in passages],
                                         "result": "Context retrieved; relevance still needs model review" if passages else "No matching context"})
-            self.next_proposal(s, "strategy")
+            self._after_context(s)
         elif kind == "refine":
             inv["budget"]["refinements"] += 1
             self.next_proposal(s, "refine")
@@ -468,7 +628,7 @@ class InvestigationEngine:
         inv["pending_research"] = None
         self.event(s, "research", {"research_id": result["research_id"], "query": result["query"],
                                     "grounding_status": result["grounding_status"], "passage_count": len(passages)})
-        self.next_proposal(s, "strategy")
+        self._after_context(s)
 
     def resume(self, s):
         if s["recovery_stage"] in {"initialize", "update"}:

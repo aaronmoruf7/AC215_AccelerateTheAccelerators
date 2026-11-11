@@ -23,6 +23,7 @@ flowchart TD
     STRATEGY --> CHECK[Review action and check budgets]
     CHECK -->|local RAG or Google Search| CONTEXT[Save source-linked context]
     CONTEXT --> STRATEGY
+    CONTEXT -->|required initial context complete, opt-in| WRITE
     CHECK -->|refine graph| WRITE
     CHECK -->|ask| QUESTION[Release reviewed question]
     QUESTION --> INPUT
@@ -37,6 +38,16 @@ provides Google Search grounding. Local RAG continues through `RetrievalService`
 A research result must pass a reviewed refinement before another question is
 released. Gemini chooses the strategy and wording; code checks feasibility and
 evidence contracts, rather than ranking the model's candidates.
+
+One optional routing rule belongs to the controller: runtime 1.1.5 Google
+sessions pin `investigation_direct_initial_refinement: true`. After the mandated
+initial research attempt and public corpus lookup are recorded and public context awaits review, the engine
+reserves one refinement and records a controller `required_transition`, skipping
+only the redundant strategy/review that would choose that refinement. The model
+still writes and reviews the graph before choosing a question. The shared
+`should_direct_initial_refinement` predicate covers either collection order;
+older pins, later cycles and exhausted budgets keep the existing path. This
+changes orchestration cost, not evidence sufficiency or the 24-call per-cycle budget.
 
 There is no fixed two-call cost per answer in this engine. Assessment, review,
 strategy, research and bounded repairs each contribute calls and latency. Every

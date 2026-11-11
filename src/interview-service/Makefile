@@ -4,10 +4,12 @@ HANDOFF_ARGS ?=
 RELEASE_ID ?= ms2-local-v2
 RELEASE ?= data/releases/$(RELEASE_ID).json
 DEMO_OUT ?= evidence/local-stage-v2
+LABELS ?= config/rag_evaluation.yaml
+RAG_EVAL_OUT ?= evidence/ms3-rag-evaluation
 # Local development commands always use this checkout, even before editable install.
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 
-.PHONY: setup demo demo-semantic demo-pinned api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo corpus-checks contrast-demo local-stage
+.PHONY: setup demo demo-semantic demo-pinned question-map api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo rag-evaluate corpus-checks contrast-demo local-stage
 setup:
 	$(UV) sync --frozen
 demo:
@@ -18,6 +20,8 @@ demo-pinned:
 	CORPUS_RELEASE_MANIFEST=$(RELEASE) INTERVIEW_MODE=demo EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
 api:
 	$(UV) run --frozen uvicorn interviewer.api:create_headless_app --factory --host 127.0.0.1 --port $(PORT)
+question-map:
+	INTERVIEW_MODE=live INTERVIEWER_LLM_PROVIDER=google_vertex GEMINI_MODEL=$${GEMINI_MODEL:-gemini-3.5-flash} EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra google --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
 test:
 	$(UV) run --frozen pytest -q
 lint:
@@ -34,6 +38,9 @@ verify-release:
 	$(UV) run --frozen python -m interviewer.corpus_release verify --release $(RELEASE)
 rag-demo:
 	SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/rag_demo.py --release $(RELEASE) --database-url sqlite:///data/runtime/rag-demo.sqlite --output evidence/rag_demo.json
+# Refuses an existing output directory; set RAG_EVAL_OUT for each additional run.
+rag-evaluate:
+	UV_OFFLINE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/rag_evaluation.py --release "$(RELEASE)" --labels "$(LABELS)" --output-dir "$(RAG_EVAL_OUT)"
 corpus-checks:
 	SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra embeddings python scripts/corpus_checks.py --release $(RELEASE) --output evidence/corpus-checks-$(RELEASE_ID).json
 contrast-demo:

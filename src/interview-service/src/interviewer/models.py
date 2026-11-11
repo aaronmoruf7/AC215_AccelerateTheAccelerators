@@ -264,6 +264,13 @@ class CreateSession(Record):
     clock_mode: Literal["elapsed_target", "untimed"] = "elapsed_target"
 
 
+class ReserveSession(CreateSession):
+    idempotency_key: str = Field(
+        min_length=8, max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9:._/-]*$",
+        description="Stable gateway-owned key, such as application:<UUID>; never reuse for changed input.",
+    )
+
+
 class RevisionRequest(Record):
     expected_revision: int = Field(ge=0)
 

@@ -6,6 +6,8 @@ or research call occurs here, and no model thought parts are requested or saved.
 """
 
 import json
+import re
+from collections import Counter
 from copy import deepcopy
 
 from .consequential_review import build_review_obligations
@@ -13,7 +15,10 @@ from .google_provider import GoogleVertexProvider
 from .investigation_models import EvidenceReview, LegacyEvidenceReview, StrategyDecision
 from .models import PlanBundle
 from .ports import ProviderError
+from .provider_context import request_context
 from .requirement_evidence import RequirementEvidenceAssessment, build_requirement_evidence_request
+from .review_feedback import project_review_feedback, review_field_contract
+from .state import ENTITY_KEYS, REFERENCE_KEYS
 from .structural_diagnostics import STRUCTURAL_RULES_VERSION, graph_writer_rules
 
 OPERATIONS = {"initialize", "update", "refine", "strategy", "review", "assess_requirements"}
@@ -24,7 +29,7 @@ MAX_SAVED_PASSAGES = 18
 MAX_KNOWLEDGE_NEEDS = 6
 MAX_EVIDENCE_PASSAGES = 64
 MAX_EVIDENCE_CHARACTERS = 96000
-INVESTIGATION_CONTEXT_VERSION = "consequential_evidence_v5"
+INVESTIGATION_CONTEXT_VERSION = "consequential_evidence_v7"
 STATE_FIELDS = (
     "session_id",
     "revision",
@@ -68,17 +73,19 @@ def _proposal_view(value: dict | None, *, include_preview=True) -> dict | None:
         result["review_obligations"] = deepcopy(value["review_obligations"])
     if "requirement_assessment" in value:
         result["requirement_assessment"] = deepcopy(value["requirement_assessment"])
+    if "review_scope" in value:
+        result["review_scope"] = deepcopy(value["review_scope"])
     return result
 
 
 def _review_feedback(value):
     if not isinstance(value, dict):
         return None
-    return {
+    return project_review_feedback({
         key: deepcopy(value[key])
-        for key in ("verdict", "summary", "issues", "supports", "stage", "message")
+        for key in ("verdict", "summary", "issues", "additional_issues", "supports", "stage", "message")
         if key in value
-    }
+    })
 
 
 def _deduplicate_review_claims(proposal: dict) -> list[dict]:
@@ -98,6 +105,155 @@ def _deduplicate_review_claims(proposal: dict) -> list[dict]:
             claims[identity] = deepcopy(claim)
             obligation["evidence_ids"].append(identity)
     return list(claims.values())
+
+
+def _repair_reference_map(session: dict, pending: dict) -> dict[str, str]:
+    """Invert only a proven original→canonical bundle remap, never label-match.
+
+    The quarantined canonical IDs are not accepted entities. A repair must use
+    its original temporary namespace while retaining already accepted IDs.
+    """
+    original, canonical = pending.get("bundle"), pending.get("accepted")
+    if not isinstance(original, dict) or not isinstance(canonical, dict):
+        return {}
+    forward = {}
+
+    def pair(left, right):
+        if isinstance(left, dict) and isinstance(right, dict) and left.keys() == right.keys():
+            for key, value in left.items():
+                other = right[key]
+                if key in ENTITY_KEYS and isinstance(value, str) and value.startswith("new:"):
+                    if not isinstance(other, str) or other.startswith("new:"):
+                        raise ValueError
+                    if value in forward and forward[value] != other:
+                        raise ValueError
+                    forward[value] = other
+                pair(value, other)
+        elif isinstance(left, list) and isinstance(right, list) and len(left) == len(right):
+            for value, other in zip(left, right, strict=True):
+                pair(value, other)
+        elif isinstance(left, (dict, list)) or isinstance(right, (dict, list)):
+            raise ValueError
+
+    def rebind(value, key=""):
+        if isinstance(value, dict):
+            return {name: rebind(item, name) for name, item in value.items()}
+        if isinstance(value, list):
+            return [rebind(item, key) for item in value]
+        if isinstance(value, str) and (
+            key in REFERENCE_KEYS or key.endswith("_ids") or key in {"supersedes", "source_refs"}
+        ):
+            return forward.get(value, value)
+        return value
+
+    accepted_ids = set()
+
+    def collect(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in ENTITY_KEYS and isinstance(item, str):
+                    accepted_ids.add(item)
+                collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+
+    try:
+        pair(original, canonical)
+        collect(_state_preview(session))
+        if (len(set(forward.values())) != len(forward)
+                or accepted_ids.intersection(forward.values())
+                or rebind(original) != canonical):
+            raise ValueError
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ProviderError("Cannot establish a unique repair reference namespace from the saved bundles; no model call was made.") from exc
+    return {canonical_id: original_id for original_id, canonical_id in forward.items()}
+
+
+def _rebind_repair_view(value, mapping: dict[str, str]):
+    """Rewrite generated references only; never change source quotations/text."""
+    if not mapping:
+        return deepcopy(value)
+    alternatives = "|".join(re.escape(identity) for identity in sorted(mapping, key=len, reverse=True))
+    pattern = re.compile(r"(?<![\w:/.-])(?:" + alternatives + r")(?![\w:/-]|\.[\w])")
+    prose_fields = {"summary", "issue", "required_change", "explanation", "required_observation",
+                    "observed_evidence", "remaining_gap", "message"}
+
+    def visit(item, key=""):
+        if isinstance(item, dict):
+            return {name: visit(child, name) for name, child in item.items()}
+        if isinstance(item, list):
+            return [visit(child, key) for child in item]
+        if isinstance(item, str):
+            if key in REFERENCE_KEYS or key.endswith("_ids") or key in {"record_id", "supersedes", "source_refs"}:
+                return mapping.get(item, item)
+            if key in prose_fields:
+                matches = list(pattern.finditer(item))
+                spans = {(match.start(), match.end()) for match in matches}
+                if any((match.start(), match.end()) not in spans
+                       for identity in mapping for match in re.finditer(re.escape(identity), item)):
+                    raise ProviderError("A generated repair reference is ambiguous; no model call was made.")
+                return pattern.sub(lambda match: mapping[match.group()], item)
+        return deepcopy(item)
+
+    return visit(value)
+
+
+def _compact_records(value: dict) -> dict:
+    """Losslessly share repeated record bodies; obligations/quotes are not cut.
+
+    Only equal structured values are interned, not source strings or judgments.
+    References are request encoding, never IDs for a domain record or evidence.
+    """
+    counts, originals = Counter(), {}
+
+    def signature(item):
+        if not isinstance(item, dict) or "context_ref" in item:
+            return None
+        # Obligation metadata stays inline. Full records and nested contracts
+        # can repeat across preview, obligations and the original repair patch.
+        if not (set(item).intersection(ENTITY_KEYS | {"criterion_id", "name"})
+                or "information_requirements" in item):
+            return None
+        serialized = json.dumps(item, ensure_ascii=False, sort_keys=True)
+        return serialized if len(serialized) >= 180 else None
+
+    def collect(item):
+        key = signature(item)
+        if key:
+            counts[key] += 1
+            originals.setdefault(key, item)
+        if isinstance(item, dict):
+            for child in item.values():
+                collect(child)
+        elif isinstance(item, list):
+            for child in item:
+                collect(child)
+
+    collect(value)
+    identities = {key: f"context_record_{index + 1}" for index, key in
+                  enumerate(key for key, count in counts.items() if count > 1)}
+    if not identities:
+        return value
+
+    def encode(item, root=False):
+        key = signature(item)
+        if not root and key in identities:
+            return {"context_ref": identities[key]}
+        if isinstance(item, dict):
+            return {name: encode(child) for name, child in item.items()}
+        if isinstance(item, list):
+            return [encode(child) for child in item]
+        return deepcopy(item)
+
+    result = encode(value)
+    result["context_records"] = {identity: encode(originals[key], root=True)
+                                 for key, identity in identities.items()}
+    result["context_encoding"] = {
+        "version": "shared_records_v1",
+        "instruction": "An object containing only context_ref stands for the complete object at context_records[context_ref]. Resolve it wherever it appears, including nested contracts and obligation before/after fields. This is lossless sharing: all obligations, fields and exact evidence are present. context_record_* values are transport references, NEVER record IDs or citation IDs; use the real IDs inside the resolved records. Output the original response schema, not this request encoding.",
+    }
+    return result
 
 
 def _passage_view(passage: dict, session_id: str | None) -> dict | None:
@@ -289,6 +445,7 @@ def _event_view(event: dict) -> dict:
         "review": {"proposal_kind", "verdict", "summary", "issues", "supports", "checks"},
         "proposal": {"kind", "status"},
         "budget": {"reason"},
+        "required_transition": {"source", "action", "rule", "reason"},
     }.get(event.get("kind"), set())
     row["data"] = {
         key: deepcopy(value) for key, value in (event.get("data") or {}).items() if key in fields
@@ -437,6 +594,8 @@ class InvestigationProvider(GoogleVertexProvider):
             runtime["updater_model"] = runtime["planner_model"]
         if operation in {"review", "assess_requirements"} and runtime.get("reviewer_model"):
             runtime["updater_model"] = runtime["reviewer_model"]
+        if operation == "review" and runtime.get("reviewer_reasoning_effort"):
+            runtime["reasoning_effort"] = runtime["reviewer_reasoning_effort"]
         prepared["runtime_snapshot"] = runtime
         if operation == "assess_requirements":
             # Only immutable source text + the information need enter this call.
@@ -489,8 +648,35 @@ class InvestigationProvider(GoogleVertexProvider):
             ]
             prepared["validation_feedback"] = None
         extra = dict(extra or {})
+        review_scope = (extra.get("proposal") or {}).get("review_scope") if operation == "review" else None
         evidence, evidence_context = _evidence_for_call(session, operation, extra)
         extra.pop("retrieved_passages", None)
+        pending = (session.get("investigation") or {}).get("pending") or {}
+        repairing = operation in {"initialize", "update", "refine", "strategy"} and bool(context.get("pending"))
+        if repairing:
+            mapping = _repair_reference_map(session, pending)
+            context["pending"] = _rebind_repair_view(context["pending"], mapping)
+            context["review_feedback"] = _rebind_repair_view(context["review_feedback"], mapping)
+            if context["review_feedback"] is not None:
+                checks = (pending.get("review") or {}).get("checks", [])
+                context["review_feedback"]["checks"] = _rebind_repair_view(
+                    [check for check in checks if check.get("verdict") != "pass"], mapping)
+                context["review_feedback"]["passed_checks_omitted"] = sum(
+                    check.get("verdict") == "pass" for check in checks)
+            # Historical review bodies duplicate the current feedback, can use
+            # rejected namespaces, and should not anchor a repaired judgment.
+            for event in context["events"]:
+                if event.get("kind") == "review":
+                    event["data"] = {key: value for key, value in event.get("data", {}).items()
+                                     if key in {"proposal_kind", "verdict"}}
+            if context["pending"].get("review_obligations"):
+                extra["repair_evidence"] = _deduplicate_review_claims(context["pending"])
+            extra["repair_context"] = {
+                "field_contract": review_field_contract(),
+                "reference_namespace": "original_proposal_with_accepted_ids_preserved",
+                "rebound_unaccepted_records": len(mapping),
+                "instruction": "investigation.pending.bundle is the original unaccepted proposal to repair. Its consequential obligations, requirement assessment and current actionable feedback use that SAME proposal namespace; existing accepted IDs remain unchanged. All obligations are retained; exact attributed obligation evidence is in repair_evidence. Historical passing review explanations are omitted, not new judgments. Correct the current issues without changing supported meaning. A requirement assessor's unavailable judgment does not require unavailable coverage: an unasked/unreported topic may remain unexplored; unavailable coverage requires an attributed report of absence or inability.",
+            }
         if operation == "review" and runtime.get("investigation_review_contract") == "consequential_v1":
             proposal = extra.get("proposal") or {}
             extra["review_evidence"] = _deduplicate_review_claims(proposal)
@@ -507,8 +693,18 @@ class InvestigationProvider(GoogleVertexProvider):
             context["events"] = []
             extra["review_contract"] = {
                 "version": "consequential_v1",
-                "instruction": "Check every review_obligation exactly once. Proposed state is in proposal.preview; before values are in obligations. Exact attributed claims and active/historical flags are in review_evidence, keyed by the obligations' evidence_ids; public passages are in retrieved_passages. Evidence sufficiency, business direction and interview attention are independent. A passed reference check is not semantic approval.",
+                "field_contract": review_field_contract(),
+                "instruction": "Check every review_obligation exactly once. Proposed state is in proposal.preview; before values are in obligations. Exact attributed claims and active/historical flags are in review_evidence, keyed by the obligations' evidence_ids; public passages are in retrieved_passages. Evidence sufficiency, business direction and interview attention are independent. An assessor's unavailable judgment does NOT mandate unavailable coverage: unexplored is allowed for an unasked/unreported topic; unavailable coverage requires an attributed report of absence or inability. A passed reference check is not semantic approval.",
             }
+            if review_scope:
+                extra["accepted_state"] = _state_preview(session)
+                extra["review_contract"]["scope"] = deepcopy(review_scope)
+                extra["review_contract"]["instruction"] += (
+                    " This call reviews ONLY the explicitly supplied batch obligations. "
+                    "The complete accepted_state and proposal.preview remain available to check contradictions. "
+                    "Return no checks for obligations outside this batch. A batch verdict is not whole-proposal approval; "
+                    "every original obligation must pass the runner's complete aggregate gate."
+                )
         payload = {
             **extra,
             "retrieved_passages": evidence,
@@ -517,6 +713,18 @@ class InvestigationProvider(GoogleVertexProvider):
         }
         if operation in {"initialize", "update", "refine"}:
             payload["structural_rules"] = graph_writer_rules()
+        projection = {}
+        if repairing or (operation == "review" and runtime.get("investigation_review_contract") == "consequential_v1"):
+            # Encode the whole request together so repeated records in the
+            # original bundle, canonical preview and obligations share one body.
+            _, complete = request_context(prepared, operation, payload)
+            payload = _compact_records(complete)
+            projection = {"context_unshared_characters": len(json.dumps(complete, ensure_ascii=False)),
+                          "context_record_count": len(payload.get("context_records", {})),
+                          "context_record_encoding": "shared_records_v1"}
+            prepared = {key: prepared[key] for key in (
+                "session_id", "revision", "prompts_snapshot", "runtime_snapshot", "lookups",
+            ) if key in prepared}
         try:
             return super()._call(prepared, operation, schema, payload)
         finally:
@@ -527,13 +735,23 @@ class InvestigationProvider(GoogleVertexProvider):
                     "investigation_context_version": INVESTIGATION_CONTEXT_VERSION,
                     "common_prompt": common_name,
                     "model_role": "updater" if operation in {"initialize", "update"} else "planner",
+                    **projection,
                 }
             )
             if operation == "review":
+                if review_scope:
+                    self.last_call.update({
+                        "review_batch_index": review_scope["batch_index"],
+                        "review_batch_count": review_scope["batch_count"],
+                        "review_batch_obligation_count": review_scope["obligation_count"],
+                        "review_total_obligation_count": review_scope["total_obligation_count"],
+                        "review_proposal_digest": review_scope["proposal_digest"],
+                    })
                 self.last_call["model_role"] = (
                     "reviewer" if runtime.get("reviewer_model") else "planner"
                 )
                 self.last_call["reviewer_model_override"] = bool(runtime.get("reviewer_model"))
+                self.last_call["reviewer_reasoning_effort_override"] = bool(runtime.get("reviewer_reasoning_effort"))
                 self.last_call["review_limitation"] = (
                     "Separate model request; not independent evidence verification."
                 )

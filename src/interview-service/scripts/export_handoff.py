@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT_FILES = {
-    ".dockerignore", ".env.example", ".gitignore", "Dockerfile", "Makefile",
+    ".dockerignore", ".env.example", ".gitignore", "Dockerfile", "Dockerfile.preview", "Makefile",
     "README.md", "AGENTS.md", "compose.yaml", "pyproject.toml", "uv.lock",
     "LICENSE", "LICENSE.md", "LICENSE.txt",
     "CONTRIBUTIONS.md",
@@ -27,6 +27,8 @@ DOC_FILES = {
     "post-ms2-backlog.md",
     "ms2-demo-checklist.md",
     "team-integration.md",
+    "ms3-interview-integration.md", "ms3-rag-evaluation.md",
+    "ms3-cloud-verification.md",
 }
 DIRECTORY_RULES = {
     "src/interviewer": {".py", ".html", ".css", ".js"},
@@ -37,7 +39,8 @@ DIRECTORY_RULES = {
     "tests": {".py"},
 }
 EXTRA_FILES = {"resources/README.md", "evidence/README.md",
-               "tests/view_dimensions_browser.cjs"}
+               "tests/view_dimensions_browser.cjs", "tests/ui_progress_browser.cjs",
+               "tests/question_map_browser.cjs"}
 EXCLUDED_DIR_NAMES = {
     "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".git",
     ".venv", "venv", "node_modules", "dist", "build", "cache", "runtime",

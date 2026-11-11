@@ -264,7 +264,7 @@ def test_reused_provider_preflight_failure_does_not_reuse_old_call_metadata(sess
         provider.review(session, proposal)
     assert len(calls) == 1
     assert provider.last_call["operation"] == "review"
-    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v5"
+    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v7"
     assert not {"usage", "model", "response_id", "latency_seconds"}.intersection(provider.last_call)
 
 
@@ -630,6 +630,40 @@ def test_reviewer_model_configuration_is_optional_explicit_and_validated():
             Runtime.model_validate({**runtime, "reviewer_model": invalid})
 
 
+@pytest.mark.parametrize("operation", ["initialize", "update", "refine", "strategy", "review", "assess_requirements"])
+@pytest.mark.parametrize("override", [None, "low"])
+def test_pinned_review_effort_does_not_change_generator_or_source_assessor(session, operation, override):
+    session["runtime_snapshot"]["reviewer_reasoning_effort"] = override
+    before = deepcopy(session)
+    result = {
+        "initialize": UpdateBundle(patch=StatePatch()), "update": UpdateBundle(patch=StatePatch()),
+        "refine": PlanBundle(), "strategy": StrategyDecision(action="refine", rationale="Review context."),
+        "review": EvidenceReview(verdict="accept", summary="Fixture review."),
+        "assess_requirements": RequirementEvidenceAssessment(requirements=[]),
+    }[operation]
+    calls = []
+    provider = InvestigationProvider({"reviewer_reasoning_effort": "high"}, client_for(result, calls))
+    provider._call(session, operation, type(result))
+    expected = "low" if operation == "review" and override else "medium"
+    assert calls[0]["config"]["thinking_config"]["thinking_level"] == expected.upper()
+    assert provider.last_call["reasoning_effort"] == expected
+    assert session == before
+
+
+def test_review_effort_config_is_explicit_validated_and_snapshotted(monkeypatch):
+    monkeypatch.setenv("INTERVIEWER_LLM_PROVIDER", "google_vertex")
+    monkeypatch.setenv("GEMINI_REVIEW_REASONING_EFFORT", "low")
+    snapshot = Configuration().snapshots("yc_public_guidance")["runtime_snapshot"]
+    assert snapshot["reviewer_reasoning_effort"] == "low"
+    assert snapshot["reasoning_effort"] == "medium"
+    monkeypatch.setenv("GEMINI_REVIEW_REASONING_EFFORT", "high")
+    assert Configuration().runtime["reviewer_reasoning_effort"] == "high"
+    assert snapshot["reviewer_reasoning_effort"] == "low"
+    monkeypatch.setenv("GEMINI_REVIEW_REASONING_EFFORT", "unknown")
+    with pytest.raises(ValidationError):
+        Configuration()
+
+
 @pytest.mark.parametrize("action", ["ask", "request_material"])
 def test_interview_action_requires_exact_candidate_and_target(action):
     result = StrategyDecision(
@@ -709,3 +743,19 @@ def test_prompts_keep_provisional_hypotheses_and_whole_requirement_review(sessio
     )
     assert "source_type=interview" in prompts["investigation_common.txt"]
     assert "founder_reported_unverified" in prompts["investigation_common.txt"]
+
+
+def test_review_scope_prompt_clarification_does_not_rewrite_historical_prompts(session):
+    common = session["prompts_snapshot"]["investigation_review_common.txt"]
+    stage = session["prompts_snapshot"]["investigation_review.txt"]
+    assert "verdict and checks cover only the assigned review_obligations" in common
+    assert "Never assume other batches passed" in common
+    assert "Without review_scope, review the whole proposal as usual" in common
+    assert "contradictions affecting them" in stage
+    assert "anywhere in the proposal" not in stage
+    session["prompts_snapshot"]["investigation_review_common.txt"] = "Original pinned review common."
+    session["prompts_snapshot"]["investigation_review.txt"] = "Original pinned review stage."
+    calls = []
+    provider = InvestigationProvider({}, client_for(EvidenceReview(verdict="accept", summary="Capture only"), calls))
+    provider.review(session, {"kind": "initialize", "bundle": UpdateBundle(patch=StatePatch()).model_dump()})
+    assert calls[0]["config"]["system_instruction"] == "Original pinned review common.\n\nOriginal pinned review stage."

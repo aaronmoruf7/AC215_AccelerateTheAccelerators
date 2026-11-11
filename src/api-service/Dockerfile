@@ -1,12 +1,13 @@
 FROM python:3.12-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 WORKDIR /app
-COPY pyproject.toml uv.lock* ./
-RUN uv pip install --system --no-cache -r pyproject.toml
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --extra cloud --no-install-project --no-cache --no-python-downloads
+ENV PATH="/app/.venv/bin:${PATH}"
 
-COPY api.py schema.py scoring.py store.py ./
+COPY api.py schema.py scoring.py store.py interview_gateway.py interview_routes.py interview_auth.py ./
 
 # The model is baked into the image rather than fetched at startup. Simpler, and
 # it makes the image self-describing: this image serves this model, and rolling
@@ -20,6 +21,7 @@ COPY models/ /models/
 ENV MODEL_DIR=/models \
     MODEL_VARIANT=${MODEL_VARIANT} \
     LOG_LEVEL=INFO \
+    INTERVIEW_SERVICE_URL=http://app:8000 \
     PORT=8080
 
 # Cloud Run tells the container which port to listen on, and it is not ours to
