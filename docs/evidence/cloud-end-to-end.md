@@ -49,6 +49,58 @@ The session carries all six written answers through to the interview, under thei
 headings. The ranking model never sees them — that separation is asserted by a test in
 `src/api-service/tests/test_api.py`.
 
+## 3. Actually conduct the interview
+
+Captured 2026-11-11 23:44 UTC. `reserved` only proves the handoff; this is the interview running.
+Every call below goes to the **public** API, which forwards to the private backend.
+
+```bash
+API=https://api-service-117015234674.us-east1.run.app
+IV=c9722194-6c50-42e4-a1a5-3ce13a14660b    # from POST /interviews
+
+curl -s -X POST $API/interviews/$IV/prepare -H 'Content-Type: application/json' \
+  -d '{"expected_revision":0}'
+# -> status "ready", revision 3, plan_id plan_d6f5ed405bdf46e1
+
+curl -s -X POST $API/interviews/$IV/start -H 'Content-Type: application/json' \
+  -d '{"expected_revision":3}'
+# -> status "active", revision 4, turn 1 of 12
+```
+
+The first question, chosen from the plan rather than a fixed script:
+
+> What observable milestone would you aim to reach during an illustrative three-month program?
+
+```bash
+curl -s -X POST $API/interviews/$IV/answers -H 'Content-Type: application/json' -d '{
+  "expected_revision": 4,
+  "client_message_id": "review-check-0001",
+  "answer": "Go from three boutiques to ten, and from forty pieces a month to a hundred and fifty. We would know by the reorder rate: right now two of the three reorder every month."
+}'
+# -> status "active", revision 7, turn 2 of 12
+```
+
+The transcript after that call, which is the loop working:
+
+| | |
+|---|---|
+| interviewer | What observable milestone would you aim to reach during an illustrative three-month program? |
+| founder | Go from three boutiques to ten… we would know by the reorder rate: right now two of the three reorder every month. |
+| interviewer | **What observable result would tell you that this milestone was achieved?** |
+
+The follow-up is the point: the founder gave a target and a proxy, and the interview pressed for the
+observable that would settle it. `turn_count` of 12 is the cap `docs/user-flows.md` specifies.
+
+Two things a reader should notice in the request shapes above. **`expected_revision`** must match the
+session's current revision, so a stale client cannot overwrite a newer state — the revision jumped
+0 → 3 → 4 → 7 because a single call can advance it several times. **`client_message_id`** is an
+idempotency key on answers, so a retried submission cannot be recorded as a second answer.
+
+**Timing.** `POST /interviews` took **61s** on the first call of the session and under a second
+after. Both services run at `min-instances=0`, and the interview backend loads a sentence-embedding
+model at startup. Everything after the cold start was sub-second. Worth knowing before a live demo:
+send one throwaway request first.
+
 ## What this proves about the architecture
 
 Two Cloud Run services, one Cloud SQL instance:
