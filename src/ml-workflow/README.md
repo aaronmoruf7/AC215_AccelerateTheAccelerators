@@ -41,7 +41,7 @@ python pipeline.py && git diff --stat pipeline.yaml   # empty diff means they ag
 |---|---|---|
 | `raw_uri` | `/gcs/ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx` | Vertex mounts the bucket at `/gcs`, so this is the object `data-collector` writes |
 | `variant` | `form` | which training variant to build; `form` is what the API serves |
-| `minimum_auc` | `0.65` | the deploy gate. Below the 0.695 `form` currently reaches, well above 0.50 |
+| `minimum_auc` | `0.65` | the deploy gate. Below the 0.714 `form` currently reaches, well above 0.50 |
 
 Project, region and bucket come from `AC215_PROJECT`, `GOOGLE_CLOUD_REGION` and `GCS_BUCKET_DATA`.
 `AC215_PROJECT` defaults to `ac215-aaron` and is deliberately **not** read from

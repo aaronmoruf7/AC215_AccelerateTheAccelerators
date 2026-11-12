@@ -109,8 +109,8 @@ does not yet track.
   180 features, test AUC 0.679, and protected founder characteristics still among its top features.
   Kept as the record of that run, not as a description of what we ship
 - `metrics-form.json` — the **shipped** model's metrics: the 25-feature `form` variant, test AUC
-  0.695, precision@20% 67.3%, and no protected characteristic anywhere in it. This is the one to
-  read for current feature importances
+  0.714, precision@20% 63.9% at a 1.90× lift, and no protected characteristic anywhere in it. This
+  is the one to read for current feature importances
 - `full-stack-run.md` — the same command bringing up the interview half alongside the pipeline
   (`app`, `db`, `ingest` and the three batch stages), ending with the interview service answering
   on its health endpoint. Recorded on the Milestone 2 checkout, before `api-service` joined

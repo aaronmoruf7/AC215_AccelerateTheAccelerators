@@ -95,7 +95,7 @@ def evaluate(model: dsl.Input[dsl.Model], variant: str, minimum_auc: float) -> b
     advance, as a retraining policy should be, rather than judged after the fact
     by whoever is looking.
 
-    The threshold is ours to set and ours to defend. 0.65 sits below the 0.695 the
+    The threshold is ours to set and ours to defend. 0.65 sits below the 0.714 the
     `form` variant currently reaches and well above 0.50, which is a coin flip.
     """
     import json

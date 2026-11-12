@@ -139,9 +139,10 @@ ranking someone on them is not defensible out loud.
 | `impact_demog_group` | Demographic group impacted |
 
 Excluding them costs measured AUC. **Report that cost rather than hiding it** — and the measurement
-is in: **0.001**, from 0.688 to 0.687 between the `baseline` and `fair` variants. "We gave up a
-thousandth of a point of AUC to stop ranking founders on where they were born" is a far stronger
-answer than 0.688 with birthplace quietly in the mix.
+is in: **0.003**, from 0.742 to 0.739 between the `baseline` and `fair` variants. On precision at
+the top of the queue it costs nothing at all; `fair` has the highest lift of any variant, 1.95×.
+"We gave up three thousandths of a point of AUC to stop ranking founders on where they were born" is
+a far stronger answer than 0.742 with birthplace quietly in the mix.
 
 ---
 

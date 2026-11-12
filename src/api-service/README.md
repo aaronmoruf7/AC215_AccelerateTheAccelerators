@@ -83,14 +83,17 @@ every single request — training-serving skew built in on purpose. It is also t
 
 | variant | features | train AUC | test AUC | gap | p@20% |
 |---|---|---|---|---|---|
-| `baseline` (what MS2 shipped) | 180 | 0.874 | 0.688 | 0.185 | 63.9% |
-| `fair` — minus 19 protected characteristics | 161 | 0.893 | 0.687 | 0.206 | 64.6% |
-| `tuned` — fair, regularized harder | 161 | 0.795 | 0.692 | 0.103 | 66.1% |
-| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.821 | 0.675 | 0.146 | 61.2% |
-| **`form` — only what the form asks** | **25** | 0.796 | **0.695** | **0.101** | **67.3%** |
-| `form_noprofit` | 24 | 0.765 | 0.676 | 0.089 | 63.6% |
+| `baseline` — everything available | 180 | 0.918 | **0.742** | 0.176 | 65.1% |
+| `fair` — minus 19 protected characteristics | 161 | 0.916 | 0.739 | 0.177 | 65.6% |
+| `tuned` — fair, regularized harder | 161 | 0.857 | 0.738 | 0.119 | 64.6% |
+| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.840 | 0.738 | 0.103 | 65.1% |
+| **`form` — only what the form asks** | **25** | 0.793 | 0.714 | **0.079** | 63.9% |
+| `form_noprofit` | 24 | 0.793 | 0.715 | 0.078 | 63.4% |
 
-Twenty-five questions beat 180 columns, with half the overfitting gap.
+**`form` is not the best variant and ships anyway.** `baseline` reaches 0.742; serving it would
+mean scoring every live application with 135+ of its columns missing, because the form asks 25. The
+0.028 of AUC buys a model whose inputs exist in production. It does have the lowest overfitting gap
+of the six, at 0.079.
 
 ## What this service does not do
 

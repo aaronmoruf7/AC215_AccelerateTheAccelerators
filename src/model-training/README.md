@@ -25,12 +25,12 @@ variant gets its own folder with `model.joblib` and `metrics.json`; `--all` also
 
 | variant | what it changes | features | test AUC | gap | p@20% |
 |---|---|---|---|---|---|
-| `baseline` | everything available | 180 | 0.688 | 0.185 | 63.9% |
-| `fair` | minus 19 protected characteristics | 161 | 0.687 | 0.206 | 64.6% |
-| `tuned` | fair, regularized harder | 161 | 0.692 | 0.103 | 66.1% |
-| `noprofit` | tuned, minus `fins_profit_m1` | 160 | 0.675 | 0.146 | 61.2% |
-| **`form`** | **only the 25 fields the form asks** | **25** | **0.695** | **0.101** | **67.3%** |
-| `form_noprofit` | form, minus `fins_profit_m1` | 24 | 0.676 | 0.089 | 63.6% |
+| `baseline` | everything available | 180 | **0.742** | 0.176 | 65.1% |
+| `fair` | minus 19 protected characteristics | 161 | 0.739 | 0.177 | 65.6% |
+| `tuned` | fair, regularized harder | 161 | 0.738 | 0.119 | 64.6% |
+| `noprofit` | tuned, minus `fins_profit_m1` | 160 | 0.738 | 0.103 | 65.1% |
+| **`form`** | **only the 25 fields the form asks** | **25** | 0.714 | **0.079** | 63.9% |
+| `form_noprofit` | form, minus `fins_profit_m1` | 24 | 0.715 | 0.078 | 63.4% |
 
 Change one thing, measure, repeat — so every decision has a number attached rather than an opinion.
 Full reasoning in [`docs/model-findings.md`](../../docs/model-findings.md).
@@ -41,17 +41,22 @@ Full reasoning in [`docs/model-findings.md`](../../docs/model-findings.md).
 
 | | |
 |---|---|
-| test AUC | **0.695** |
-| train AUC | 0.796 |
-| gap | 0.101 |
-| precision@20% | **67.3%**, a **1.56× lift** on a 43.2% base rate |
+| test AUC | 0.714 |
+| train AUC | 0.793 |
+| gap | **0.079** — the lowest of any variant |
+| precision@20% | **63.9%**, a **1.90× lift** on a 33.7% base rate |
 | features | 25 |
 | train rows | 6,019 (applied 2013–2017) |
 | test rows | 2,982 (applied 2018–2019) |
 
-`form` had to be built regardless of its score. The other variants expect 160–180 columns and the
-application form asks 25, so serving one of them means scoring every live request with 135+ values
-missing — training-serving skew by construction. That it is also the *best* variant was a bonus.
+**It is not the best variant, and it ships anyway.** `baseline` scores 0.742. The other variants
+expect 160–180 columns and the application form asks 25, so serving one of them means scoring every
+live request with 135+ values missing — training-serving skew by construction, where the model leans
+on information that is structurally absent in production. A model scoring 0.742 on complete rows it
+will never see is worth less than one scoring 0.714 on the rows it actually gets.
+
+Shipping `form` costs **0.028 AUC** and buys a model whose inputs exist. Under the previous label it
+happened to be the best variant too; that was convenient, not the reason.
 
 **Two measures, because AUC alone is the wrong question.** AUC asks how often the model puts a
 venture that succeeded above one that did not — a random pair. No reviewer works that way: they read
@@ -59,10 +64,10 @@ from the top until their interview slots run out. So `train.py` also reports **p
 
 | k | precision | lift |
 |---|---|---|
-| top 5% | 71.8% | 1.66× |
-| top 10% | 70.8% | 1.64× |
-| top 20% | 67.3% | 1.56× |
-| top 30% | 63.3% | 1.47× |
+| top 5% | 75.2% | 2.23× |
+| top 10% | 69.8% | 2.07× |
+| top 20% | 63.9% | 1.90× |
+| top 30% | 55.2% | 1.64× |
 
 ## Protected characteristics are not in the model
 
@@ -73,7 +78,9 @@ country of residence and previous job countries, plus the demographic group impa
 `form` reaches this a second way — it is a **whitelist** of the 25 fields the form collects, so a
 protected column cannot reappear by accident even if one is added upstream.
 
-**It cost 0.001 test AUC.** 0.688 to 0.687 between `baseline` and `fair`.
+**It costs 0.003 test AUC.** 0.742 to 0.739 between `baseline` and `fair` — and `fair` has the
+*highest lift of any variant* at 1.95×, so on the measure that matches how a queue is read,
+excluding them costs nothing at all.
 
 The venture's own country (`info_venture_country_hq`) stays in: where a venture operates is a
 business fact its founders chose, and accelerators legitimately run regional programmes. Section 5
@@ -85,28 +92,38 @@ a reason that traces back to the label.
 Permutation importance on the held-out test set, `form`:
 
 ```
-fins_profit_m1                   +0.0665
-info_venture_country_hq          +0.0335
-fins_revenues_sincefound         +0.0087
-fins_revenues_m1                 +0.0083
-fins_ft_employees_m1             +0.0061
-fins_pt_employees_m1             +0.0052
-inv_outequity_sincefound         +0.0049
-info_legal_status                +0.0045
-inv_ownmoney_sincefound          +0.0028
-info_target_margin               +0.0020
+inv_outequity_sincefound         +0.0286
+fins_revenues_sincefound         +0.0282
+info_venture_country_hq          +0.0243
+info_has_website                 +0.0163
+fins_ft_employees_m1             +0.0110
+info_sector                      +0.0097
+inv_ownmoney_sincefound          +0.0072
+found_name2_education            +0.0052
+fins_revenues_m1                 +0.0043
+inv_totaldebt_m1                 +0.0037
 ```
 
-Every one is a business fact. No founder characteristic appears, because none is in the feature set.
+**No *protected* characteristic appears**, because none is in the feature set. One founder
+attribute does: `found_name2_education`, at +0.0052. Education is a founder characteristic but not a
+protected one — unlike a birthplace it is something a founder can go and change, and the application
+form asks for it — so it stays. Worth knowing it is in there rather than claiming the model reads
+nothing about the people.
 
-**`fins_profit_m1` dominates at four times the next feature.** Profit margin in the prior year. It is
-a form field, so a live applicant can answer it — **not leakage**. It is autocorrelation: the label
-measures profit at follow-up and the feature is profit at baseline, and profitable companies tend to
-stay profitable.
+**The strongest feature is prior fundraising, and that is the previous problem in a new costume.**
+`inv_outequity_sincefound` — outside equity raised since founding — leads. The label's funding route
+asks whether a venture raised money in the following year, so the model's best predictor of raising
+money is *having raised money*. Not leakage, since a live applicant can answer it. But it does mean a
+founder who has never raised starts behind, and that is worth saying to a reviewer out loud.
 
-Removing it costs 0.695 → 0.676, and the signal does not vanish so much as migrate: country doubles
-to +0.070, and revenue, outside equity and own money all roughly double. That is why `noprofit`
-exists as a variant rather than as a replacement.
+**`fins_profit_m1` has stopped mattering.** Under the previous label it was the single strongest
+feature at +0.0665, four times the next one, and it is now outside the top ten. `form_noprofit`
+scores **0.715 against `form`'s 0.714** — removing it is free, where it used to cost 0.019. The
+reason is simply that the label no longer mentions profit.
+
+The TF's original ask was to drop that feature. Under the old label doing so cost real accuracy and
+the answer was "here is what it costs"; under the new one it costs nothing, and `noprofit` and
+`form_noprofit` stand as evidence rather than as argument.
 
 A note on reading these numbers: permutation importance measures a feature's **unique** contribution.
 Correlated features each score low because either can stand in for the other, so a high score means
@@ -119,10 +136,10 @@ The held-out test measures a gap of about a year. In use the gap is closer to se
 
 | application year | years after training | AUC |
 |---|---|---|
-| 2016 | +1 | 0.674 |
-| 2017 | +2 | 0.664 |
-| 2018 | +3 | 0.676 |
-| 2019 | +4 | 0.669 |
+| 2016 | +1 | 0.701 |
+| 2017 | +2 | 0.668 |
+| 2018 | +3 | 0.692 |
+| 2019 | +4 | 0.694 |
 
 **Flat.** Four years out, performance is unchanged. That does not prove it survives seven, and the
 honest answer to a TF is that it cannot — but it rules out fast year-on-year decay.

@@ -1,10 +1,8 @@
 # What the ablation found
 
 Six training variants. Raw numbers in `data/models/ablation.json`; each variant's own `metrics.json`
-sits beside its model. Numbers below are from the run after the label fix described in section 4.
-
-Three of these are good news. The fourth is a product problem we half-solved, and the open half is
-written down here rather than hidden.
+sits beside its model. **Every number below is from the run after the label change described in
+section 4**, which replaced the label this project shipped for Milestones 2 and most of 3.
 
 ---
 
@@ -12,241 +10,289 @@ written down here rather than hidden.
 
 | variant | features | train AUC | test AUC | gap | precision@20% | lift |
 |---|---|---|---|---|---|---|
-| `baseline` — what MS2 shipped | 180 | 0.874 | 0.688 | 0.185 | 63.9% | 1.48× |
-| `fair` — minus 19 protected characteristics | 161 | 0.893 | 0.687 | 0.206 | 64.6% | 1.50× |
-| `tuned` — fair, regularized harder | 161 | 0.795 | 0.692 | 0.103 | 66.1% | 1.53× |
-| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.821 | 0.675 | 0.146 | 61.2% | 1.42× |
-| **`form` — only the 25 fields the form asks** | **25** | 0.796 | **0.695** | **0.101** | **67.3%** | **1.56×** |
-| `form_noprofit` | 24 | 0.765 | 0.676 | 0.089 | 63.6% | 1.47× |
-
-Test-set base rate is 43.2%, so lift is precision@20% over what reading in arbitrary order gets
-you. The two measures agree on the ordering of all six variants, which is worth knowing: the
-feature-set decisions were made on AUC, and none of them would have been made differently on the
-measure that matches how the tool is used.
+| `baseline` — everything available | 180 | 0.918 | **0.742** | 0.176 | 65.1% | 1.93× |
+| `fair` — minus 19 protected characteristics | 161 | 0.916 | 0.739 | 0.177 | 65.6% | **1.95×** |
+| `tuned` — fair, regularized harder | 161 | 0.857 | 0.738 | 0.119 | 64.6% | 1.92× |
+| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.840 | 0.738 | 0.103 | 65.1% | 1.93× |
+| **`form` — only the 25 fields the form asks** | **25** | 0.793 | 0.714 | **0.079** | 63.9% | 1.90× |
+| `form_noprofit` | 24 | 0.793 | 0.715 | 0.078 | 63.4% | 1.88× |
 
 Train 6,019 rows, test 2,982, split on application year at 2017 — never randomly, because a cohort
-shares a programme, a year and an economy.
+shares a programme, a year and an economy. Test-set base rate is **33.7%**, so lift is
+precision@20% over what reading in arbitrary order gets you.
+
+**`form` is what ships, and it is no longer the best variant.** Under the previous label it was
+(0.695 against the baseline's 0.688), and that was convenient rather than load-bearing. It now costs
+**0.028 test AUC** against `baseline`. Section 3 is why it ships anyway.
 
 ---
 
-## 1. Fairness cost 0.001 AUC
+## 1. Fairness costs 0.003 AUC
 
 The form does not ask for anything a founder cannot change, so the model is not trained on it
-either. Nineteen columns came out: gender, age, country of birth, country of residence and previous
+either. Nineteen columns come out: gender, age, country of birth, country of residence and previous
 job countries for all three founders, plus the demographic group impacted.
 
-**Test AUC went from 0.688 to 0.687.** One thousandth.
+**Test AUC goes from 0.742 to 0.739.** Three thousandths — and `fair` actually has the *highest
+lift* of any variant at 1.95×, so on the measure that matches how the queue is read, excluding them
+costs nothing at all.
 
 The venture's own country stays in. Where a venture operates is a business fact its founders chose,
 and accelerators legitimately run regional programmes. Section 5 revisits whether that holds up.
 
 A note on how this was done, because the first attempt was wrong. The exclusion list was originally
-hand-picked from the five protected fields that happened to appear in the top-25 importances. That
-left `found_name1_age` and `found_name1_job1_country` behind, and they came straight back as the 2nd
-and 9th most important features — and **gender was missed entirely**. The list is now built by rule
+hand-picked from the protected fields that happened to appear in the top-25 importances. That left
+`found_name1_age` and `found_name1_job1_country` behind, and they came straight back as the 2nd and
+9th most important features — and **gender was missed entirely**. The list is now built by rule
 across all three founder slots. *Excluding the features you noticed is not excluding the category.*
 
-## 2. Regularizing beat the baseline and nearly halved the overfitting
+## 2. Regularizing still halves the overfitting, and now costs nothing
 
 `tuned` keeps the fair feature set and regularizes harder: shallower trees, 60 samples per leaf
 instead of 20, L2 at 10.0 instead of 1.0, and 70% of features considered per split.
 
-**Train 0.893 → 0.795. Test 0.687 → 0.692. Gap 0.206 → 0.103.**
+**Train 0.916 → 0.857. Test 0.739 → 0.738. Gap 0.177 → 0.119.**
 
-So the TF's two asks — regularize, and drop `fins_profit_m1` — are answered: regularizing halves the
-gap and slightly *improves* test AUC. The model knows less and generalises better, which is the
-whole point.
+Under the old label this *improved* test AUC. It no longer does — it is a wash to three decimal
+places. The gap still closes by a third, which is the point: the model knows less and generalises
+the same.
 
-## 3. Twenty-five questions beat 180 columns
+`form` closes it furthest, to **0.079**, the lowest of any variant.
 
-`form` trains on exactly what the application form collects. It is the best variant: **0.695 test
-AUC, the lowest gap among the full-feature models, and 25 features.**
+## 3. Twenty-five questions no longer beat 180 columns — and still ship
 
-This had to be done regardless of the numbers. The other variants expect 160–180 columns, and the
-form asks 25, so serving one of them means scoring a row with 135+ values missing on every request
-— training-serving skew by construction. That it also turned out to be the *best* model is a bonus.
+`form` trains on exactly what the application form collects. **It is third-best on AUC, costing
+0.028 against `baseline`.** Under the previous label it was the best variant and this section said
+so; that is no longer true and the reason to ship it was never the score.
+
+The other variants expect 160–180 columns. The form asks 25. Serving one of them means scoring a
+live application with 135+ values missing on every single request — training-serving skew by
+construction, where the model leans on information that is structurally absent in production. A
+model that scores 0.742 on complete rows it will never see is worth less than one that scores 0.714
+on the rows it actually gets.
+
+So the honest statement is: **shipping `form` costs 0.028 AUC, and buys a model whose inputs exist.**
 
 `form` is what `src/api-service` serves.
 
 ---
 
-## 4. The label: one defect found and fixed, one still open
+## 4. The label: rebuilt, after two bugs and one design error
 
-### What was wrong
-
-The label was:
+### Where it started
 
 ```
 label = grew AND (profitable OR nonprofit)
 ```
 
-A nonprofit satisfied the second condition **automatically** — the waiver keyed on the follow-up
-answer "Not applicable (we are a nonprofit)". A for-profit had to grow *and* be profitable. In
-effect the label read "grew AND did not report a loss."
+Two defects were found and fixed in place, and both are written up in
+`src/data-processor/README.md`:
 
-Measured: for-profits 38.5% positive, nonprofits 50.5%. Growth alone was 64.5% vs 59.8% — so the
-**entire 12-point gap was the waiver, not performance.** Worse, because it keyed on a self-reported
-follow-up answer rather than `info_legal_status`, 116 registered for-profits used it and only 522 of
-1,215 legal-status nonprofits did.
+- **The nonprofit waiver.** A venture answering "Not applicable (we are a nonprofit)" cleared the
+  second test by construction. Measured: a **12-point** advantage, while those ventures *grew less*.
+  The entire gap was the waiver. Replacing it with "raised philanthropic funding" brought it to 6.1.
+- **"Unsure" scored as failure.** 566 ventures did not know their margin and all 566 were labelled
+  failures, 298 of them despite having grown. Those rows are dropped now, not guessed at.
 
-### The fix
+### The design error neither fix touched
 
-Judge the exempted ventures by a yardstick that applies to them: philanthropic funding raised
-(`fu1inv_philan_m1`), populated for all 725 of them. A nonprofit now has to raise to pass, the way a
-for-profit has to earn.
+**Growth was measured as a multiple.** Revenue had to at least double. Doubling $1,200 is easy;
+doubling $320,000 is not. So the label quietly rewarded being small, and the positive rate fell as
+revenue rose:
 
-- Legal-status gap **12.0 → 6.1 points**
-- 280 ventures that passed on the waiver now fail
-- `"Not applicable (nonprofit)"` fell to 38.9% positive, below the 40.5% average
-
-`process.py` prints the gap on every run, so a regression is visible rather than silent.
-
-A second defect surfaced while auditing: **566 rows answered "Unsure" on margin and were all
-labelled failures**, 298 of them despite having grown. Not knowing your margin is not evidence of
-failure. Those rows are dropped.
-
-Fairer turned out to be better: every variant improved, and fairness now costs 0.001 AUC instead of
-0.003.
-
-### What the fix did not solve
-
-`scripts/score-examples.py` reproduces the ranking claim — it loads the same bundle the API loads
-and calls the same `Scorer`, so this is checkable rather than a one-off container run:
-
-| venture | revenue | staff | score |
-|---|---|---|---|
-| Seed Share Trust — nonprofit | $0 | 1 | **67** |
-| Solar Kiosk Collective | $48k | 4 FT + 6 PT | 60 |
-| Clinic Records Co | $320k | 19 | 54 |
-
-**The inversion survived the fix.** The $0 nonprofit still outranks the $320k venture.
-
-The cause is the other half of the label: **growth is measured relatively.** Positive rate by
-revenue at application:
-
-| revenue at application | positive |
+| revenue at application | positive, old label |
 |---|---|
-| $0 | 36.7% |
-| $1–1k | 50.5% |
-| $1k–10k | 48.5% |
-| $10k–50k | 43.4% |
-| $50k–200k | 39.6% |
-| $200k+ | 33.6% |
+| $0 | 38.0% |
+| $1–1k | **50.3%** |
+| $1k–10k | 49.5% |
+| $10k–50k | 44.1% |
+| $50k–200k | 38.3% |
+| $200k+ | **34.7%** |
 
-Doubling $320k is genuinely harder than doubling $1k, so larger ventures fail our own yardstick more
-often. The model learns that faithfully. It is not a bug in the code; it is the definition.
+The served model inherited it exactly, and `scripts/score-examples.py` made it visible: a $1,200
+hand-weaving business scored **70** while a $320k clinic-software venture with 41 paying customers
+scored **49**. The ranking was inverted at the top, which is the only part of a queue a reviewer
+reads.
 
-### What accelerators actually measure
+### What it is now
 
-Checked against published guidance rather than assumed. Accelerators track three financial outcomes:
-**follow-on funding, survival, and revenue growth** — and follow-on funding is the most closely
-watched, because an exit takes 7–10 years and nobody can wait for it. Team and rate of progress rank
-above traction in selection; YC and Techstars both accept ventures with zero revenue, so there is no
-size floor in practice.
+**"Yes" means the venture cleared a real bar on any one of three things, measured against its own
+region.** One route is enough.
 
-GALI carries all three outcomes, including follow-on equity, debt and philanthropic funding at
-follow-up.
+| route | bar |
+|---|---|
+| **funding** | outside capital raised by follow-up — equity, debt or philanthropic, never the founder's own money — in the top quarter of its region |
+| **revenue** | revenue *gained in dollars*, in the top quarter of its region |
+| **jobs** | added 3 or more full-time staff |
 
-### The experiment, and why it is not shipped
+The actual bars, from `program_region` at the 75th percentile:
 
-A scratchpad comparison (not in the pipeline) trained the `form` feature set against candidate
-labels:
+| region | funding bar | revenue-gain bar | share passing |
+|---|---|---|---|
+| Sub-Saharan Africa | **$23,736** | $30,000 | 41.0% |
+| South Asia | $80,000 | $65,460 | 38.6% |
+| Latin America & Caribbean | $90,000 | $66,435 | 30.6% |
+| North America | **$200,000** | $74,500 | 30.3% |
+| Other | $80,000 | $66,750 | 32.9% |
 
-| label | positive | test AUC | precision@20% | lift | country spread |
-|---|---|---|---|---|---|
-| current (grew & sustained) | 33.4% | 0.710 | 57.8% | 1.68× | 36pt |
-| raised anything | 48.4% | 0.696 | 76.7% | 1.55× | **15pt** |
-| raised ≥ $25k | 23.6% | 0.833 | 64.5% | 2.67× | 34pt |
-| raised ≥ $50k | 17.4% | **0.859** | 55.9% | **3.06×** | 30pt |
-| raised ≥ $100k | 11.9% | 0.869 | 41.8% | 3.29× | 24pt |
+A Nairobi venture needs to raise $24k; a US venture needs $200k. Eight times the bar, because that
+is what the top quarter of each market actually did.
 
-The ≥ $50k bar looks like a large win — until you look at who clears it:
+**2,945 of 9,001 ventures are positive (33%)** — 1,026 via funding, 1,129 via revenue, 1,870 via
+jobs, with overlap.
 
-| | current label | ≥ $50k |
+### Why three routes and not just funding
+
+Accelerators track follow-on funding, survival and revenue growth, so all three belong. But the
+operative reason is that a funding-only label mostly measures **which ventures can reach capital at
+all**, which is a fact about a market rather than about a venture. Measured, funding-only at the same
+regional quantile gives test AUC 0.833 and a 3.13× lift — far better numbers — on an 11.4% positive
+rate, and it is the wrong label for the same reason section 4's rejected option was.
+
+### Why regional and not one global figure
+
+A single global bar was measured at three levels. The $50k version scored the best AUC of anything
+tried, **0.859**, and is unusable:
+
+| | old label | global $50k bar |
 |---|---|---|
-| USA | 18.6% | **34.3%** |
-| Kenya | 50.1% | 10.0% |
-| Uganda | 54.2% | 7.6% |
-| **Nigeria** | 49.1% | **4.2%** |
+| USA | 26.5% | **35.2%** |
+| Kenya | 56.6% | 10.0% |
+| Uganda | 59.4% | 7.8% |
+| **Nigeria** | 57.2% | **4.4%** |
 
-A US venture is **8× more likely** to clear a $50k bar than a Nigerian one, and ventures above $200k
-revenue are 4.5× more likely than ventures at $1–10k. The AUC did not rise because the model got
-better at spotting good ventures; it rose because "does this founder have access to capital" is an
-easier question, and `info_venture_country_hq` plus "has raised equity before" (13.1% → 40.8%)
-answer most of it.
+A US venture is **8× more likely** to clear $50k than a Nigerian one. On a dataset about
+emerging-market entrepreneurship that label ranks Nigerian founders last. The AUC rose because "can
+this founder reach capital" is an easier question than "is this venture any good", and
+`info_venture_country_hq` plus prior equity answer most of it.
 
-**On a dataset about emerging-market entrepreneurship, that label would rank Nigerian founders
-last.** The general finding: *the more financially meaningful the bar, the more it measures access
-to capital rather than the venture.*
+### What the change bought
 
-### Where this leaves it
+| | old label | new label |
+|---|---|---|
+| test AUC (`form`) | 0.695 | **0.714** |
+| lift at top 20% | 1.56× | **1.90×** |
+| overfitting gap | 0.101 | **0.079** |
+| gap by legal status | 6.1 pts | **1.5 pts** |
+| country spread (5 countries) | 32.9 pts | **9.6 pts** |
+| worked examples | $0 nonprofit ranked **1st** | $320k venture ranked **1st** |
 
-Not an MS3 decision — MS3 grades infrastructure, and the shipped label is documented and defensible.
-The open options for MS4:
+The three worked examples now read 61 / 56 / 28 — Clinic Records Co, Solar Kiosk Collective, Seed
+Share Trust — and `score-examples.py` asserts the ordering rather than leaving it to be noticed.
 
-**A. A local bar.** Keep a meaningful funding threshold but set it per country or region. $50k in
-Lagos is not $50k in San Francisco. Keeps the bar real and removes the geography artefact.
+### Where the bar was set, and why not stricter
 
-**B. Keep relative growth, disclose it.** Defensible if the programme is explicitly early-stage.
-What ships today.
+The quantile was measured at four levels before being set:
 
-**C. Absolute outcome.** Rejected: it mostly re-predicts who was already biggest, which a reviewer
-can read off the form without a model.
+| bar | positive | test AUC | lift | country spread |
+|---|---|---|---|---|
+| top 40% (q60) | 41.1% | 0.707 | 1.71× | **8.0 pts** |
+| **top 25% (q75)** | 32.7% | **0.714** | **1.90×** | 9.6 pts |
+| top 15% (q85) | 27.6% | 0.701 | 1.89× | 12.7 pts |
+| top 10% (q90) | 25.4% | 0.695 | 1.87× | 15.2 pts |
 
-**Recommendation: A, after MS3, with the stage question put to a practising reviewer first.**
+**q75 is the peak on both AUC and lift.** Past it both fall and the country spread climbs — because
+the stricter the bar, the more it selects for access to capital, which is the same failure as the
+global $50k version. The ceiling is real and this is where it is.
+
+### What this trade cost
+
+The slope by revenue did not flatten. It **reversed, and steepened**:
+
+| revenue at application | old label | new label |
+|---|---|---|
+| $0 | 38.0% | 27.1% |
+| $1–1k | 50.3% | 23.2% |
+| $1k–10k | 49.5% | 29.1% |
+| $10k–50k | 44.1% | 35.5% |
+| $50k–200k | 38.3% | 46.9% |
+| $200k+ | 34.7% | **61.7%** |
+
+From a 15.7-point spread favouring small ventures to a 38.6-point spread favouring large ones. Larger
+ventures clear absolute bars more easily, and whether that is signal or bias is a **product
+judgement, not something the data settles**: if a venture with $320k of revenue really is more likely
+to raise $200k next year, the model should say so. What can be said is that the direction is now the
+one a reviewer would expect, and the previous direction was an artifact of dividing.
+
+`process.py` prints both gaps — legal status and revenue size — on every run, so either reopening is
+visible in the processing output rather than discovered downstream.
+
+### The knobs, and what is still open
+
+`LABEL_QUANTILE`, `JOBS_ADDED_BAR` and `LABEL_ROUTES` are named constants at the top of
+`process.py`, so each can be turned and a route can be removed to see what it was carrying. Open
+questions for Milestone 4:
+
+- **The jobs route is a flat bar of 3** everywhere, while the other two are regional. Not yet
+  measured regionally.
+- **`program_region` is coarse** — five buckets. A per-country bar would be truer to "its own
+  market" but slices too thin to set a quantile from in most countries.
+- **The regional quantile flattens geography partly by construction.** Setting each region's bar at
+  its own 75th percentile makes the pass rates similar by arithmetic. That is a defensible
+  assumption — we rank within a market, not across the world — but it is an assumption, and some of
+  the 9.6-point country spread is the method rather than a finding.
 
 ---
 
 ## 5. Smaller things worth saying out loud
 
-**`info_venture_country_hq` is carrying a lot, and we now know why.** +0.034 in `form`, and +0.070
-in `form_noprofit` where it becomes the single most important feature. Under the current label it
-runs *backwards* from the usual worry — US ventures are 24.6% positive against Uganda's 58.6% — but
-that is not a finding about Uganda. Ventures there start smaller, and small ventures double more
-easily. The country feature is largely the relative-growth defect wearing a costume. Fixing the
-label is the right lever; dropping the feature would only hide it.
+**The strongest feature is now prior fundraising, and that is the old problem in a new costume.**
+`form`'s permutation importances:
 
-**We now measure the thing the product is used for.** `metrics.json` used to report AUC alone, which
-asks how often the model ranks a random good venture above a random bad one. No reviewer uses it
-that way — they read the top of the queue until their interview slots run out and never see the
-rest. `train.py` now also reports **precision@k** at k = 5%, 10%, 20% and 30%, against the base
-rate, and `precision_at_k` is in every variant's `metrics.json` and W&B summary.
+```
+inv_outequity_sincefound           +0.0286
+fins_revenues_sincefound           +0.0282
+info_venture_country_hq            +0.0243
+info_has_website                   +0.0163
+fins_ft_employees_m1               +0.0110
+info_sector                        +0.0097
+inv_ownmoney_sincefound            +0.0072
+found_name2_education              +0.0052
+fins_revenues_m1                   +0.0043
+inv_totaldebt_m1                   +0.0037
+```
 
-For the shipped `form` model on the held-out test set, base rate 43.2%:
+Outside equity raised **since founding** leads. The label's funding route asks whether a venture
+raised money in the following year, so the model's best predictor of raising money is having raised
+money. That is the same autocorrelation `fins_profit_m1` had under the old label — profit at
+baseline predicting profit at follow-up — relocated rather than removed. It is not leakage: a live
+applicant can answer it. But it does mean a founder who has never raised starts behind, which is
+worth saying to a reviewer out loud.
+
+**`fins_profit_m1` has stopped mattering.** It was the single strongest feature at +0.0665 and is now
+outside the top ten. `form_noprofit` scores 0.715 against `form`'s 0.714 — removing it is free, where
+it used to cost 0.019. The explanation is simply that the label no longer mentions profit.
+
+The TF's original ask was to drop it. Under the old label that cost real accuracy and the answer was
+"here is what it costs". Under the new one it costs nothing, and `noprofit` and `form_noprofit` exist
+as evidence rather than as argument.
+
+**`info_venture_country_hq` is still third at +0.0243.** Lower than the +0.0335 it carried before,
+and the regional bars are why — but it has not gone away. Some of what remains is real (sectors and
+capital markets differ by country) and some is the residue of a label that had to be normalised
+regionally in the first place.
+
+**The decay curve is still flat.** Trained on 2013–2015 only, `form` scores 0.701 / 0.668 / 0.692 /
+0.694 on 2016 / 2017 / 2018 / 2019. Not going stale year on year. That says nothing about the
+seven-year gap to 2026, but it rules out fast decay.
+
+**precision@k is reported alongside AUC.** `train.py` computes it at k = 5/10/20/30%, and it is in
+every variant's `metrics.json` and W&B summary. For the shipped model:
 
 | k | applications read | good ones found | precision | lift |
 |---|---|---|---|---|
-| top 5% | 149 | 107 | 71.8% | 1.66× |
-| top 10% | 298 | 211 | 70.8% | 1.64× |
-| top 20% | 596 | 401 | 67.3% | 1.56× |
-| top 30% | 895 | 567 | 63.3% | 1.47× |
+| top 5% | 149 | 112 | 75.2% | 2.23× |
+| top 10% | 298 | 208 | 69.8% | 2.07× |
+| top 20% | 596 | 381 | 63.9% | 1.90× |
+| top 30% | 895 | 494 | 55.2% | 1.64× |
 
-So a reviewer who reads our top 20% instead of reading in arbitrary order finds about **1.6× more
-good ventures for the same number of interviews**. That is the claim the product actually makes, and
-it is a more useful sentence than "AUC 0.695".
-
-The curve also falls as k grows, which is the right shape — the model is most confident at the very
-top. The flat stretch between 5% and 10% says the first 150 and the first 300 are about equally
-good, so a reviewer with 300 slots loses little per interview by using all of them.
-
-Note for anyone comparing against earlier drafts: a scratchpad experiment quoted 57.8% at k=20%.
-That run used a different candidate label with a 33.4% base rate, so it is not comparable to the
-numbers above, which come from the shipped label.
-
-**`fins_profit_m1` is the strongest feature at +0.067, four times the next one.** It is a form field
-— profit margin in the prior year — so a live applicant can answer it, and it is not leakage. It is
-autocorrelation: the label measures profit at follow-up, the feature is profit at baseline.
-Removing it costs 0.695 → 0.676, about 0.02, and the signal does not vanish so much as migrate:
-country doubles to +0.070, and revenue, outside equity and own money all roughly double. Permutation
-importance measures a feature's *unique* contribution, so `fins_profit_m1` scored high for being
-irreplaceable rather than dominant.
+A reviewer reading the top 20% finds about **1.9× more good ventures for the same number of
+interviews**. Note that raw precision fell against the old label (67.3% → 63.9%) while lift rose
+sharply (1.56× → 1.90×): the base rate dropped from 43.2% to 33.7%, and precision tracks the base
+rate. Lift is the comparison that survives a change of label; precision on its own does not.
 
 **`info_target_margin` is blank for about a third of rows**, so its importance is fragile.
 
-**The decay curve is flat.** Trained on 2013–2015 only, `form` scores 0.674 / 0.664 / 0.676 / 0.669
-on 2016 / 2017 / 2018 / 2019. It is not going stale year on year. That does not tell us about the
-seven-year gap to 2026, but it does rule out fast decay.
-
-**Cold start is about 18 seconds**, almost all of it importing scikit-learn and unpickling. On Cloud
-Run that is the wait on the first request after an idle period; `--min-instances=1` removes it and
-bills idle time.
+**Cold start is about 18 seconds** on the API, almost all of it importing scikit-learn and unpickling.
+On Cloud Run that is the wait on the first request after an idle period; `--min-instances=1` removes
+it and bills idle time.

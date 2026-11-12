@@ -15,8 +15,8 @@ Reads `INPUT_PATH` (default `/data/raw/GALI_External_DataRelease_2020.xlsx`) and
 
 | | rows | positive |
 |---|---|---|
-| train, applied 2013–2017 | 6,019 | 41% |
-| test, applied 2018–2019 | 2,982 | 43% |
+| train, applied 2013–2017 | 6,019 | 32% |
+| test, applied 2018–2019 | 2,982 | 34% |
 
 183 feature columns, plus `label` and `application_year`.
 
@@ -30,59 +30,100 @@ A venture is only labellable if it answered the **first follow-up survey**, a ye
 ⚠️ **This biases the data and we should say so.** Ventures that fail are less likely to answer a
 survey, so the ones we learn from are disproportionately survivors who stayed in touch.
 
-### The label: grew, and sustained itself
+### The label: cleared a real bar, on any one of three things
 
 ```
-grew        revenue at least DOUBLED, or full-time headcount increased
-and         earned a profit  -- OR, where profit does not apply, RAISED philanthropic funding
+funding   outside capital raised by follow-up -- equity, debt or philanthropic,
+          never the founder's own money -- in the TOP QUARTER of its region
+revenue   revenue GAINED IN DOLLARS, in the top quarter of its region
+jobs      added 3 or more full-time staff
 ```
 
-- revenue doubled: **3,781**
-- headcount grew: **4,072**
-- either (grew): **5,766**
-- earned a profit: **5,180**
-- profit not applicable *and* raised: **445** of 725
-- **label positive: 3,727 (41%)**
+**One route is enough.** 2,945 of 9,001 ventures are positive (33%) — 1,026 via funding, 1,129 via
+revenue, 1,870 via jobs, with overlap.
 
-⚠️ **The second line used to read "profit margin positive, OR a nonprofit where profit does not
-apply"** — and that was a bug, not a simplification. See *Why the nonprofit waiver had to go* below.
-`process.py` prints the legal-status gap on every run so the fix cannot regress silently.
+The bars, taken from `program_region` at the 75th percentile of the ventures there that did the
+thing at all:
 
-**Why doubling rather than any increase.** A threshold costs almost nothing here — any-increase is
-35% positive, doubling is 26% (revenue only). Early-stage growth is lumpy: ventures go from nothing
-to something, or from $500 to $5,000. Almost none grow by 3%. So we get a far more defensible claim
-for nine percentage points.
+| region | funding bar | revenue-gain bar | share passing |
+|---|---|---|---|
+| Sub-Saharan Africa | **$23,736** | $30,000 | 41.0% |
+| South Asia | $80,000 | $65,460 | 38.6% |
+| Latin America & Caribbean | $90,000 | $66,435 | 30.6% |
+| North America | **$200,000** | $74,500 | 30.3% |
+| Other | $80,000 | $66,750 | 32.9% |
 
-Where revenue starts at zero the multiple is undefined, so any revenue at all counts.
+A Nairobi venture needs to raise $24k and a US venture $200k. Eight times the bar, because that is
+what the top quarter of each market actually did.
 
-**Why headcount still counts.** It lets through ventures that hired before they monetised. Without
-it, a venture that went from two people to eight on grant funding is a failure.
+`LABEL_QUANTILE`, `JOBS_ADDED_BAR` and `LABEL_ROUTES` are named constants at the top of
+`process.py`. Turn them; drop a route to see what it was carrying.
 
-**Why not growth alone.** 2,039 ventures grew without sustaining themselves — 5,766 grew, 3,727
-clear both tests. Growth by itself would score those 2,039 as wins.
+### Why it is built this way
 
-**Why nonprofits count.** Profit is recorded as "Not applicable" for them, so strictly they can never
-be profitable. A quarter of this dataset is nonprofit or cover-costs-only — excluding them would
-teach the model that impact ventures are failures.
+**Why dollars gained and not a multiple.** This is the bug the whole label was rebuilt to fix. The
+previous rule required revenue to at least *double*, and doubling $1,200 is easy while doubling
+$320,000 is not — so the label quietly rewarded being small. Measured, the positive rate ran 50.3%
+at $1–1k of revenue down to 34.7% above $200k, and the served model inherited it exactly: a $1,200
+hand-weaving business scored **70** while a $320k clinic-software venture with 41 paying customers
+scored **49**. The ranking was inverted at the top, which is the only part of a queue anyone reads.
+Measured in dollars gained, that runs the right way: 23.2% at $1–1k rising to 61.7% above $200k.
 
-**Why the nonprofit waiver had to go.** Counting "Not applicable" as *passing* the sustained test
-gave those ventures a free pass: a for-profit had to grow **and** earn, a nonprofit only had to
-grow. Measured, that was worth **12 points** — nonprofits 50.5% positive against for-profits' 38.5%,
-while *growing less* (59.8% against 64.5%). The entire advantage was the waiver, not performance.
-Worse, because the old code keyed on the self-reported follow-up answer rather than
-`info_legal_status`, 116 registered for-profits used the waiver and only 522 of 1,215 legal-status
-nonprofits did.
+⚠️ **It is a trade, not a free win.** The slope did not flatten, it reversed and steepened — a
+38.6-point spread favouring large ventures where there was a 15.7-point spread favouring small ones.
+Bigger ventures clear absolute bars more easily. Whether that is signal or bias is a product
+judgement; what can be said is that the direction is now the one a reviewer would expect, and the
+old direction was an artifact of dividing.
 
-The fix is a yardstick that applies to the exempted group: philanthropic funding raised
-(`fu1inv_philan_m1`), which is populated for all 725 of them. A nonprofit now has to **raise** to
-pass, the way a for-profit has to **earn** — the same question in the currency each one runs on.
-445 of the 725 clear it. The legal-status gap is **6.1 points**, and what remains is a real finding
-rather than something we manufactured.
+**Why three routes and not just funding.** Accelerators track follow-on funding, survival and
+revenue growth, so all three belong. But the operative reason is that a funding-only label mostly
+measures **which ventures can reach capital at all**, which is a fact about a market rather than
+about a venture. Measured at the same regional quantile, funding-only scores a *better* test AUC
+(0.833, against 0.714) and a 3.13× lift — and it is the wrong label for exactly that reason.
+
+**Why regional bars and not one global figure.** A single global $50k funding bar was measured. It
+scored the best AUC of anything tried, 0.859, and is unusable: a US venture cleared it 35.2% of the
+time and a Nigerian venture 4.4%. On a dataset about emerging-market entrepreneurship that label
+ranks Nigerian founders last. The AUC was high because "can this founder reach capital" is an easier
+question than "is this venture any good".
+
+⚠️ **The regional quantile flattens geography partly by construction.** Setting each region's bar at
+its own 75th percentile makes the pass rates similar by arithmetic. That is a defensible assumption
+— we rank within a market, not across the world — but it is an assumption, and some of the
+improvement in the country spread (32.9 points down to 9.6) is the method rather than a finding.
+
+**Why the 75th percentile.** Measured at four levels. q60 gives a 41.1% positive rate, AUC 0.707,
+1.71× lift; **q75 gives 32.7%, 0.714, 1.90×**; q85 gives 27.6%, 0.701, 1.89×; q90 gives 25.4%,
+0.695, 1.87×. q75 is the peak on both AUC and lift, and past it the country spread climbs back
+(9.6 → 12.7 → 15.2) because a stricter bar selects harder for access to capital.
+
+**Why jobs counts at all.** It lets through ventures that hired before they monetised. Without it, a
+venture that went from two people to eight on grant funding is a failure. Note this is the one flat
+bar — three jobs is three jobs anywhere — while the other two are regional. Not yet measured
+regionally.
 
 **Why "Unsure" rows are dropped, not scored zero.** 566 ventures answered `Unsure` on margin, and
-the old code labelled all 566 failures — **298 of them despite having grown**. Not knowing your
+the original code labelled all 566 failures — **298 of them despite having grown**. Not knowing your
 margin is not evidence of failure, so those rows leave the dataset rather than get guessed at. That
 is the difference between the 9,567 that answered the follow-up and the 9,001 that are usable.
+
+### What this replaced, and why the nonprofit question went away
+
+The label used to read `grew AND (profitable OR nonprofit)`. Counting "Not applicable (we are a
+nonprofit)" as *passing* the profitability test gave those ventures a free pass: a for-profit had to
+grow **and** earn, a nonprofit only had to grow. Measured, that was worth **12 points** — nonprofits
+50.5% positive against for-profits' 38.5%, while *growing less* (59.8% against 64.5%). The entire
+advantage was the waiver, not performance. Worse, because the code keyed on the self-reported
+follow-up answer rather than `info_legal_status`, 116 registered for-profits used the waiver and
+only 522 of 1,215 legal-status nonprofits did.
+
+That was first fixed by judging the exempted group on philanthropic funding raised, which brought
+the gap to 6.1 points. **The three-route label makes the question moot:** philanthropic funding is
+part of the funding route, so a nonprofit is judged on raising money and a for-profit on earning it,
+with neither exempted from anything. **The gap by legal status is now 1.5 points.**
+
+`process.py` prints both that gap and the gap by revenue size on every run, so either one reopening
+is visible in the processing output rather than discovered downstream.
 
 **Profit is a category, not a number.** A pull-down: `Negative ROI`, `0% - 5%`, `6% - 10%`,
 `11% - 15%`, `16% - 20%`, `More than 20%`, `Unsure`, `Not applicable (we are a nonprofit)`.

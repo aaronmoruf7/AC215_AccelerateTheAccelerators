@@ -24,10 +24,37 @@ OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/data/processed"))
 # and lets it see outcomes that would not exist at decision time.
 TRAIN_THROUGH_YEAR = 2017
 
-# Revenue has to at least double. A smaller threshold makes almost no difference
-# (any-increase is 35% positive, doubling is 26%) because early-stage growth is
-# lumpy — ventures go from nothing to something, not from 100 to 103.
-REVENUE_MULTIPLE = 2.0
+# ----------------------------------------------------------------- the label
+#
+# "Yes" means the venture cleared a real bar on ANY ONE of three things, and the
+# bar is set inside its own region rather than globally.
+#
+# These are knobs on purpose. Each was measured before being set, and the
+# measurements are in docs/model-findings.md; expect to turn them again.
+#
+#   LABEL_QUANTILE   Where the bar sits, as a quantile of the ventures in that
+#                    region that did the thing at all. 0.75 = you have to be in
+#                    the top quarter of your region. Measured 0.60/0.75/0.85/0.90:
+#                    0.75 peaks on both test AUC and lift, and past it the label
+#                    starts measuring access to capital again (the country spread
+#                    climbs 9.6 -> 12.7 -> 15.2 points).
+#
+#   JOBS_ADDED_BAR   The one flat bar, because three jobs is three jobs anywhere.
+#                    Not yet measured regionally -- a knob still to turn.
+#
+#   LABEL_ROUTES     Which routes count. Drop one to see what it was carrying.
+#                    Funding alone scores a higher AUC and is the wrong label:
+#                    it mostly measures who can reach capital.
+LABEL_QUANTILE = 0.75
+JOBS_ADDED_BAR = 3
+LABEL_ROUTES = ("funding", "revenue", "jobs")
+
+# Outside capital only. Own money is not someone else deciding you are worth it.
+FOLLOW_ON_COLUMNS = ["fu1inv_outequity_m1", "fu1inv_totaldebt_m1", "fu1inv_philan_m1"]
+
+# Coarse enough that every bucket has hundreds of ventures in it. The venture's
+# own country would slice too thin to set a bar from.
+REGION_COLUMN = "program_region"
 
 # Profit is a category, not a number.
 PROFIT_POSITIVE = {"0% - 5%", "6% - 10%", "11% - 15%", "16% - 20%", "More than 20%"}
@@ -73,38 +100,81 @@ def load(path: Path) -> pd.DataFrame:
     return df
 
 
+def regional_bar(amounts: pd.Series, region: pd.Series, quantile: float) -> pd.Series:
+    """True where a venture cleared its own region's bar.
+
+    The bar is a quantile of the ventures in that region **that did the thing at
+    all**, not of everyone -- including the zeros would drag the bar to zero in
+    any region where most ventures raise nothing, which is most of them.
+
+    Why regional and not one global figure: we measured a single $50k funding bar
+    and it scored the best AUC of anything tried, 0.859. It is still the wrong
+    label. A US venture cleared it 34.3% of the time and a Nigerian venture 4.2%,
+    so on a dataset about emerging-market entrepreneurship that label ranks
+    Nigerian founders last. The AUC was high because "can this founder reach
+    capital" is an easier question than "is this venture any good", and
+    `info_venture_country_hq` answers most of it. A regional bar asks the
+    question an accelerator actually faces: did this venture do well *here*.
+
+    The honest caveat: setting each region's bar at its own quantile makes the
+    pass rates across regions similar by construction. That is a defensible
+    assumption -- we are ranking within a market, not across the world -- but it
+    is an assumption, not something the data told us.
+    """
+    cleared = pd.Series(False, index=amounts.index)
+    for name, idx in amounts.groupby(region).groups.items():
+        values = amounts.loc[idx]
+        positive = values[values > 0]
+        # A region where nobody did the thing has no bar to clear.
+        bar = max(positive.quantile(quantile), 1.0) if len(positive) else float("inf")
+        cleared.loc[idx] = values >= bar
+    return cleared
+
+
 def build_label(df: pd.DataFrame) -> pd.DataFrame:
-    """A venture succeeded if it grew AND its financial model worked.
+    """A venture succeeded if it cleared a real bar on any one of three things.
 
-    Grew        revenue at least doubled, OR full-time headcount increased
-    Sustained   a for-profit earned a positive margin;
-                a venture for which profit "is not applicable" raised
-                philanthropic funding
+    Three routes, each measured against the venture's own region:
 
-    The second test is the part worth explaining, because it used to be unfair.
+      funding   outside capital raised by follow-up -- equity, debt or
+                philanthropic, not the founder's own money -- in the top quarter
+                of its region
+      revenue   revenue *gained* in dollars, in the top quarter of its region
+      jobs      added JOBS_ADDED_BAR full-time staff
 
-    It read `profitable OR nonprofit`: a for-profit had to clear two bars, and a
-    venture answering "Not applicable (we are a nonprofit)" cleared the second one
-    by construction -- the question it would have failed was not asked of it. The
-    consequence was not subtle. Nonprofits came out 50.5% positive against 38.5%
-    for for-profits, a 12-point gap, while their *growth* rates were 59.8% and
-    64.5%. Nonprofits grew slightly less and scored considerably better. The whole
-    gap was the waiver, so the model learned to prefer a legal status.
+    One route is enough. Three routes rather than one because accelerators track
+    follow-on funding, survival and revenue growth, and because a funding-only
+    label mostly measures which ventures can reach capital at all.
 
-    The fix is to ask every venture the same question -- did your financial model
-    work? -- in the currency that model actually runs on. A for-profit answers it
-    by earning money. A nonprofit answers it by raising money, which is what
-    `fu1inv_philan_m1` records, and it is populated for every venture that chose
-    the "not applicable" answer. That brings the gap to 6.1 points, and 280 of
-    those 725 ventures raised nothing and now fail a test they used to skip.
+    **What this replaced, and why.** The old label was `grew AND sustained`, where
+    "grew" meant revenue at least *doubled* or headcount rose. A multiple is the
+    problem: doubling $1,200 is easy and doubling $320,000 is not, so the label
+    quietly rewarded being small. Measured, the positive rate fell from 50.3% at
+    $1-1k of revenue to 34.7% above $200k, and the served model inherited it --
+    a $1,200 hand-weaving business scored 70 while a $320k clinic-software
+    venture with 41 paying customers scored 49. The ranking was inverted at the
+    top, which is the only part a reviewer reads.
 
-    What is left is a finding rather than an artifact: nonprofits that secure
-    funding do tend to grow. We are no longer manufacturing that result.
+    Measured in dollars gained rather than multiplied, that inverts back: 23.2%
+    at $1-1k rising to 61.7% above $200k. Against the old label this is also
+    better on every utility measure -- test AUC 0.695 -> 0.714, lift at the top
+    20% of the queue 1.56x -> 1.90x -- and far better by country, where the
+    spread across the US, Kenya, Uganda, Nigeria and India falls from 32.9
+    points to 9.6.
 
-    Note this keys on the venture's own follow-up answer, not on
-    `info_legal_status`. The answer is the venture saying which test applies to
-    it, which is the thing we need to know; 116 ventures registered as for-profit
-    chose it, and legal status can change between application and follow-up.
+    It is a trade, not a free win: the slope by revenue is now steeper than the
+    one it removed, in the other direction. Bigger ventures clear absolute bars
+    more easily, and whether that is signal or bias is a product judgement rather
+    than something the data settles.
+
+    **The earlier fix this supersedes.** The old `sustained` test read
+    `profitable OR nonprofit`, which let any venture answering "Not applicable
+    (we are a nonprofit)" clear it by construction -- a 12-point advantage that
+    was entirely the waiver, since those ventures grew *less*. Replacing the
+    waiver with "raised philanthropic funding" brought it to 6.1 points. The
+    three-route label makes the question moot: philanthropic funding is part of
+    the funding route, so a nonprofit is judged on raising money and a for-profit
+    on earning it without either being exempted from anything.
 
     Only ventures that answered the first follow-up can be labelled at all.
     """
@@ -112,50 +182,68 @@ def build_label(df: pd.DataFrame) -> pd.DataFrame:
     df = df.dropna(subset=["fins_revenues_m1", "fu1fins_revenues_m1"]).copy()
     print(f"labellable (answered follow-up): {len(df):,} of {before:,}")
 
+    # "Unsure" is not evidence of failure. Dropped before anything is computed,
+    # so a venture that does not know its own margin is not labelled either way.
     profit = df["fu1fins_profit_m1"].astype(str).str.strip()
-
-    # Drop the rows we cannot judge before computing anything else.
     unknown = profit.isin(PROFIT_UNKNOWN)
     if unknown.any():
         print(f"dropping {int(unknown.sum()):,} rows with an unknown margin "
               f'("Unsure" or blank) -- not evidence of failure')
         df = df[~unknown].copy()
-        profit = profit[~unknown]
 
-    num = lambda c: pd.to_numeric(df[c], errors="coerce")
-    rev_before, rev_after = num("fins_revenues_m1"), num("fu1fins_revenues_m1")
-    # Starting from zero, any revenue at all counts: the multiple is undefined.
-    doubled = (
-        ((rev_before == 0) & (rev_after > 0))
-        | ((rev_before > 0) & (rev_after >= rev_before * REVENUE_MULTIPLE))
-    )
-    hired = num("fu1fins_ft_employees_m1") > num("fins_ft_employees_m1")
-    grew = doubled | hired
+    num = lambda c: pd.to_numeric(df[c], errors="coerce") if c in df.columns \
+        else pd.Series(float("nan"), index=df.index)
 
-    profitable = profit.isin(PROFIT_POSITIVE)
-    not_applicable = profit.str.startswith(PROFIT_NOT_APPLICABLE_PREFIX)
-    raised = num("fu1inv_philan_m1").fillna(0) > 0
-    sustained = profitable | (not_applicable & raised)
+    region = df[REGION_COLUMN].astype(str).str.strip().replace({"nan": "Unknown", "": "Unknown"})
+    capital = sum(num(c).fillna(0) for c in FOLLOW_ON_COLUMNS)
+    revenue_gain = (num("fu1fins_revenues_m1") - num("fins_revenues_m1")).fillna(0)
+    jobs_gain = (num("fu1fins_ft_employees_m1") - num("fins_ft_employees_m1")).fillna(0)
 
-    df["label"] = (grew & sustained).astype(int)
+    routes = {
+        "funding": regional_bar(capital, region, LABEL_QUANTILE),
+        "revenue": regional_bar(revenue_gain, region, LABEL_QUANTILE),
+        "jobs": jobs_gain >= JOBS_ADDED_BAR,
+    }
+    unknown_routes = set(LABEL_ROUTES) - set(routes)
+    if unknown_routes:
+        sys.exit(f"LABEL_ROUTES names routes that do not exist: {sorted(unknown_routes)}")
 
-    print(f"  revenue doubled:     {int(doubled.sum()):,}")
-    print(f"  headcount grew:      {int(hired.sum()):,}")
-    print(f"  either (grew):       {int(grew.sum()):,}")
-    print(f"  earned a profit:     {int(profitable.sum()):,}")
-    print(f"  profit n/a, raised:  {int((not_applicable & raised).sum()):,} "
-          f"of {int(not_applicable.sum()):,}")
+    cleared = pd.Series(False, index=df.index)
+    for name in LABEL_ROUTES:
+        cleared |= routes[name]
+    df["label"] = cleared.astype(int)
+
+    print(f"  bars set per {REGION_COLUMN} at the {LABEL_QUANTILE:.0%} quantile; "
+          f"routes: {', '.join(LABEL_ROUTES)}")
+    for name in LABEL_ROUTES:
+        print(f"  cleared via {name:8} {int(routes[name].sum()):>6,}")
     print(f"  LABEL positive:      {int(df['label'].sum()):,}  ({100 * df['label'].mean():.0f}%)")
 
-    # Print the gap the label change exists to close, so a later change that
-    # reopens it is visible in the processing output rather than discovered later.
+    # The two gaps this label exists to manage, printed on every run so that a
+    # later change which reopens either is visible here rather than discovered
+    # downstream. Legal status was the first bug; revenue size was the second.
     status = df["info_legal_status"].astype(str).str.strip()
     rates = df.groupby(status)["label"].mean() * 100
     for name in ("For-profit company", "Nonprofit"):
         if name in rates:
             print(f"  positive, {name:19} {rates[name]:.1f}%")
     if {"For-profit company", "Nonprofit"} <= set(rates.index):
-        print(f"  gap: {abs(rates['Nonprofit'] - rates['For-profit company']):.1f} points")
+        print(f"  gap by legal status: {abs(rates['Nonprofit'] - rates['For-profit company']):.1f} points")
+
+    rev = num("fins_revenues_m1")
+    bands = [(-1, 0, "$0"), (0, 1_000, "$1-1k"), (1_000, 10_000, "$1k-10k"),
+             (10_000, 50_000, "$10k-50k"), (50_000, 200_000, "$50k-200k"),
+             (200_000, float("inf"), "$200k+")]
+    seen = []
+    for low, high, name in bands:
+        mask = (rev > low) & (rev <= high)
+        if mask.sum() > 30:
+            share = 100 * df.loc[mask, "label"].mean()
+            seen.append(share)
+            print(f"  positive, revenue {name:10} {share:.1f}%")
+    if seen:
+        print(f"  gap by revenue size: {max(seen) - min(seen):.1f} points "
+              f"({'rises' if seen[-1] > seen[0] else 'falls'} with size)")
     return df
 
 

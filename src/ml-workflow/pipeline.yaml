@@ -87,7 +87,7 @@ deploymentSpec:
           \    threshold get deployed, and this is where that rule lives -- stated\
           \ in\n    advance, as a retraining policy should be, rather than judged\
           \ after the fact\n    by whoever is looking.\n\n    The threshold is ours\
-          \ to set and ours to defend. 0.65 sits below the 0.695 the\n    `form` variant\
+          \ to set and ours to defend. 0.65 sits below the 0.714 the\n    `form` variant\
           \ currently reaches and well above 0.50, which is a coin flip.\n    \"\"\
           \"\n    import json\n    from pathlib import Path\n\n    metrics = json.loads((Path(model.path)\
           \ / variant / \"metrics.json\").read_text())\n    test_auc = metrics[\"\
