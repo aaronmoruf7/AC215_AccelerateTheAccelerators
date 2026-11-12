@@ -56,34 +56,40 @@ milestone complete or establish general interview/retrieval judgment quality.
 **Five findings worth reading before anything else**, all in
 [`docs/model-findings.md`](docs/model-findings.md):
 
-- Excluding all **19 protected founder characteristics** — gender, age, country of birth, country
-  of residence — cost **0.001** test AUC. Fairness was close to free.
-- Regularizing took the train/test gap from **0.206 to 0.103** and *improved* test AUC.
-- **A reviewer reading our top 20% finds 1.6× more good ventures** than reading in arbitrary order
-  — 67.3% against a 43.2% base rate. AUC asks how often a random good venture outranks a random bad
+- **The label was rebuilt, and it is the most consequential thing in the repo.** It used to read
+  `grew AND sustained`, where "grew" meant revenue at least *doubled*. A multiple is the problem:
+  doubling $1,200 is easy and doubling $320,000 is not, so the label quietly rewarded being small —
+  the positive rate ran 50.3% at $1–1k of revenue down to 34.7% above $200k. The served model
+  inherited it exactly, and `scripts/score-examples.py` showed a $1,200 hand-weaving business
+  scoring **70** against a $320k clinic-software venture with 41 paying customers scoring **49**.
+  The ranking was inverted at the top, which is the only part of a queue a reviewer reads.
+- **It now asks for a real bar on any one of three things, set inside the venture's own region.**
+  Outside capital raised, or revenue *gained in dollars*, each in the top quarter of its region — or
+  three new full-time jobs. A Nairobi venture needs to raise **$24k**; a US venture needs
+  **$200k**. The change moved test AUC **0.695 → 0.714**, lift at the top of the queue
+  **1.56× → 1.90×**, the gap by legal status **6.1 → 1.5 points**, the spread across five countries
+  **32.9 → 9.6 points**, and the worked examples now rank the $320k venture first.
+  ⚠️ It is a trade: the slope by revenue reversed *and steepened*, so the label now favours larger
+  ventures more than it used to favour small ones.
+- **Two outright bugs were found in the old label before it was replaced.** A nonprofit answering
+  "profit is not applicable to us" cleared the profitability test by construction — a 12-point
+  advantage that was entirely the waiver, since those ventures *grew less*. And 566 rows answering
+  "Unsure" on margin were scored as **failures**, 298 of which had grown. Missing evidence is not
+  evidence; those rows are dropped.
+- **A reviewer reading our top 20% finds 1.9× more good ventures** than reading in arbitrary order —
+  63.9% against a 33.7% base rate. AUC asks how often a random good venture outranks a random bad
   one, which is not how anyone uses a queue, so `train.py` reports **precision@k** at 5/10/20/30%
-  alongside it. The two measures rank all six variants identically.
-- **The label used to be unfair to for-profits, and we fixed it.** It read
-  `grew AND (profitable OR nonprofit)`, which waived the profitability test for any venture
-  answering "profit is not applicable to us" — so they cleared a bar nobody set for them. The
-  result was a **12-point gap**: nonprofits 50.5% positive against 38.5%, while *growing less*
-  (59.8% against 64.5%). The whole advantage was the waiver. It now reads
-  `grew AND sustained`, where a for-profit is sustained by earning money and a nonprofit by
-  raising it (`fu1inv_philan_m1`) — the same question in the currency each model runs on. **The gap
-  is 6.1 points** and what remains is a real finding rather than something we manufactured.
-  Two things fell out of fixing it: 280 of those 725 ventures raised nothing and now fail a test
-  they used to skip, and 566 rows answering "Unsure" were being scored as *failures* — 298 of
-  which had grown. Missing evidence is not evidence, so those rows are dropped.
-- **Fixing that did not fix the ranking, and we know why.** `scripts/score-examples.py` scores
-  three worked ventures through the same bundle the API serves, and a $0-revenue nonprofit still
-  outranks a $320k venture with 19 staff. The remaining cause is the *other* half of the label:
-  growth is measured **relatively**, so doubling $1k counts the same as doubling $320k. Positive
-  rate falls from 50.5% at $1–1k revenue to 33.6% above $200k. Larger ventures fail our own
-  yardstick more often, and the model learns that faithfully — it is the definition, not a bug.
-  That also explains the country feature: US ventures are 24.6% positive against Uganda's 58.6%,
-  which is a statement about starting size, not about Uganda. **This is an open product question,
-  not an MS3 one**, and `docs/model-findings.md` records the candidate labels we tested — including
-  why a "raised $50k" bar scores a far better AUC and is nonetheless the wrong answer.
+  alongside it. Note that raw precision *fell* with the new label while lift rose sharply: precision
+  tracks the base rate, so lift is the comparison that survives a change of label.
+- **Excluding all 19 protected founder characteristics** — gender, age, country of birth, country of
+  residence, previous job countries — costs **0.003** test AUC, and the `fair` variant has the
+  *highest lift of any variant* at 1.95×. Fairness is free on the measure that matches use.
+  Regularizing separately takes the train/test gap from **0.177 to 0.119** without moving test AUC.
+
+**The shipped model is no longer the most accurate one, on purpose.** `baseline` scores 0.742 and
+`form` scores 0.714. `form` trains on only the 25 fields the application form asks, and the others
+expect 160–180 columns — so serving one of them would mean scoring every live request with 135+
+values missing. The 0.028 buys a model whose inputs exist in production.
 
 ---
 

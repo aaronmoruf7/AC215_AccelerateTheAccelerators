@@ -1,35 +1,35 @@
 {
   "variant": "form",
   "why": "only the 25 fields the application form collects. This is the one the API serves.",
-  "train_auc": 0.7959,
-  "test_auc": 0.6952,
-  "gap": 0.1006,
+  "train_auc": 0.7929,
+  "test_auc": 0.7138,
+  "gap": 0.0791,
   "precision_at_k": {
-    "base_rate": 0.4319,
+    "base_rate": 0.3367,
     "k": {
       "top_5pct": {
         "n": 149,
-        "hits": 107,
-        "precision": 0.7181,
-        "lift": 1.663
+        "hits": 112,
+        "precision": 0.7517,
+        "lift": 2.233
       },
       "top_10pct": {
         "n": 298,
-        "hits": 211,
-        "precision": 0.7081,
-        "lift": 1.639
+        "hits": 208,
+        "precision": 0.698,
+        "lift": 2.073
       },
       "top_20pct": {
         "n": 596,
-        "hits": 401,
-        "precision": 0.6728,
-        "lift": 1.558
+        "hits": 381,
+        "precision": 0.6393,
+        "lift": 1.899
       },
       "top_30pct": {
         "n": 895,
-        "hits": 567,
-        "precision": 0.6335,
-        "lift": 1.467
+        "hits": 494,
+        "precision": 0.552,
+        "lift": 1.639
       }
     }
   },
@@ -49,60 +49,60 @@
     "random_state": 215
   },
   "top_features": {
-    "fins_profit_m1": 0.06653,
-    "info_venture_country_hq": 0.03354,
-    "fins_revenues_sincefound": 0.00866,
-    "fins_revenues_m1": 0.00828,
-    "fins_ft_employees_m1": 0.00614,
-    "fins_pt_employees_m1": 0.00523,
-    "inv_outequity_sincefound": 0.00494,
-    "info_legal_status": 0.00446,
-    "inv_ownmoney_sincefound": 0.00281,
-    "info_target_margin": 0.00202,
-    "accel_ben_rank_business_skills": 0.00152,
-    "info_sector": 0.00142,
-    "accel_ben_rank_network": 0.00132,
-    "info_financial_goals": 0.00125,
-    "found_name2_education": 0.00103,
-    "found_additional_cnt": 0.00086,
-    "accel_ben_rank_direct_funding": 0.00082,
-    "info_has_website": 0.00057,
-    "found_name2_prior_np": 0.0005,
-    "accel_ben_rank_mentorship": 0.00038,
-    "accel_ben_rank_access_entreprene": 0.00034,
-    "accel_ben_rank_access_investors": 0.00034,
-    "inv_totaldebt_m1": 0.0,
-    "accel_ben_rank_aware_cred": -0.00036,
-    "found_name3_education": -0.00081
+    "inv_outequity_sincefound": 0.02861,
+    "fins_revenues_sincefound": 0.02817,
+    "info_venture_country_hq": 0.02425,
+    "info_has_website": 0.01633,
+    "fins_ft_employees_m1": 0.01102,
+    "info_sector": 0.00967,
+    "inv_ownmoney_sincefound": 0.00722,
+    "found_name2_education": 0.00519,
+    "fins_revenues_m1": 0.00434,
+    "inv_totaldebt_m1": 0.00373,
+    "fins_pt_employees_m1": 0.00372,
+    "found_name3_education": 0.00251,
+    "info_legal_status": 0.00184,
+    "fins_profit_m1": 0.00159,
+    "accel_ben_rank_access_entreprene": 0.00141,
+    "accel_ben_rank_business_skills": 0.00108,
+    "found_additional_cnt": 0.00107,
+    "info_target_margin": 0.00057,
+    "info_financial_goals": 0.00047,
+    "found_name2_prior_np": 0.00041,
+    "accel_ben_rank_mentorship": 0.00031,
+    "accel_ben_rank_direct_funding": 0.00027,
+    "accel_ben_rank_access_investors": 0.0,
+    "accel_ben_rank_aware_cred": -3e-05,
+    "accel_ben_rank_network": -0.00028
   },
   "decay_curve": [
     {
       "year": 2016,
       "years_after_training": 1,
       "n": 1757,
-      "auc": 0.674
+      "auc": 0.701
     },
     {
       "year": 2017,
       "years_after_training": 2,
       "n": 2104,
-      "auc": 0.664
+      "auc": 0.668
     },
     {
       "year": 2018,
       "years_after_training": 3,
       "n": 1894,
-      "auc": 0.676
+      "auc": 0.692
     },
     {
       "year": 2019,
       "years_after_training": 4,
       "n": 1088,
-      "auc": 0.669
+      "auc": 0.694
     }
   ],
   "provenance": {
-    "git_commit": "c38b11d1dc470f5fb98d30926ccfc75bfc55bb6e",
+    "git_commit": "af17dbe8be30495ab3985f5a7785b7574389057e",
     "git_branch": "milestone3",
     "git_dirty": true,
     "python": "3.14.5"

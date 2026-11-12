@@ -101,6 +101,57 @@ after. Both services run at `min-instances=0`, and the interview backend loads a
 model at startup. Everything after the cold start was sub-second. Worth knowing before a live demo:
 send one throwaway request first.
 
+## 4. The label change, live
+
+The label was rebuilt on 12 November (see `docs/model-findings.md` section 4) and the API redeployed
+with the retrained model: revision **api-service-00006-2f9**, image tag **20261112-014727**.
+
+The same application, submitted before and after:
+
+```bash
+curl -s -X POST $API/applications -H 'Content-Type: application/json' \
+  -d @- <<'JSON'
+{ "venture_name": "Clinic Records Co", ... $320k revenue, 19 staff, >20% margin ... }
+JSON
+```
+
+| | score |
+|---|---|
+| old label (multiple-based growth) | 49 |
+| **new label (regional bars, three routes)** | **63** |
+
+That is the inversion closing on the deployed service, not just in a notebook. Under the old label
+a $1,200 hand-weaving business scored 70 and this $320k venture scored 49.
+
+### The queue, after
+
+`POST /applications` stores the score computed at submission time and there is no re-scoring
+endpoint, by design: this is an append-only application log, and a row records what the model said
+when that founder applied. The consequence is that a redeploy leaves older rows carrying older
+scores, and a queue holding both vintages is not ranked by any single model. The rows from before
+the label change were all our own smoke tests from deploys and debugging, so they were deleted and
+the eight synthetic applications in `scripts/seed-demo-applications.py` resubmitted. The live queue
+now reads:
+
+| rank | score | venture | revenue at application |
+|---|---|---|---|
+| 1 | 64 | Cold Chain Collective | $145,000 |
+| 2 | 63 | Clinic Records Co | $320,000 |
+| 3 | 56 | Solar Kiosk Collective | $48,000 |
+| 4 | 34 | Tabia Learning | $26,000 |
+| 5 | 32 | Maji Works | $3,000 |
+| 6 | 26 | Seed Share Trust | $0, nonprofit |
+| 7 | 20 | Anwa Crafts | $1,200 |
+| 8 | 18 | Mazao Agritech | $9,000, negative ROI |
+
+**Anwa Crafts was ranked 1st at 70 under the old label and is 7th at 20 under the new one.** That is
+the same $1,200 hand-weaving business, scored by the same code path, before and after the label was
+rebuilt — and it is the clearest single piece of evidence that the inversion described in
+`docs/model-findings.md` section 4 is actually closed on the deployed service.
+
+The ventures are synthetic. No GALI respondent appears in them: the real data is licensed and
+describes identifiable ventures.
+
 ## What this proves about the architecture
 
 Two Cloud Run services, one Cloud SQL instance:

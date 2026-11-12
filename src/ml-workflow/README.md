@@ -19,8 +19,9 @@ is a rule set in advance, not a judgment made afterwards by whoever is looking.
 ## Run it
 
 ```bash
-python pipeline.py              # compile to pipeline.yaml -- offline, needs no credentials
-python pipeline.py --submit     # compile, then submit it to Vertex AI
+python pipeline.py                       # compile to pipeline.yaml -- offline, no credentials
+python pipeline.py --submit              # compile, then submit it to Vertex AI
+python pipeline.py --submit --no-cache   # ... and actually re-run every step
 ```
 
 Compiling and submitting are separate on purpose: `pipeline.yaml` is a description, and nothing runs
@@ -41,12 +42,36 @@ python pipeline.py && git diff --stat pipeline.yaml   # empty diff means they ag
 |---|---|---|
 | `raw_uri` | `/gcs/ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx` | Vertex mounts the bucket at `/gcs`, so this is the object `data-collector` writes |
 | `variant` | `form` | which training variant to build; `form` is what the API serves |
-| `minimum_auc` | `0.65` | the deploy gate. Below the 0.695 `form` currently reaches, well above 0.50 |
+| `minimum_auc` | `0.65` | the deploy gate. Below the 0.714 `form` currently reaches, well above 0.50 |
 
 Project, region and bucket come from `AC215_PROJECT`, `GOOGLE_CLOUD_REGION` and `GCS_BUCKET_DATA`.
 `AC215_PROJECT` defaults to `ac215-aaron` and is deliberately **not** read from
 `GOOGLE_CLOUD_PROJECT` — see the comment at the top of `pipeline.py` for the time that variable
 pointed at an unrelated project and nearly created billable resources there.
+
+## Caching will lie to you, and it did
+
+**Pass `--no-cache` after changing any step's code.** This cost us a run and is worth knowing before
+it costs you one.
+
+Vertex caches a step by hashing its component definition and its inputs. Our components name their
+images by the **`:latest` tag** — so rebuilding an image and pushing it leaves the tag string
+unchanged, leaves the hash unchanged, and Vertex reuses the previous run's outputs.
+
+We changed the label, rebuilt both images, pushed them, submitted, and got back:
+
+```
+process    SKIPPED
+train      SKIPPED
+evaluate   SUCCEEDED      <- and the pipeline reported SUCCEEDED
+```
+
+A green pipeline that ran nothing, and would have been filed as evidence for a label it never saw.
+The same run with `--no-cache` took six minutes and all three steps actually ran.
+
+The real fix is to name images by **digest** rather than by tag, so a rebuild changes the identifier
+and the cache invalidates itself. That is Milestone 5 work; until then the flag is the honest way to
+get a run that ran.
 
 ## Two things that will look like errors and are not
 
@@ -60,7 +85,9 @@ pointed at an unrelated project and nearly created billable resources there.
 
 ## Evidence
 
-A completed run — 3/3 steps green, `variant form`, `minimum_auc 0.65` — is at
-[`docs/evidence/vertex-pipeline-run.jpg`](../../docs/evidence/vertex-pipeline-run.jpg).
+A completed run — 3/3 steps green, `variant form`, `minimum_auc 0.65`, six minutes — is at
+[`docs/evidence/vertex-pipeline-run.jpg`](../../docs/evidence/vertex-pipeline-run.jpg). That is run
+`accelerator-ranker-20261111212709`, submitted with `--no-cache` after the label change, so all
+three steps genuinely executed rather than being served from cache.
 
 Root README: [How to run the ML pipeline](../../README.md#how-to-run-the-ml-pipeline).
