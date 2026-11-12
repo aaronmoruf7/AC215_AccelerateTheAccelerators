@@ -123,11 +123,34 @@ JSON
 That is the inversion closing on the deployed service, not just in a notebook. Under the old label
 a $1,200 hand-weaving business scored 70 and this $320k venture scored 49.
 
-⚠️ **Reading the live queue, note the dates.** `POST /applications` stores the score computed at
-submission time and there is no re-scoring endpoint, by design — this is an append-only application
-log, and a row records what the model said when the founder applied. So rows created before
-2026-11-12T01:48Z carry old-label scores and rows after it carry new-label ones. The two are not
-comparable, and a queue holding both is not ranked by a single model.
+### The queue, after
+
+`POST /applications` stores the score computed at submission time and there is no re-scoring
+endpoint, by design: this is an append-only application log, and a row records what the model said
+when that founder applied. The consequence is that a redeploy leaves older rows carrying older
+scores, and a queue holding both vintages is not ranked by any single model. The rows from before
+the label change were all our own smoke tests from deploys and debugging, so they were deleted and
+the eight synthetic applications in `scripts/seed-demo-applications.py` resubmitted. The live queue
+now reads:
+
+| rank | score | venture | revenue at application |
+|---|---|---|---|
+| 1 | 64 | Cold Chain Collective | $145,000 |
+| 2 | 63 | Clinic Records Co | $320,000 |
+| 3 | 56 | Solar Kiosk Collective | $48,000 |
+| 4 | 34 | Tabia Learning | $26,000 |
+| 5 | 32 | Maji Works | $3,000 |
+| 6 | 26 | Seed Share Trust | $0, nonprofit |
+| 7 | 20 | Anwa Crafts | $1,200 |
+| 8 | 18 | Mazao Agritech | $9,000, negative ROI |
+
+**Anwa Crafts was ranked 1st at 70 under the old label and is 7th at 20 under the new one.** That is
+the same $1,200 hand-weaving business, scored by the same code path, before and after the label was
+rebuilt — and it is the clearest single piece of evidence that the inversion described in
+`docs/model-findings.md` section 4 is actually closed on the deployed service.
+
+The ventures are synthetic. No GALI respondent appears in them: the real data is licensed and
+describes identifiable ventures.
 
 ## What this proves about the architecture
 
