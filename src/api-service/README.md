@@ -81,14 +81,14 @@ That matters more than it sounds. The other variants train on 160–180 GALI col
 only ever asks 25 of them. Serving one of those would mean scoring a row with 135+ values missing on
 every single request — training-serving skew built in on purpose. It is also the best model:
 
-| variant | features | train AUC | test AUC | gap |
-|---|---|---|---|---|
-| `baseline` (what MS2 shipped) | 180 | 0.880 | 0.679 | 0.201 |
-| `fair` — minus 19 protected characteristics | 161 | 0.873 | 0.676 | 0.197 |
-| `tuned` — fair, regularized harder | 161 | 0.797 | 0.682 | 0.114 |
-| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.807 | 0.667 | 0.140 |
-| **`form` — only what the form asks** | **25** | 0.801 | **0.688** | **0.112** |
-| `form_noprofit` | 24 | 0.766 | 0.673 | 0.093 |
+| variant | features | train AUC | test AUC | gap | p@20% |
+|---|---|---|---|---|---|
+| `baseline` (what MS2 shipped) | 180 | 0.874 | 0.688 | 0.185 | 63.9% |
+| `fair` — minus 19 protected characteristics | 161 | 0.893 | 0.687 | 0.206 | 64.6% |
+| `tuned` — fair, regularized harder | 161 | 0.795 | 0.692 | 0.103 | 66.1% |
+| `noprofit` — tuned, without `fins_profit_m1` | 160 | 0.821 | 0.675 | 0.146 | 61.2% |
+| **`form` — only what the form asks** | **25** | 0.796 | **0.695** | **0.101** | **67.3%** |
+| `form_noprofit` | 24 | 0.765 | 0.676 | 0.089 | 63.6% |
 
 Twenty-five questions beat 180 columns, with half the overfitting gap.
 
