@@ -12,7 +12,15 @@ system, so the founder's flow feeds the reviewer's.
 
 1. **Fills in the application** in our app — structured fields plus six free-text questions (below).
 2. **Submits.** The model scores the application **immediately**, inside the submit request.
-   Prediction takes milliseconds, so no background job is needed. The founder never sees the score.
+   Prediction takes milliseconds, so no background job is needed.
+
+   **The score is not shown to the founder.** Note what that does and does not mean today:
+   `POST /applications` *does* return `score` in its response, because the same endpoint serves the
+   reviewer's tooling and the score is what the queue is ordered by. Nothing displays it to a
+   founder because the founder-facing UI is Milestone 4. When that UI is built it must not render
+   the field — and if the API is ever called directly by a founder's client, the score needs moving
+   out of this response and into a reviewer-only read. Recorded here so the decision is deliberate
+   rather than discovered.
 3. **If the reviewer picks them**, they receive an interview invitation.
 4. **Does the interview.** One question at a time, each chosen from what their application left
    unresolved against the rubric.

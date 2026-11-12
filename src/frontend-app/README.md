@@ -9,8 +9,15 @@ browser, or look at the `.png` versions.
 
 | screen | what it shows |
 |---|---|
-| `reviewer-queue` | the whole cycle's applications, ordered. The large band in the middle is the one a human could not rank; the obvious yes and obvious no piles are small. Applications with too little information are marked **not scored** rather than guessed at. |
-| `interview` | one venture from that band, before and after its interview. Four questions, what each one established, and the score it moved to. |
+| `reviewer-queue` | the whole cycle's applications, ordered by score. Applications with too little information are marked **not scored** rather than guessed at. |
+| `interview` | one venture, before and after its interview. Four questions, what each one established, and the score it moved to. |
+
+⚠️ **These mock-ups predate the flow.** They were drawn for Milestone 1 and they frame the queue
+around a large unrankable band in the middle, with the interview resolving ties there. The flow
+decided on 5 November is different: the reviewer **reads from the top of the list** and interviews
+as many as cohort capacity allows — the model's job is to decide which few are worth the reviewer's
+time, not to flag ties. [`docs/user-flows.md`](../../docs/user-flows.md) is the source of truth, and
+the Milestone 4 screens follow it rather than these.
 
 Together they are the product in two pictures: **the model orders the pile, and the interview
 resolves the ones the model could not separate.**

@@ -138,9 +138,10 @@ ranking someone on them is not defensible out loud.
 | `found_name2_age` | Founder 2 age |
 | `impact_demog_group` | Demographic group impacted |
 
-Excluding them costs measured AUC. **Report that cost rather than hiding it** — "we gave up N points
-of AUC to stop ranking founders on where they were born" is a far stronger answer than 0.679 with
-birthplace quietly in the mix.
+Excluding them costs measured AUC. **Report that cost rather than hiding it** — and the measurement
+is in: **0.001**, from 0.688 to 0.687 between the `baseline` and `fair` variants. "We gave up a
+thousandth of a point of AUC to stop ranking founders on where they were born" is a far stronger
+answer than 0.688 with birthplace quietly in the mix.
 
 ---
 
