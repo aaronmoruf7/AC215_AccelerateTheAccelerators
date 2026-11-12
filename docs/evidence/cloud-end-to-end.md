@@ -101,6 +101,34 @@ after. Both services run at `min-instances=0`, and the interview backend loads a
 model at startup. Everything after the cold start was sub-second. Worth knowing before a live demo:
 send one throwaway request first.
 
+## 4. The label change, live
+
+The label was rebuilt on 12 November (see `docs/model-findings.md` section 4) and the API redeployed
+with the retrained model: revision **api-service-00006-2f9**, image tag **20261112-014727**.
+
+The same application, submitted before and after:
+
+```bash
+curl -s -X POST $API/applications -H 'Content-Type: application/json' \
+  -d @- <<'JSON'
+{ "venture_name": "Clinic Records Co", ... $320k revenue, 19 staff, >20% margin ... }
+JSON
+```
+
+| | score |
+|---|---|
+| old label (multiple-based growth) | 49 |
+| **new label (regional bars, three routes)** | **63** |
+
+That is the inversion closing on the deployed service, not just in a notebook. Under the old label
+a $1,200 hand-weaving business scored 70 and this $320k venture scored 49.
+
+⚠️ **Reading the live queue, note the dates.** `POST /applications` stores the score computed at
+submission time and there is no re-scoring endpoint, by design — this is an append-only application
+log, and a row records what the model said when the founder applied. So rows created before
+2026-11-12T01:48Z carry old-label scores and rows after it carry new-label ones. The two are not
+comparable, and a queue holding both is not ranked by a single model.
+
 ## What this proves about the architecture
 
 Two Cloud Run services, one Cloud SQL instance:

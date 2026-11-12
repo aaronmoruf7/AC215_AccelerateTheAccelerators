@@ -141,6 +141,8 @@ def main() -> int:
     ap.add_argument("--out", default="pipeline.yaml", help="where to write the compiled pipeline")
     ap.add_argument("--submit", action="store_true", help="submit it after compiling")
     ap.add_argument("--variant", default="form")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="re-run every step even if Vertex thinks it can reuse one")
     args = ap.parse_args()
 
     compiler.Compiler().compile(pipeline_func=ranker_pipeline, package_path=args.out)
@@ -175,7 +177,19 @@ def main() -> int:
         parameter_values={"variant": args.variant},
         # Vertex reads and writes every step's artifacts here, so the service
         # account running the pipeline needs object access to this bucket.
-        enable_caching=True,
+        #
+        # Caching is a trap here, and it caught us once. The cache key is built
+        # from the component definition and its inputs -- and our components name
+        # their images by the `:latest` tag. Rebuild and push a new image and the
+        # tag string is unchanged, so the key is unchanged, so Vertex reuses the
+        # previous run's outputs and reports SUCCEEDED having run nothing. We
+        # changed the label, pushed new images, submitted, and got back
+        # process=SKIPPED train=SKIPPED with a green pipeline.
+        #
+        # So: pass --no-cache after changing any step's code. The real fix is to
+        # name images by digest rather than by tag, which is MS5 work; until then
+        # this flag is the honest way to get a run that actually ran.
+        enable_caching=not args.no_cache,
     )
     job.submit()
     print(f"\nsubmitted: {job.resource_name}")
