@@ -37,8 +37,40 @@ A separate authenticated, read-only Vertex REST metadata request on 13 November 
 | `evaluate` | `SUCCEEDED` | 02:32:10.027755 | 02:33:11.792587 |
 
 This corroborates the saved pipeline execution shown in [vertex-pipeline-run.jpg](vertex-pipeline-run.jpg).
-The request used existing application-default credentials; no credential values are included here.
-It started no jobs or model calls. The metadata does not independently link this pipeline to a
-particular W&B run, metric file, source revision or deployed model digest. Those provenance links
-remain unverified by this check. A successful `evaluate` task also does not prove deployment gating:
-its boolean output is not consumed by a conditional deployment step in the current pipeline.
+The requests used existing application-default credentials; no credential values are included here.
+They started no jobs or model calls.
+
+### Training artifact cross-check
+
+A further read-only check at **2026-11-13 13:46:22 UTC** followed the pipeline's recorded `train`
+output (`system.Model` artifact `8226208670828128071`) to:
+
+```text
+gs://ac215-accelerator-data/pipeline-root/117015234674/accelerator-ranker-20261111212709/train_-4146750860833062912/model/form/metrics.json
+```
+
+That object returned HTTP 200. All metric values it reports match the committed
+[metrics-form.json](metrics-form.json), including test AUC **0.7138**, train AUC **0.7929**,
+6,019 training rows, 2,982 test rows, 25 features, hyperparameters and precision/lift values.
+The JSON files are not identical: their `provenance` differs, and the committed file also contains
+local explanatory `why` and `dropped_features` fields absent from the fetched object.
+The fetched metrics response SHA-256 is
+`2993284b507805d4e3442316fcecde3e5b827c9c2966086ac409354d1537b33b`.
+
+The pipeline also identifies training CustomJob `4963423292846243840`. Reading that job confirmed
+`JOB_STATE_SUCCEEDED`, an `e2-standard-4` worker and execution from **2026-11-12 02:31:28 to
+02:32:07 UTC**. The evaluation task consumed the same model artifact and recorded boolean `true`
+against `minimum_auc=0.65`. This links the documented metrics to an actual completed Vertex
+training run, rather than only a local training result.
+
+A read-only Cloud Logging query for this CustomJob (checked at **13:47:02 UTC** on 13 November)
+found an explicit worker message that **W&B tracking was skipped because `WANDB_API_KEY` was
+absent**. The existing W&B runs screenshot therefore documents separate experiments, not tracking
+of this Vertex pipeline training execution. No secret value was read or recorded.
+
+Remaining provenance limits: the training job records the mutable image tag
+`model-training:latest`; its metrics record has null Git commit/branch. These checks do not
+establish the exact training image digest/source revision or the identity of the model artifact
+baked into the deployed API. A successful `evaluate` task and its `true` output
+also do not establish deployment enforcement: the current pipeline has no conditional deployment
+step consuming that boolean.

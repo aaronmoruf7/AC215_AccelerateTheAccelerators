@@ -94,6 +94,9 @@ A completed run — 3/3 steps green, `variant form`, `minimum_auc 0.65`, six min
 `accelerator-ranker-20261111212709`, submitted with `--no-cache` after the label change, so all
 three steps genuinely executed rather than being served from cache. The
 [13 November metadata read-check](../../docs/evidence/ms3-read-check-20261113.md#vertex-pipeline-metadata)
-independently confirms their saved successful statuses; it does not establish W&B run or model-artifact identity.
+confirms their saved successful statuses and links the pipeline training artifact to the committed
+metrics. Worker logs explicitly show W&B tracking was skipped for this run because its key was
+absent; the existing W&B screenshot represents separate experiments. Exact source/image digest
+and deployed-artifact identity remain unverified.
 
 Root README: [How to run the ML pipeline](../../README.md#how-to-run-the-ml-pipeline).
