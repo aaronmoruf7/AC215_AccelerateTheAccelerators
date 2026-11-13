@@ -7,6 +7,10 @@ Captured 2026-11-09 21:15 EST, against the service deployed by `./scripts/deploy
 The same three calls as [`api-container-run.md`](api-container-run.md), which ran the image on a
 laptop. The requests are identical; only the host changed.
 
+For a later genuine browser screenshot of the deployed service responding to a request, see the
+[13 November read-check](ms3-read-check-20261113.md). This page retains the original November 9
+deployment, prediction and restart evidence.
+
 ## The service in the console
 
 ![Cloud Run service details for api-service: revision 00003-j5m serving 100% of traffic](cloud-run-service.png)

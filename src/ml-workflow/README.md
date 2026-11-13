@@ -10,11 +10,15 @@ Three steps: **`process` → `train` → `evaluate`.**
 |---|---|---|
 | `process` | `data-processor:latest` | cleans the raw GALI workbook into labelled train/test parquet |
 | `train` | `model-training:latest` | trains one variant, writes the model and its `metrics.json` |
-| `evaluate` | `python:3.12-slim` | **a gate, not a report** — passes only if test AUC ≥ `minimum_auc` |
+| `evaluate` | `python:3.12-slim` | returns whether test AUC ≥ `minimum_auc`; does not block deployment |
 
-The first two steps run the same images compose runs, so the pipeline and a developer's laptop cannot
-drift apart. `evaluate` returns a boolean rather than printing a verdict, because the deploy decision
-is a rule set in advance, not a judgment made afterwards by whoever is looking.
+The first two steps package the same component implementations used by Compose. The pipeline
+pulls registry images while Compose builds locally, so matching versions depends on publishing
+the intended revision. `evaluate` returns a boolean against a threshold set in advance.
+The current pipeline has no deployment step or conditional consumer of that boolean; returning
+`False` does not fail the pipeline. The separate `scripts/deploy-api.sh` also does not read it.
+The threshold is an evaluation result, not an enforced deployment gate; wiring enforcement remains
+follow-up work.
 
 ## Run it
 
@@ -42,7 +46,7 @@ python pipeline.py && git diff --stat pipeline.yaml   # empty diff means they ag
 |---|---|---|
 | `raw_uri` | `/gcs/ac215-accelerator-data/raw/gali/GALI_External_DataRelease_2020.xlsx` | Vertex mounts the bucket at `/gcs`, so this is the object `data-collector` writes |
 | `variant` | `form` | which training variant to build; `form` is what the API serves |
-| `minimum_auc` | `0.65` | the deploy gate. Below the 0.714 `form` currently reaches, well above 0.50 |
+| `minimum_auc` | `0.65` | threshold for the returned boolean; below the 0.714 `form` currently reaches, above 0.50 |
 
 Project, region and bucket come from `AC215_PROJECT`, `GOOGLE_CLOUD_REGION` and `GCS_BUCKET_DATA`.
 `AC215_PROJECT` defaults to `ac215-aaron` and is deliberately **not** read from
@@ -88,6 +92,8 @@ get a run that ran.
 A completed run — 3/3 steps green, `variant form`, `minimum_auc 0.65`, six minutes — is at
 [`docs/evidence/vertex-pipeline-run.jpg`](../../docs/evidence/vertex-pipeline-run.jpg). That is run
 `accelerator-ranker-20261111212709`, submitted with `--no-cache` after the label change, so all
-three steps genuinely executed rather than being served from cache.
+three steps genuinely executed rather than being served from cache. The
+[13 November metadata read-check](../../docs/evidence/ms3-read-check-20261113.md#vertex-pipeline-metadata)
+independently confirms their saved successful statuses; it does not establish W&B run or model-artifact identity.
 
 Root README: [How to run the ML pipeline](../../README.md#how-to-run-the-ml-pipeline).

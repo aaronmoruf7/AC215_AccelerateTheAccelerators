@@ -34,23 +34,23 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **Experiment tracking** | `train.py` logs to Weights & Biases, and now **saves the model** — it previously wrote only `metrics.json`, so there was no artifact to serve. |
 | **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
 | **Vertex AI training** | `src/model-training/submit_vertex.py` — the same container, run on Google's machines instead of a laptop. |
-| **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a deployment gate on test AUC. |
+| **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a test-AUC threshold result; deployment enforcement is not wired in. |
 | **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
 | **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
 | **Lockfiles** | `uv.lock` for all six services. `.gitignore` had been silently ignoring them. |
 | **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so none of them had a job. |
 
 **Yicheng’s MS3 backend/RAG scope — steps 11b and 16 — is implemented and verified.**
-The integration source is published on `yicheng/ms3-integration` in
+The integration source was merged into `milestone3` through
 [PR15](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/15).
 The private cloud test used scripted interview reasoning with real RAG. A separate
 two-answer direct Gemini engine walkthrough also completed, with retained judgment
 warnings; it was not Gemini running through Cloud Run. See the
 [current cloud and live verification record](src/interview-service/docs/ms3-cloud-verification.md).
 
-Team review and merge into `milestone3`, confirmation that the intended staff
-caller can invoke the private API, the presentation and course submission remain
-separate handoff work. This scoped completion does not declare the whole team’s
+The public API is accessible without a Google account; direct use of the separate
+private preview requires an authorized caller. Presentation and course-submission
+confirmation remain separate handoff work. This scoped completion does not declare the whole team’s
 milestone complete or establish general interview/retrieval judgment quality.
 
 **Five findings worth reading before anything else**, all in
@@ -226,8 +226,10 @@ Three steps: `process` → `train` → `evaluate`.
 
 **Nothing in `pipeline.py` states an order.** Each step takes the previous step's `.output` as an
 input, and that reference is simultaneously the data handoff and the dependency — the compiler
-works the sequence out from the wiring. `evaluate` is a gate, not a report: it compares test AUC
-against a threshold set in advance and returns whether the model is fit to deploy.
+works the sequence out from the wiring. `evaluate` compares test AUC against a threshold set in
+advance and returns a boolean. The current pipeline has no conditional deployment step, and
+`scripts/deploy-api.sh` does not consume that result. A below-threshold result does not fail the
+pipeline or prevent manual deployment; enforcing the policy remains follow-up work.
 
 Compiling is offline. Nothing runs until it is submitted.
 
@@ -260,6 +262,8 @@ curl "localhost:9000/applications?limit=20"
 
 Captured runs: locally in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md),
 and against Cloud Run in [`docs/evidence/cloud-run-deploy.md`](docs/evidence/cloud-run-deploy.md).
+The [13 November read-check](docs/evidence/ms3-read-check-20261113.md) includes a genuine Swagger
+`GET /health` response screenshot and separately verified Vertex pipeline status.
 
 ---
 
@@ -295,6 +299,7 @@ gcloud run deploy api-service \
   --service-account=api-service@ac215-aaron.iam.gserviceaccount.com \
   --add-cloudsql-instances=ac215-aaron:us-east1:accelerator-db \
   --set-secrets=DATABASE_URL=api-database-url:latest \
+  --set-env-vars="INTERVIEW_SERVICE_URL=https://interview-ms3-preview-hiv6rq5i5a-ue.a.run.app,INTERVIEW_AUTH_MODE=iam,INTERVIEW_TOKEN_AUDIENCE=https://interview-ms3-preview-hiv6rq5i5a-ue.a.run.app" \
   --memory=1Gi --max-instances=2
 ```
 
@@ -327,6 +332,25 @@ gcloud run services update-traffic api-service --to-revisions=<revision>=100 \
 needs, but `roles/editor` cannot change IAM. The first time through, three grants — the service
 account's two roles and public access — need a project owner. The script checks which are already
 in place and prints the exact commands for whichever are not, rather than failing halfway.
+
+**Interview proxy prerequisite.** The public API's service account also needs
+`roles/run.invoker` on the existing private `interview-ms3-preview` service. This grant was made
+for the recorded end-to-end run; `scripts/deploy-api.sh` neither provisions the interview backend
+nor checks or grants this permission. An operator can inspect the existing binding without changing IAM:
+
+```bash
+gcloud run services get-iam-policy interview-ms3-preview \
+  --region=us-east1 --project=ac215-aaron \
+  --flatten='bindings[].members' \
+  --filter='bindings.role:roles/run.invoker AND bindings.members:serviceAccount:api-service@ac215-aaron.iam.gserviceaccount.com' \
+  --format='table(bindings.role,bindings.members)'
+```
+
+If the binding is absent, ask an authorized IAM owner to grant this service account invoker access
+on that backend before testing the interview flow. A healthy ranking API alone does not verify
+this downstream permission. The backend checks the API's workload identity; the public API still
+has no founder/reviewer authentication or per-user data isolation. Use synthetic applications for
+this prototype, not confidential founder materials.
 
 ### Running the same image locally
 
@@ -419,7 +443,7 @@ to keep in sync. `frontend-app` holds the mock-ups the Milestone 4 app is built 
 
 Tests cover the two long-running services: the API — which is the Milestone 3 testing requirement —
 and the interview service. The batch steps are checked by their output instead: the pipeline's
-`evaluate` step is a gate, so a model that misses the AUC threshold is never deployed. `build_label`
+`evaluate` step records whether test AUC meets its threshold, but does not block deployment. `build_label`
 in `data-processor` is the gap worth closing next, because the label definition is the one piece of
 this system a silent change would not show up anywhere else.
 
