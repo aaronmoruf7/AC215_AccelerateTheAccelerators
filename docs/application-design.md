@@ -193,18 +193,23 @@ dashed line showing what sits inside our Google Cloud project and what does not.
 Dependencies everywhere are managed with **uv**, and every component has its own `Dockerfile` and
 its own `pyproject.toml`.
 
-### Three decisions worth defending
+### Design patterns
 
-**1. Cloud Run, not a Compute Instance or a Kubernetes cluster.**
-The lecture's example deploys onto a VM or GKE. We did not. This is a student project that is idle
-almost all of the time, and Cloud Run **scales to zero** — we pay for requests, not for hours.
+**1. Serverless, scaling to zero.**
+Both services run on Cloud Run with no minimum instance. Nothing runs when nobody is using it, and
+we pay for requests rather than for hours — which suits an application that is idle most of the
+time.
 
-The price of that is a **cold start**: the first request after an idle period has to start a
-container. Measured on our own services, that is **5.0 seconds cold against 0.34 seconds warm.**
-It is a real cost and it caused a real failure — the gateway inside the API service gave a read
-thirty seconds and raised `504 interview_timeout` when a sleeping interview service took longer.
-The front end now retries once on a 504 and says it is waking a service, and for showcase day we
-will set a minimum instance so nothing is asleep.
+The price of that pattern is a **cold start**: the first request after an idle period has to start
+a container. Measured on our own services, that is **5.0 seconds cold against 0.34 seconds warm.**
+It caused a real failure — the gateway inside the API service gives a read thirty seconds and
+raised `504 interview_timeout` when a sleeping interview service took longer. The front end now
+retries once on a 504 and says it is waking a service, and for the showcase we will set a minimum
+instance so nothing is asleep.
+
+Milestone 5 moves this onto Kubernetes, where the trade is the other way round: pods stay warm and
+scale horizontally under real load. Scaling to zero is the right shape for the traffic we have
+now, not a permanent choice.
 
 **2. One origin, through nginx.**
 nginx serves the pages *and* proxies `/api/` to the API service. The browser therefore talks to a
@@ -223,11 +228,30 @@ The API service calls the interview service over HTTPS with a **Google-signed IA
 not a shared secret. The interview service accepts nothing else, so it is not open to the internet
 even though it has a public URL.
 
-### The honest gap
+### Where the API calls live
 
-**The front end is not deployed.** It runs locally under Docker Compose against the deployed API —
-which is what the screenshots in section 2 show, and it works end to end. Putting it on Cloud Run
-is a deployment step, not a change to the application, and it is the first thing to finish.
+The browser only ever talks to **one** service. Everything the interview does is reached through
+the API service, which translates and forwards.
+
+| service | endpoints | who calls it |
+|---|---|---|
+| **api-service** | `/health`, `POST GET /applications`, `GET /applications/{id}`, and the eight `/interviews/*` routes — create, read, `prepare`, `start`, `answers`, `retry`, `finish`, `report` | the browser |
+| **interview-service** | about twenty routes under `/sessions/*`, plus `/question-maps`, `/profiles`, and its own research surface (`/trace`, `/evaluations`, `/graph`, `/explanations`) | only the API service |
+
+The two services use different words for the same thing on purpose. Our product calls it an
+**interview**; the interview service calls it a **session**. `/interviews/*` is a facade over
+`/sessions/*`, so the product's vocabulary does not leak the internals, and the interview service
+can change its own API without the browser noticing.
+
+Most of the interview service's routes we do not use at all. They are its own research surface,
+and section 7 lists only the contract we actually depend on.
+
+### Still to deploy
+
+**The front end is not yet deployed.** It runs locally under Docker Compose against the deployed
+API — which is what the screenshots in section 2 show, and it works end to end. Deploying it is a
+deployment step rather than a change to the application: it is the same container image, pointed at
+the same API, with `API_UPSTREAM` set at start-up. It is the next thing to finish.
 
 ---
 
