@@ -112,7 +112,57 @@ as far down as capacity allows.
 
 ## 3. Solution architecture
 
-*To be written — the components and how they talk to each other.*
+This is the whole system on one page, in the three bands the course uses: the **people** and what
+they do, the **code** that runs, and the **things that get stored**.
+
+![Solution architecture](diagrams/solution-architecture.svg)
+
+Arrows are labelled with the *kind* of connection, not what they carry — a person clicking, a
+command line, a web request, a database protocol.
+
+### Process — four kinds of people, not one
+
+| who | what they do |
+|---|---|
+| Developers | build and deploy the application |
+| Data scientists | collect and process the data, train and evaluate models |
+| Founders | apply, then answer interview questions |
+| Reviewers | read the ranking, invite people to interview, decide |
+
+Founders and reviewers are separate rows because they are separate people who never meet — the
+same split that gives them separate front doors in section 2.
+
+### Execution — four groups of running code
+
+**ML Pipeline.** Four containers — data collector, data processor, model training, and the ML
+workflow that runs them in order. **This is the part that is easy to misread:** it runs on its own,
+ahead of time, not while a founder is typing. Its only job is to produce a trained model.
+
+**Frontend.** One application, serving both front doors.
+
+**Backend.** Two services. The API service scores an application and serves the reviewer's queue.
+The interview service runs the written interview.
+
+**LLMs.** Gemini, called over HTTPS. We do not host a language model ourselves — only the scoring
+model is ours.
+
+There is no notebooks group, because there are no notebooks in this repository. Everything that
+touches the data is a container that can be re-run.
+
+### State — five stores
+
+Source control for the code, artifact registry for the container images, a data store for the GALI
+dataset, a model store for trained models, and a database for applications and interviews.
+
+### The one thing worth taking from this diagram
+
+**The two halves run at different times and only meet in one place.**
+
+The ML pipeline runs occasionally and writes a model to the model store. The backend runs
+constantly and reads that model. Nothing trains when a founder hits submit — scoring an application
+is a lookup against a model that was trained days earlier, which is why it takes milliseconds.
+
+Section 4 takes this same picture and names the actual technologies in each box.
 
 ---
 
