@@ -257,7 +257,65 @@ the same API, with `API_UPSTREAM` set at start-up. It is the next thing to finis
 
 ## 5. Data flow
 
-*To be written — raw data in, score and interview out.*
+Where the data actually goes — from a licensed spreadsheet nobody has opened, to a sentence a
+reviewer reads.
+
+![Data flow](diagrams/data-flow.svg)
+
+Milestone 4 asks for *ingestion → preprocessing → model/inference → API → frontend*. That line
+describes the top two bands. It leaves out the interview, which is most of what this product does,
+so the diagram has a third band.
+
+### Training — occasional, and finished before anyone applies
+
+The GALI dataset arrives as a 27MB spreadsheet. It is licensed and describes identifiable
+companies, so it never enters git: it lives in the bucket and git holds only a `.dvc` file that
+records which version is the right one.
+
+`data-processor` cleans it, builds the label and splits it into train and test parquet.
+`model-training` fits the model and sends its metrics to Weights & Biases. An `evaluate` step then
+acts as a **gate** — a model below the AUC threshold does not proceed. If it passes, the model file
+is **built into the api-service image.**
+
+That last step is why there is no arrow from the bucket to the running service. The model is part
+of the image, so the running service never fetches it, and the version you deployed is the version
+you tested.
+
+### Applying — once per application, in milliseconds
+
+The form goes to the api-service, which checks its shape, scores it with the model already in
+memory, and writes the application and its score as one row.
+
+**The score goes into the database and not back to the founder.** The API returns it, because the
+same endpoint serves the reviewer's tooling, but the confirmation screen does not render it.
+
+### Interviewing — a loop, not a line
+
+This is the band the required list does not have.
+
+When a reviewer invites someone, the api-service reads **the six written answers** out of the
+database and hands them to the interview service word for word. The interview service decides what
+to ask from what those answers left unresolved, and asks Gemini to put the question. The founder
+answers; it asks again. It stops after 12 questions or 20 minutes, or when the founder ends it.
+
+The founder never talks to the interview service directly — every question and answer goes through
+the frontend and the api-service, as section 4 describes.
+
+When it ends, the interview service produces the report — the claims in the founder's own words,
+the concerns, and what is still open — and that is what reaches the reviewer.
+
+### Two places data deliberately does not flow
+
+Both are marked in red on the diagram, because a reader would otherwise assume they do.
+
+| | |
+|---|---|
+| **The score never reaches the founder** | it is a reading order for a reviewer, not a verdict to deliver |
+| **The figures never reach the interview** | revenue, margins and headcount are the scoring model's input; the interviewer sees only the founder's own prose |
+
+The second one is a decision we should confirm rather than inherit — the interview service has
+empty slots for sector and stage today. It is recorded in `project/STATUS.md` as a question for the
+interview service's owner.
 
 ---
 
