@@ -885,64 +885,90 @@ const STOP_REASONS = {
 function renderReport(payload, transcript) {
   const report = payload.report || {};
   const criteria = report.criteria || [];
+  const claims = report.claims || [];
   const asked = transcript.filter((e) => e.role === "interviewer").length;
-  const covered = criteria.filter((c) => c.coverage === "addressed").length;
-  const partly = criteria.filter((c) => c.coverage === "partial").length;
 
-  const summary = `
-    <div class="banner banner-note">
-      <strong>${asked} question${asked === 1 ? "" : "s"} asked.</strong>
-      ${covered} of ${criteria.length} areas covered${partly ? `, ${partly} partly` : ""}.
-      Ended because ${esc(STOP_REASONS[report.stop_reason] || report.stop_reason || "the interview closed")}.
-    </div>`;
-
-  // The exchange itself. This is the evidence; everything below is a summary of it.
-  const exchange = transcript.length
-    ? `<fieldset style="margin-top:8px">
-         <legend>What was said</legend>
-         ${transcript.map((e) => `
-           <div class="qa">
-             <h3>${e.role === "interviewer" ? "Asked" : "The founder answered"}</h3>
-             <p>${esc(e.text)}</p>
-           </div>`).join("")}
-       </fieldset>`
-    : "";
+  // Claims the interview produced, as opposed to ones restated from the
+  // application. This is the only genuinely new information on the page.
+  const fromInterview = claims.filter((c) => c.source_type === "interview");
+  const concerns = criteria.flatMap((c) => c.concerns || []);
+  const askedButOpen = criteria.filter((c) => c.coverage === "partial");
+  const neverAsked = criteria.filter((c) => c.coverage === "unexplored");
 
   const bullets = (items) =>
-    items && items.length
-      ? `<ul style="margin:4px 0 0 18px;padding:0">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
-      : "";
+    `<ul style="margin:6px 0 0 18px;padding:0">${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
 
-  const area = (c) => {
-    const [word, colour] = COVERAGE_WORDS[c.coverage] || [c.coverage, "var(--muted)"];
-    const supported = bullets(c.favorable_indications);
-    const concerns = bullets(c.concerns);
-    // c.unknowns is phrased as the interviewer's next move, so it is labelled as
-    // what remains to ask rather than presented as a finding about the venture.
-    const open = bullets(c.unknowns);
-    return `
-      <div class="qa">
-        <h3>${esc(c.definition || c.criterion_id)}</h3>
-        <p class="meta" style="color:${colour};margin:0 0 6px">${esc(word)}</p>
-        ${supported ? `<p style="margin:8px 0 0"><strong>What the answers support</strong></p>${supported}` : ""}
-        ${concerns ? `<p style="margin:8px 0 0"><strong>Concerns</strong></p>${concerns}` : ""}
-        ${open ? `<p style="margin:8px 0 0"><strong>Would still need to ask</strong></p>${open}` : ""}
-        ${!supported && !concerns ? `<p class="hint" style="margin:6px 0 0">Nothing was established here.</p>` : ""}
-      </div>`;
-  };
+  const established = fromInterview.length
+    ? bullets(fromInterview.map((c) => {
+        const statement = (c.statement || c.proposition || "").trim();
+        const quote = (c.quote || "").trim();
+        // When the service has not paraphrased, statement and quote are the
+        // same text; printing both just shows the answer twice.
+        if (statement && quote && statement !== quote) {
+          return `${esc(statement)}<br><span class="hint">\u201c${esc(quote)}\u201d</span>`;
+        }
+        return esc(statement || quote);
+      }))
+    : `<p class="hint" style="margin:6px 0 0">
+         <strong>Nothing new was recorded.</strong> ${asked} question${asked === 1 ? "" : "s"}
+         were asked and answered, but no claim was captured from those answers, so the
+         exchange below is the only record of them.
+       </p>`;
+
+  const concernBlock = concerns.length
+    ? bullets(concerns.map(esc))
+    : `<p class="hint" style="margin:6px 0 0">Nothing the founder said weakened their case.</p>`;
+
+  const openBlock = `
+    ${askedButOpen.length ? `
+      <p style="margin:10px 0 0"><strong>Asked, not resolved</strong></p>
+      ${bullets(askedButOpen.map((c) => esc(c.definition || c.criterion_id)))}` : ""}
+    ${neverAsked.length ? `
+      <p style="margin:10px 0 0"><strong>Never asked about</strong></p>
+      ${bullets(neverAsked.map((c) => esc(c.definition || c.criterion_id)))}
+      <p class="hint" style="margin:6px 0 0">
+        Not asked is not the same as not true. These are gaps in the interview,
+        not marks against the venture.
+      </p>` : ""}
+    ${!askedButOpen.length && !neverAsked.length
+      ? `<p class="hint" style="margin:6px 0 0">Every area was covered.</p>` : ""}`;
 
   return `
-    ${summary}
-    ${exchange}
-    <fieldset style="margin-top:8px">
-      <legend>Area by area</legend>
-      ${criteria.length ? criteria.map(area).join("")
-                        : `<p class="hint">No areas were assessed.</p>`}
+    <div class="banner banner-note">
+      <strong>${asked} question${asked === 1 ? "" : "s"} asked.</strong>
+      ${criteria.filter((c) => c.coverage === "addressed").length} of ${criteria.length}
+      areas covered. Ended because
+      ${esc(STOP_REASONS[report.stop_reason] || report.stop_reason || "the interview closed")}.
+    </div>
+
+    <fieldset style="margin-top:4px">
+      <legend>What the interview established</legend>
+      ${established}
     </fieldset>
-    <div class="banner banner-note" style="margin-top:16px">
+
+    <fieldset style="margin-top:18px">
+      <legend>Concerns</legend>
+      ${concernBlock}
+    </fieldset>
+
+    <fieldset style="margin-top:18px">
+      <legend>Still open</legend>
+      ${openBlock}
+    </fieldset>
+
+    <details style="margin-top:20px">
+      <summary>The full exchange \u2014 ${transcript.length} entries</summary>
+      ${transcript.map((e) => `
+        <div class="qa" style="margin-top:16px">
+          <h3>${e.role === "interviewer" ? "Asked" : "The founder answered"}</h3>
+          <p>${esc(e.text)}</p>
+        </div>`).join("")}
+    </details>
+
+    <div class="banner banner-note" style="margin-top:20px">
       <strong>What this is not.</strong> The founder's answers are recorded as they said
-      them. Nothing here has been independently checked, and an area nobody asked about
-      is not evidence against them.
+      them. Nothing here has been independently checked, and this does not recommend a
+      decision.
     </div>`;
 }
 

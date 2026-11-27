@@ -362,3 +362,18 @@ footer {
   .topbar { padding: 14px 16px; }
   h2 { font-size: 24px; }
 }
+
+/* The transcript is evidence to check, not the first thing to read, so it sits
+   behind a disclosure. */
+details > summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+details > summary:hover { color: var(--ink); }
+details[open] > summary { color: var(--ink); }
