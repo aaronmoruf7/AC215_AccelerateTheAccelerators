@@ -882,6 +882,19 @@ const STOP_REASONS = {
   no_feasible_material_action: "there was nothing useful left to ask",
 };
 
+/** The first sentence, so a reviewer can scan. Falls back to a clause, then to
+ *  a hard cut, so one unpunctuated paragraph cannot fill the page. */
+function openingLine(text, limit = 180) {
+  const trimmed = text.trim();
+  if (trimmed.length <= limit) return trimmed;
+  const stop = trimmed.slice(0, limit).search(/[.!?](\s|$)/);
+  if (stop > 40) return trimmed.slice(0, stop + 1);
+  const comma = trimmed.lastIndexOf(",", limit);
+  if (comma > 60) return trimmed.slice(0, comma) + "…";
+  const space = trimmed.lastIndexOf(" ", limit);
+  return trimmed.slice(0, space > 0 ? space : limit) + "…";
+}
+
 function renderReport(payload, transcript) {
   const report = payload.report || {};
   const criteria = report.criteria || [];
@@ -902,12 +915,18 @@ function renderReport(payload, transcript) {
     ? bullets(fromInterview.map((c) => {
         const statement = (c.statement || c.proposition || "").trim();
         const quote = (c.quote || "").trim();
-        // When the service has not paraphrased, statement and quote are the
-        // same text; printing both just shows the answer twice.
-        if (statement && quote && statement !== quote) {
-          return `${esc(statement)}<br><span class="hint">\u201c${esc(quote)}\u201d</span>`;
-        }
-        return esc(statement || quote);
+        // The service does not paraphrase: a claim is the founder's whole
+        // answer, and statement and quote are usually the same text. So this
+        // shows the opening line to scan and keeps the rest one click away.
+        // Truncating is a display choice; summarising would be a judgement,
+        // and that belongs in the service, not here.
+        const full = statement || quote;
+        if (!full) return "";
+        const head = openingLine(full);
+        return head === full
+          ? esc(full)
+          : `${esc(head)} <details style="display:inline"><summary>more</summary>
+               <span class="hint">${esc(full.slice(head.length).trim())}</span></details>`;
       }))
     : `<p class="hint" style="margin:6px 0 0">
          <strong>Nothing new was recorded.</strong> ${asked} question${asked === 1 ? "" : "s"}
