@@ -430,3 +430,19 @@ Milestone 3 feedback, and it is not covered. That is the first test to write.
 **No secrets.** No keys, no `.env`, no tokens. `/secrets` sits beside the repository rather than
 inside it, and the deployed services read their database URLs from Secret Manager. Containers get
 their credentials from the machine they run on, so the committed compose file names no key file.
+
+---
+
+## Keeping this document true
+
+It describes a system that is still moving. When these happen, change it here too:
+
+| when | what to change |
+|---|---|
+| the front end is deployed | §4 "Still to deploy", and the red box in the technical architecture diagram |
+| `build_label` gets tests | the table in §8 |
+| Milestone 5 moves to Kubernetes | §4 design patterns, and the technical architecture diagram |
+| the interview's behaviour changes | §5, and §2 if the screens change |
+| the screens change | the screenshots in §2 |
+
+`/docs` on the running api-service does not need maintaining — FastAPI builds it from the code.
