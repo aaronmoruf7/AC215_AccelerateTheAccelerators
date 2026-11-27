@@ -124,7 +124,7 @@
       <line x1="1080" y1="362" x2="1080" y2="436" marker-start="url(#ar)"/>
       <line x1="894" y1="486" x2="996" y2="486" marker-start="url(#ar)"/>
       <line x1="500" y1="394" x2="500" y2="612" marker-start="url(#ar)"/>
-      <line x1="1120" y1="534" x2="1120" y2="612" marker-start="url(#ar)"/>
+      <line x1="1180" y1="534" x2="1180" y2="612" marker-start="url(#ar)"/>
     </g>
 
     <g font-size="12" fill="#555">
@@ -133,7 +133,7 @@
       <text x="1092" y="404">(HTTP / HTTPS)</text>
       <text x="945" y="472" text-anchor="middle">(HTTPS)</text>
       <text x="512" y="512">(Protocol specific)</text>
-      <text x="1132" y="580">(Protocol specific)</text>
+      <text x="1172" y="580" text-anchor="end">(Protocol specific)</text>
     </g>
 
   </g>
