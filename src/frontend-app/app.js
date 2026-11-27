@@ -103,19 +103,44 @@ async function api(path, options = {}) {
     let detail = `${res.status} ${res.statusText}`;
     try {
       const body = await res.json();
-      if (body.detail) {
-        detail = typeof body.detail === "string"
-          ? body.detail
-          : body.detail.map((d) => `${(d.loc || []).slice(1).join(".")}: ${d.msg}`).join("; ");
+      const d = body.detail;
+      if (typeof d === "string") {
+        detail = d;
+      } else if (Array.isArray(d)) {
+        // Pydantic validation errors: one entry per bad field.
+        detail = d.map((e) => `${(e.loc || []).slice(1).join(".")}: ${e.msg}`).join("; ");
+      } else if (d && typeof d === "object") {
+        // The interview routes raise a dict, e.g. {code, message, interview_id}.
+        detail = d.message || JSON.stringify(d);
       }
     } catch (_) { /* response had no JSON body */ }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status;
+    throw error;
   }
   return res.status === 204 ? null : res.json();
 }
 
 function showLoading(message = "Loading…") {
   app().innerHTML = `<div class="state"><div class="spinner"></div>${esc(message)}</div>`;
+}
+
+/* Both Cloud Run services scale to zero, and the interview service loads a
+ * retrieval corpus on boot. The application API gives it 30 seconds and then
+ * answers 504 interview_timeout -- so the first call after an idle spell can
+ * fail while the container is still starting. The second almost always works.
+ *
+ * Retrying once is honest here: a 504 from that gateway means the request was
+ * never processed, so there is nothing to duplicate. Anything else is thrown.
+ */
+async function apiWakingUp(path, options, onWaking) {
+  try {
+    return await api(path, options);
+  } catch (err) {
+    if (err.status !== 504) throw err;
+    if (onWaking) onWaking();
+    return api(path, options);
+  }
 }
 
 function showError(title, message, retryHref) {
@@ -427,7 +452,8 @@ async function viewInterview(id) {
 
   let link;
   try {
-    link = await api(`/interviews/${encodeURIComponent(id)}`);
+    link = await apiWakingUp(`/interviews/${encodeURIComponent(id)}`, {}, () =>
+      showLoading("Waking the interview up\u2026 this takes a few seconds the first time."));
   } catch (err) {
     showError("We couldn't open that interview", err.message);
     return;
@@ -819,16 +845,17 @@ async function openInterviewPanel(applicationId) {
   panel.innerHTML = `<div class="state"><div class="spinner"></div>Opening…</div>`;
 
   let link;
+  const waking = () => { panel.innerHTML = `<div class="state"><div class="spinner"></div>The interview service was asleep. Waking it up\u2026</div>`; };
   try {
-    link = await api("/interviews", {
+    link = await apiWakingUp("/interviews", {
       method: "POST",
       body: JSON.stringify({ application_id: applicationId }),
-    });
+    }, waking);
     // POST only carries the session when it has just reserved one. Asked again
     // for an interview that already exists, it answers 200 with session: null,
     // so read the link to find out where the interview actually got to.
     if (!link.session && link.session_id) {
-      link = await api(`/interviews/${encodeURIComponent(link.id)}`);
+      link = await apiWakingUp(`/interviews/${encodeURIComponent(link.id)}`, {}, waking);
     }
   } catch (err) {
     panel.innerHTML = `<div class="banner banner-error">${esc(err.message)}</div>`;
@@ -841,7 +868,7 @@ async function openInterviewPanel(applicationId) {
   let reportHtml = "";
   if (status === "finished") {
     try {
-      const report = await api(`/interviews/${encodeURIComponent(link.id)}/report`);
+      const report = await apiWakingUp(`/interviews/${encodeURIComponent(link.id)}/report`, {}, waking);
       reportHtml = renderReport(report, (link.session || {}).transcript || []);
     } catch (err) {
       reportHtml = `<div class="banner banner-error">The report could not be read: ${esc(err.message)}</div>`;
