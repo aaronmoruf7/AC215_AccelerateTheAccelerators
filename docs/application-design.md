@@ -170,7 +170,64 @@ Section 4 takes this same picture and names the actual technologies in each box.
 
 ## 4. Technical architecture
 
-*To be written — the technologies, frameworks and patterns, and why each was chosen.*
+The same system as section 3, with the real products, real ports and real image names in it, and a
+dashed line showing what sits inside our Google Cloud project and what does not.
+
+![Technical architecture](diagrams/technical-architecture.svg)
+
+### What each piece is built with
+
+| part | built with | why this one |
+|---|---|---|
+| Frontend | plain HTML, CSS and JavaScript behind **nginx** | five screens and no shared state worth a framework; no bundler means no `node_modules` and nothing to build before it runs |
+| API service | **FastAPI** + uvicorn, Python 3.12 | the Pydantic schema that validates an application is the same object that documents the endpoint — one definition, not two |
+| Interview service | FastAPI, calling **Gemini 3.5 Flash through Vertex AI** | Vertex keeps the call inside the same cloud project, so it uses the same credentials as everything else rather than a separate API key |
+| Scoring model | **scikit-learn**, saved with joblib | the data is tabular and small; a gradient-boosted tree beats a neural network here and trains in seconds |
+| Database | **Cloud SQL, PostgreSQL 17** | one database for applications and interviews, so a venture and its interview cannot drift apart |
+| Pipeline | **Vertex AI Pipelines** (Kubeflow) | it runs the same container images a laptop runs, so the pipeline and a developer cannot diverge |
+| Images | **Artifact Registry** | one place every image is pulled from, by both Cloud Run and the pipeline |
+| Data | **GCS bucket**, raw file tracked by **DVC** | the GALI dataset is licensed and 27MB — it cannot go in git |
+| Secrets | **Secret Manager** | database URLs reach the services as secret references, never as values in a config file |
+| Deployment | **Cloud Run** | see below |
+
+Dependencies everywhere are managed with **uv**, and every component has its own `Dockerfile` and
+its own `pyproject.toml`.
+
+### Three decisions worth defending
+
+**1. Cloud Run, not a Compute Instance or a Kubernetes cluster.**
+The lecture's example deploys onto a VM or GKE. We did not. This is a student project that is idle
+almost all of the time, and Cloud Run **scales to zero** — we pay for requests, not for hours.
+
+The price of that is a **cold start**: the first request after an idle period has to start a
+container. Measured on our own services, that is **5.0 seconds cold against 0.34 seconds warm.**
+It is a real cost and it caused a real failure — the gateway inside the API service gave a read
+thirty seconds and raised `504 interview_timeout` when a sleeping interview service took longer.
+The front end now retries once on a 504 and says it is waking a service, and for showcase day we
+will set a minimum instance so nothing is asleep.
+
+**2. One origin, through nginx.**
+nginx serves the pages *and* proxies `/api/` to the API service. The browser therefore talks to a
+single address, which means **no CORS configuration anywhere in the stack**, and one certificate
+instead of several. This is the reverse-proxy argument from the lecture, applied.
+
+**3. The model is baked into the API service image at build time.**
+It is not downloaded from the bucket when the service starts. A running service therefore cannot
+fail because storage is slow or a file moved, and the image you deployed is the exact model you
+tested. The cost is that shipping a new model means building and deploying a new image — which is
+the right trade for a model that changes rarely.
+
+### Service-to-service authentication
+
+The API service calls the interview service over HTTPS with a **Google-signed IAM identity token**,
+not a shared secret. The interview service accepts nothing else, so it is not open to the internet
+even though it has a public URL.
+
+### The honest gap
+
+**The front end is not deployed.** It runs locally under Docker Compose against the deployed API —
+which is what the screenshots in section 2 show, and it works end to end. Putting it on Cloud Run
+is a deployment step, not a change to the application, and it is the first thing to finish.
 
 ---
 
