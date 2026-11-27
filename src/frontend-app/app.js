@@ -900,10 +900,17 @@ function renderReport(payload, transcript) {
   const criteria = report.criteria || [];
   const claims = report.claims || [];
   const asked = transcript.filter((e) => e.role === "interviewer").length;
+  const answered = transcript.filter((e) => e.role === "founder").length;
 
-  // Claims the interview produced, as opposed to ones restated from the
-  // application. This is the only genuinely new information on the page.
-  const fromInterview = claims.filter((c) => c.source_type === "interview");
+  // A claim from the interview is the founder's answer text, stored verbatim --
+  // the service does not paraphrase, so there is no finding to show that the
+  // exchange does not already say. Rather than relabel the transcript as
+  // analysis, the page says what the interview did and did not produce.
+  const paraphrased = claims.filter(
+    (c) => c.source_type === "interview" &&
+           (c.statement || c.proposition) &&
+           (c.statement || c.proposition).trim() !== (c.quote || "").trim());
+
   const concerns = criteria.flatMap((c) => c.concerns || []);
   const askedButOpen = criteria.filter((c) => c.coverage === "partial");
   const neverAsked = criteria.filter((c) => c.coverage === "unexplored");
@@ -911,72 +918,56 @@ function renderReport(payload, transcript) {
   const bullets = (items) =>
     `<ul style="margin:6px 0 0 18px;padding:0">${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
 
-  const established = fromInterview.length
-    ? bullets(fromInterview.map((c) => {
-        const statement = (c.statement || c.proposition || "").trim();
-        const quote = (c.quote || "").trim();
-        // The service does not paraphrase: a claim is the founder's whole
-        // answer, and statement and quote are usually the same text. So this
-        // shows the opening line to scan and keeps the rest one click away.
-        // Truncating is a display choice; summarising would be a judgement,
-        // and that belongs in the service, not here.
-        const full = statement || quote;
-        if (!full) return "";
-        const head = openingLine(full);
-        return head === full
-          ? esc(full)
-          : `${esc(head)} <details style="display:inline"><summary>more</summary>
-               <span class="hint">${esc(full.slice(head.length).trim())}</span></details>`;
-      }))
-    : `<p class="hint" style="margin:6px 0 0">
-         <strong>Nothing new was recorded.</strong> ${asked} question${asked === 1 ? "" : "s"}
-         were asked and answered, but no claim was captured from those answers, so the
-         exchange below is the only record of them.
-       </p>`;
-
-  const concernBlock = concerns.length
-    ? bullets(concerns.map(esc))
-    : `<p class="hint" style="margin:6px 0 0">Nothing the founder said weakened their case.</p>`;
+  const findings = paraphrased.length
+    ? `<fieldset style="margin-top:4px">
+         <legend>What the interview established</legend>
+         ${bullets(paraphrased.map((c) =>
+           `${esc(c.statement || c.proposition)}<br><span class="hint">\u201c${esc(c.quote || "")}\u201d</span>`))}
+       </fieldset>`
+    : `<div class="banner banner-error">
+         <strong>No summary was produced.</strong> The interview asked ${asked}
+         question${asked === 1 ? "" : "s"} and recorded ${answered}
+         answer${answered === 1 ? "" : "s"}, but it did not distil them into findings
+         \u2014 so there is nothing here that reading the exchange below would not tell
+         you. Judge this on the application and the founder's answers.
+       </div>`;
 
   const openBlock = `
     ${askedButOpen.length ? `
-      <p style="margin:10px 0 0"><strong>Asked, not resolved</strong></p>
+      <p style="margin:0"><strong>Asked, not resolved</strong></p>
       ${bullets(askedButOpen.map((c) => esc(c.definition || c.criterion_id)))}` : ""}
     ${neverAsked.length ? `
-      <p style="margin:10px 0 0"><strong>Never asked about</strong></p>
+      <p style="margin:12px 0 0"><strong>Never asked about</strong></p>
       ${bullets(neverAsked.map((c) => esc(c.definition || c.criterion_id)))}
       <p class="hint" style="margin:6px 0 0">
         Not asked is not the same as not true. These are gaps in the interview,
         not marks against the venture.
       </p>` : ""}
     ${!askedButOpen.length && !neverAsked.length
-      ? `<p class="hint" style="margin:6px 0 0">Every area was covered.</p>` : ""}`;
+      ? `<p class="hint" style="margin:0">Every area was covered.</p>` : ""}`;
 
   return `
     <div class="banner banner-note">
-      <strong>${asked} question${asked === 1 ? "" : "s"} asked.</strong>
-      ${criteria.filter((c) => c.coverage === "addressed").length} of ${criteria.length}
-      areas covered. Ended because
+      <strong>${asked} question${asked === 1 ? "" : "s"} asked, ${answered} answered.</strong>
+      Ended because
       ${esc(STOP_REASONS[report.stop_reason] || report.stop_reason || "the interview closed")}.
     </div>
 
-    <fieldset style="margin-top:4px">
-      <legend>What the interview established</legend>
-      ${established}
-    </fieldset>
+    ${findings}
 
-    <fieldset style="margin-top:18px">
-      <legend>Concerns</legend>
-      ${concernBlock}
-    </fieldset>
+    ${concerns.length ? `
+      <fieldset style="margin-top:18px">
+        <legend>Concerns raised</legend>
+        ${bullets(concerns.map(esc))}
+      </fieldset>` : ""}
 
     <fieldset style="margin-top:18px">
       <legend>Still open</legend>
       ${openBlock}
     </fieldset>
 
-    <details style="margin-top:20px">
-      <summary>The full exchange \u2014 ${transcript.length} entries</summary>
+    <details style="margin-top:20px"${paraphrased.length ? "" : " open"}>
+      <summary>The exchange \u2014 ${asked} question${asked === 1 ? "" : "s"}, in full</summary>
       ${transcript.map((e) => `
         <div class="qa" style="margin-top:16px">
           <h3>${e.role === "interviewer" ? "Asked" : "The founder answered"}</h3>
