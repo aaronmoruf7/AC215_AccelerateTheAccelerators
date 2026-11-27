@@ -540,8 +540,14 @@ function renderInterview(id, link) {
       <div class="actions">
         <button class="btn-primary" id="sendBtn">Send answer</button>
         <button class="btn-ghost" id="skipBtn">I can't answer this</button>
+        <button class="btn-ghost" id="endBtn">End the interview</button>
         <span class="hint" id="sendHint"></span>
       </div>
+      <p class="hint">
+        You can stop at any point. The reviewer sees what you answered, and the
+        questions you did not reach are recorded as unexplored rather than as
+        anything against you.
+      </p>
     </div>`;
 
   const send = async (skip) => {
@@ -573,6 +579,20 @@ function renderInterview(id, link) {
 
   document.getElementById("sendBtn").addEventListener("click", () => send(false));
   document.getElementById("skipBtn").addEventListener("click", () => send(true));
+
+  // "explicit_user_request" is one of the service's own finish reasons. Without
+  // this the only ways out are the turn limit and the clock, which makes a
+  // founder sit through questions they have nothing to add to.
+  document.getElementById("endBtn").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = "Ending…";
+    try {
+      renderInterview(id, await interviewAction(id, "finish"));
+      window.scrollTo(0, 0);
+    } catch (err) {
+      showError("We couldn't end the interview", err.message);
+    }
+  });
 }
 
 function renderTranscript(events) {
@@ -804,6 +824,12 @@ async function openInterviewPanel(applicationId) {
       method: "POST",
       body: JSON.stringify({ application_id: applicationId }),
     });
+    // POST only carries the session when it has just reserved one. Asked again
+    // for an interview that already exists, it answers 200 with session: null,
+    // so read the link to find out where the interview actually got to.
+    if (!link.session && link.session_id) {
+      link = await api(`/interviews/${encodeURIComponent(link.id)}`);
+    }
   } catch (err) {
     panel.innerHTML = `<div class="banner banner-error">${esc(err.message)}</div>`;
     return;
