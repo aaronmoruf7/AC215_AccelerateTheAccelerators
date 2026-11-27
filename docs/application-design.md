@@ -304,43 +304,14 @@ the frontend and the api-service, as section 4 describes.
 When it ends, the interview service produces the report — the claims in the founder's own words,
 the concerns, and what is still open — and that is what reaches the reviewer.
 
-## 6. Sequence: one interview, from invitation to report
+## 6. Sequence: one interview
 
-The three diagrams above show what talks to what. This one shows **what happens, in what order**,
-for one journey — reading top to bottom.
-
-Each column is one participant, and the dashed line under it is that participant over time. A
-solid arrow is a call; a dashed arrow is what comes back.
-
-We chose the interview rather than the simpler application form, because it is the only flow that
-touches every participant.
+Who asks whom for what, in order. Time runs downward.
 
 ![Sequence: one interview](diagrams/sequence-interview.svg)
 
-### What the picture is there to show
-
-**The founder and the reviewer never reach the interview service.** Every call goes through the
-api-service, in both directions. That is why the question travels back along three arrows rather
-than one — it is not a drawing quirk, it is the architecture.
-
-**The answers are read once, at the start.** The six written answers are fetched from the database
-when the interview is reserved, not on every question. After that the interview service is working
-from its own copy.
-
-**The loop is the interview.** Everything inside the frame repeats: the interview service asks
-Gemini what to ask, the question comes back out to the founder, the answer goes back in. It stops
-at 12 questions, 20 minutes, or when the founder ends it.
-
-**The one place this fails in practice is marked in red.** If the interview service is asleep when
-the founder opens the link, `read the session` can take longer than the api-service's 30-second
-read timeout, and the founder gets a 504. The front end now retries once and says it is waking a
-service.
-
-### The simpler flow, in words
-
-Submitting an application is short enough not to need a drawing: the browser posts the form to the
-api-service, which checks its shape, scores it with the model already in memory, writes one row to
-the database, and returns a confirmation. One request, no second service, milliseconds.
+Submitting an application needs no diagram: the browser posts the form, the api-service checks it,
+scores it, saves one row, and returns a confirmation.
 
 ---
 

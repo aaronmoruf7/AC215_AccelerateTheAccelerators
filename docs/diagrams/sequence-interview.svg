@@ -1,138 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1150" width="1400" height="1150"
-     role="img" aria-label="Sequence diagram of one interview, from invitation to report. A reviewer posts to slash interviews on the api-service, which reads the application's six written answers from the database, reserves a session on the interview service over HTTPS with an IAM token, and returns 201 with a link to send. The founder opens the link; the api-service reads the session from the interview service, and a cold service here can exceed the thirty second read timeout and return 504, which the front end retries once. The founder prepares and starts, always through the api-service. Then a loop, until twelve questions, twenty minutes, or the founder ends it: the interview service asks Gemini what to ask next, Gemini returns the question, the question travels back through the api-service to the founder, and the founder's answer travels the same way forward. On finish the interview service builds the report, and the reviewer reads it through the api-service.">
-  <title>Sequence: one interview, from invitation to report</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" width="1100" height="700"
+     role="img" aria-label="Sequence diagram of one interview. Four columns: reviewer, founder, interview service, Gemini. Time runs downward. The reviewer invites a founder, sending their six written answers, and gets back a link to send them. The founder opens the link and starts. Then a loop, until twelve questions, twenty minutes, or the founder stops: the interview service asks Gemini what to ask, Gemini returns the question, the question goes to the founder, and the founder answers. The founder finishes, the reviewer asks for the report, and the report comes back. Every arrow passes through the api-service, which is left out of this drawing.">
+  <title>Sequence: one interview</title>
   <defs>
-    <marker id="s" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+    <marker id="q" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
       <path d="M0,0 L10,4 L0,8 z" fill="#8a8a8a"/>
     </marker>
   </defs>
 
-  <rect x="0" y="0" width="1400" height="1150" fill="#ffffff"/>
+  <rect x="0" y="0" width="1100" height="700" fill="#ffffff"/>
 
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
 
-    <text x="30" y="32" font-size="22" fill="#1a1a1a">Sequence: one interview, invitation to report</text>
+    <text x="30" y="32" font-size="20" fill="#1a1a1a">One interview, start to finish</text>
+    <text x="30" y="54" font-size="11" fill="#999">Time runs downward. Every arrow actually passes through our api-service, left out here.</text>
 
-    <!-- participants -->
+    <!-- columns -->
     <g stroke="#9a9a9a" stroke-width="1.2">
-      <rect x="40"   y="62" width="140" height="46" rx="6" fill="#f7d2d2"/>
-      <rect x="230"  y="62" width="140" height="46" rx="6" fill="#f7d2d2"/>
-      <rect x="450"  y="62" width="160" height="46" rx="6" fill="#cfe4e4"/>
-      <rect x="690"  y="62" width="200" height="46" rx="6" fill="#ddd6f0"/>
-      <rect x="950"  y="62" width="160" height="46" rx="6" fill="#d6ecd6"/>
-      <rect x="1180" y="62" width="140" height="46" rx="6" fill="#ececec"/>
+      <rect x="40"  y="76" width="150" height="44" rx="6" fill="#f7d2d2"/>
+      <rect x="300" y="76" width="150" height="44" rx="6" fill="#f7d2d2"/>
+      <rect x="560" y="76" width="190" height="44" rx="6" fill="#ddd6f0"/>
+      <rect x="870" y="76" width="150" height="44" rx="6" fill="#d6ecd6"/>
     </g>
-    <g font-size="13" fill="#1a1a1a" text-anchor="middle">
-      <text x="110" y="91">Reviewer</text>
-      <text x="300" y="91">Founder</text>
-      <text x="530" y="91">api-service</text>
-      <text x="790" y="91">interview-service</text>
-      <text x="1030" y="91">Gemini</text>
-      <text x="1250" y="91">Database</text>
+    <g font-size="14" fill="#1a1a1a" text-anchor="middle">
+      <text x="115" y="104">Reviewer</text>
+      <text x="375" y="104">Founder</text>
+      <text x="655" y="104">Interview service</text>
+      <text x="945" y="104">Gemini</text>
     </g>
 
-    <!-- lifelines -->
     <g stroke="#bbb" stroke-width="1.2" stroke-dasharray="5 5">
-      <line x1="110"  y1="108" x2="110"  y2="1100"/>
-      <line x1="300"  y1="108" x2="300"  y2="1100"/>
-      <line x1="530"  y1="108" x2="530"  y2="1100"/>
-      <line x1="790"  y1="108" x2="790"  y2="1100"/>
-      <line x1="1030" y1="108" x2="1030" y2="1100"/>
-      <line x1="1250" y1="108" x2="1250" y2="1100"/>
+      <line x1="115" y1="120" x2="115" y2="660"/>
+      <line x1="375" y1="120" x2="375" y2="660"/>
+      <line x1="655" y1="120" x2="655" y2="660"/>
+      <line x1="945" y1="120" x2="945" y2="660"/>
     </g>
-
-    <text x="40" y="136" font-size="11" fill="#999">Browser calls also pass through the front end's nginx proxy, which is left out here. Every other hop is drawn.</text>
 
     <!-- loop frame -->
-    <rect x="250" y="652" width="1010" height="220" rx="6" fill="none" stroke="#86b386" stroke-width="1.4" stroke-dasharray="6 4"/>
-    <rect x="250" y="652" width="78" height="22" rx="4" fill="#86b386"/>
-    <text x="289" y="668" font-size="11" fill="#ffffff" text-anchor="middle">loop</text>
-    <text x="338" y="668" font-size="11" fill="#53755d">until 12 questions, 20 minutes, or the founder ends it</text>
+    <rect x="320" y="330" width="700" height="210" rx="6" fill="none" stroke="#86b386" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <rect x="320" y="330" width="70" height="22" rx="4" fill="#86b386"/>
+    <text x="355" y="346" font-size="11" fill="#ffffff" text-anchor="middle">repeat</text>
+    <text x="400" y="346" font-size="11" fill="#53755d">until 12 questions, 20 minutes, or the founder stops</text>
 
-    <!-- messages: solid = a call, dashed = what comes back -->
-    <g stroke="#8a8a8a" stroke-width="2" marker-end="url(#s)">
-      <line x1="110"  y1="176" x2="524"  y2="176"/>
-      <line x1="530"  y1="214" x2="1244" y2="214"/>
-      <line x1="1250" y1="252" x2="536"  y2="252" stroke-dasharray="6 4"/>
-      <line x1="530"  y1="290" x2="784"  y2="290"/>
-      <line x1="790"  y1="328" x2="536"  y2="328" stroke-dasharray="6 4"/>
-      <line x1="530"  y1="366" x2="116"  y2="366" stroke-dasharray="6 4"/>
+    <!-- arrows -->
+    <g stroke="#8a8a8a" stroke-width="2" marker-end="url(#q)">
+      <line x1="115" y1="175" x2="649" y2="175"/>
+      <line x1="655" y1="225" x2="121" y2="225" stroke-dasharray="6 4"/>
+      <line x1="375" y1="300" x2="649" y2="300"/>
 
-      <line x1="300"  y1="432" x2="524"  y2="432"/>
-      <line x1="530"  y1="470" x2="784"  y2="470"/>
-      <line x1="530"  y1="546" x2="306"  y2="546" stroke-dasharray="6 4"/>
-      <line x1="300"  y1="584" x2="524"  y2="584"/>
+      <line x1="655" y1="380" x2="939" y2="380"/>
+      <line x1="945" y1="425" x2="661" y2="425" stroke-dasharray="6 4"/>
+      <line x1="655" y1="470" x2="381" y2="470" stroke-dasharray="6 4"/>
+      <line x1="375" y1="515" x2="649" y2="515"/>
 
-      <line x1="530"  y1="622" x2="784"  y2="622"/>
-      <line x1="790"  y1="688" x2="1024" y2="688"/>
-      <line x1="1030" y1="726" x2="796"  y2="726" stroke-dasharray="6 4"/>
-      <line x1="790"  y1="764" x2="536"  y2="764" stroke-dasharray="6 4"/>
-      <line x1="530"  y1="802" x2="306"  y2="802" stroke-dasharray="6 4"/>
-      <line x1="300"  y1="840" x2="524"  y2="840"/>
-
-      <line x1="300"  y1="902" x2="524"  y2="902"/>
-      <line x1="530"  y1="940" x2="784"  y2="940"/>
-
-      <line x1="110"  y1="1012" x2="524" y2="1012"/>
-      <line x1="530"  y1="1050" x2="784" y2="1050"/>
-      <line x1="530"  y1="1088" x2="116" y2="1088" stroke-dasharray="6 4"/>
+      <line x1="375" y1="575" x2="649" y2="575"/>
+      <line x1="115" y1="620" x2="649" y2="620"/>
+      <line x1="655" y1="660" x2="121" y2="660" stroke-dasharray="6 4"/>
     </g>
 
-    <!-- message labels -->
-    <g font-size="11" fill="#333">
-      <text x="120" y="170">POST /interviews — this application, this profile</text>
-      <text x="540" y="208">read the application's six written answers</text>
-      <text x="1240" y="246" text-anchor="end">the answers</text>
-      <text x="540" y="284">reserve a session — the answers, verbatim</text>
-      <text x="780" y="322" text-anchor="end">session id</text>
-      <text x="524" y="360" text-anchor="end">201 — the link to send the founder</text>
+    <!-- labels -->
+    <g font-size="12" fill="#333">
+      <text x="128" y="169">invite this founder — here are their six written answers</text>
+      <text x="642" y="219" text-anchor="end">a link to send them</text>
+      <text x="388" y="294">opens the link and starts</text>
 
-      <text x="310" y="426">GET /interviews/{id}</text>
-      <text x="540" y="464">read the session</text>
-      <text x="524" y="540" text-anchor="end">where the interview stands</text>
-      <text x="310" y="578">prepare, then start</text>
+      <text x="668" y="374">what should I ask next?</text>
+      <text x="938" y="419" text-anchor="end">the question</text>
+      <text x="642" y="464" text-anchor="end">the question</text>
+      <text x="388" y="509">the answer</text>
 
-      <text x="540" y="616">start</text>
-      <text x="800" y="682">what should I ask next?</text>
-      <text x="1024" y="720" text-anchor="end">the question</text>
-      <text x="780" y="758" text-anchor="end">the question</text>
-      <text x="524" y="796" text-anchor="end">the question</text>
-      <text x="310" y="834">the founder's answer</text>
-
-      <text x="310" y="896">finish — or 12 questions, or the clock runs out</text>
-      <text x="540" y="934">finish</text>
-
-      <text x="120" y="1006">GET /interviews/{id}/report</text>
-      <text x="540" y="1044">read the report</text>
-      <text x="524" y="1082" text-anchor="end">claims in the founder's own words · concerns · what is still open</text>
-    </g>
-
-    <!-- IAM note on the reserve call -->
-    <rect x="828" y="276" width="190" height="16" fill="#ffffff"/>
-    <text x="832" y="288" font-size="9" fill="#777">HTTPS 443 + IAM identity token</text>
-
-    <!-- phase dividers -->
-    <g>
-      <line x1="40" y1="398" x2="1360" y2="398" stroke="#ccc" stroke-width="1" stroke-dasharray="4 4"/>
-      <rect x="520" y="388" width="360" height="20" fill="#ffffff"/>
-      <text x="700" y="403" font-size="11" fill="#888" text-anchor="middle">the reviewer sends the link · the founder opens it</text>
-
-      <line x1="40" y1="972" x2="1360" y2="972" stroke="#ccc" stroke-width="1" stroke-dasharray="4 4"/>
-      <rect x="600" y="962" width="330" height="20" fill="#ffffff"/>
-      <text x="765" y="977" font-size="11" fill="#888" text-anchor="middle">the interview service builds the report</text>
-    </g>
-
-    <!-- the cold-start note -->
-    <rect x="828" y="478" width="336" height="30" fill="#ffffff"/>
-    <text x="832" y="488" font-size="9" fill="#9c3727">a cold service can exceed the 30s read timeout → 504;</text>
-    <text x="832" y="500" font-size="9" fill="#9c3727">the front end retries once, saying it is waking a service</text>
-
-    <!-- legend -->
-    <g font-size="10" fill="#777">
-      <line x1="1060" y1="132" x2="1100" y2="132" stroke="#8a8a8a" stroke-width="2" marker-end="url(#s)"/>
-      <text x="1108" y="136">a call</text>
-      <line x1="1180" y1="132" x2="1220" y2="132" stroke="#8a8a8a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#s)"/>
-      <text x="1228" y="136">what comes back</text>
+      <text x="388" y="569">finished</text>
+      <text x="128" y="614">show me the report</text>
+      <text x="642" y="654" text-anchor="end">claims in the founder's own words · concerns · what is still open</text>
     </g>
 
   </g>
