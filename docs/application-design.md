@@ -317,10 +317,116 @@ scores it, saves one row, and returns a confirmation.
 
 ## 7. API contract
 
-*To be written — every endpoint, what it takes, what it returns.*
+Everything the browser can ask for. All of it is on the **api-service**; the browser never calls
+the interview service.
+
+FastAPI generates a live, interactive version of this at **`/docs`** on the running service, from
+the same code — so it cannot drift out of date the way this table can. Field-by-field definitions
+are in [`docs/application-schema.md`](application-schema.md).
+
+### Applications
+
+| method | path | takes | returns |
+|---|---|---|---|
+| `POST` | `/applications` | the venture name, the **six written answers**, and the structured fields — legal status, country, sector, has-website, revenue band, profit band, employees, founder education, and the seven accelerator benefits ranked 1–7 | **201** · `id`, `venture_name`, `score` (0–100), `model_version`, `created_at` |
+| `GET` | `/applications` | `limit` | a list of queue rows: `rank`, `id`, `venture_name`, `score`, `created_at` |
+| `GET` | `/applications/{id}` | — | the above **plus** `answers` (the six, in the founder's words) and `features` (what the model actually read) |
+| `GET` | `/health` | — | whether the service is up and a model is loaded |
+
+`model_version` is on every scored response on purpose. A reviewer asking *"why did this venture
+rank twelfth?"* starts there.
+
+### Interviews
+
+| method | path | takes | returns |
+|---|---|---|---|
+| `POST` | `/interviews` | `application_id`, `profile_id` | **201** on create, **200** if one already exists |
+| `GET` | `/interviews/{id}` | — | where the interview stands |
+| `POST` | `/interviews/{id}/prepare` | `expected_revision` | the updated interview |
+| `POST` | `/interviews/{id}/start` | `expected_revision` | the first question |
+| `POST` | `/interviews/{id}/answers` | `expected_revision`, `client_message_id`, `answer` | the next question |
+| `POST` | `/interviews/{id}/retry` | `expected_revision` | a re-asked question |
+| `POST` | `/interviews/{id}/finish` | `expected_revision` | the finished interview |
+| `GET` | `/interviews/{id}/report` | — | `report` and `evaluations` |
+
+### Two rules that run through all of it
+
+**Every write carries `expected_revision`.** The caller says which version of the interview it
+thinks it is changing. If that number is stale the server returns **409** and changes nothing. This
+is what stops a double-click, a refresh or a retry from recording an answer twice.
+
+**Creating an interview twice is safe.** `POST /interviews` returns **201** with the session the
+first time and **200** without one after that, so a client that retries gets the same interview
+rather than a second one.
+
+### Errors
+
+Errors come back as a JSON `detail` — a sentence for a human in most cases, and a list of field
+problems when a submitted application fails validation. The front end shows the server's own
+sentence rather than inventing its own.
+
+A **504** means the interview service was asleep and did not answer in time. It is not a failure of
+the interview; the front end retries once.
 
 ---
 
 ## 8. Code organization
 
-*To be written — how the repository separates frontend, backend and data science code.*
+One folder per component under `src/`. Each is a container with its own `Dockerfile` and its own
+`pyproject.toml`, so one component's dependencies cannot break another's. This is the layout the
+course prescribes, and `CLAUDE.md` holds it as a rule: no new top-level folders.
+
+```
+AC215_AccelerateTheAccelerators/
+├── src/
+│   ├── frontend-app/        the only thing a person opens
+│   ├── api-service/         the application API — scoring, the queue, the interview facade
+│   ├── interview-service/   the AI interviewer
+│   ├── data-collector/      fetches the raw data
+│   ├── data-processor/      cleans, labels and splits it
+│   ├── model-training/      trains and evaluates
+│   └── ml-workflow/         runs those three in order on Vertex AI
+├── docs/                    this document, the schema, the diagrams, the findings
+├── scripts/                 one-off and operational scripts
+├── docker-compose.yml       brings the whole thing up locally
+└── gali.dvc                 points at the dataset version; the data itself is in the bucket
+```
+
+### The three kinds of code are in separate folders
+
+| | where | |
+|---|---|---|
+| **Frontend** | `src/frontend-app` | HTML, CSS, JavaScript. No Python, no build step |
+| **Backend** | `src/api-service`, `src/interview-service` | FastAPI services |
+| **Data science** | `src/data-processor`, `src/model-training`, `src/ml-workflow`, `src/data-collector` | the pipeline that produces the model |
+
+Nothing crosses. The frontend holds no Python; the training code imports nothing from the API; the
+API loads a model file and does not know how it was made.
+
+### What is where today
+
+| component | Python files | test files | Dockerfile | README |
+|---|---|---|---|---|
+| `api-service` | 15 | 6 | yes | yes |
+| `interview-service` | 99 | 46 | yes | yes |
+| `frontend-app` | — | — | yes | yes |
+| `model-training` | 2 | 0 | yes | yes |
+| `data-processor` | 1 | 0 | yes | yes |
+| `data-collector` | 1 | 0 | yes | yes |
+| `ml-workflow` | 1 | 0 | no — it submits a job rather than running one | yes |
+
+**Every component has a README.** Combined test coverage is **86.1%**, against Milestone 4's
+requirement of 50%.
+
+**The gap is honest:** `data-processor` and `model-training` have no tests. They are small, but
+`build_label` in the data processor is the piece a reviewer asked us to test by name in the
+Milestone 3 feedback, and it is not covered. That is the first test to write.
+
+### Two rules about what never enters the repository
+
+**No data.** The GALI dataset is licensed and describes identifiable companies. Git holds
+`gali.dvc` — a pointer to the version in the bucket — and never the spreadsheet.
+
+**No secrets.** No keys, no `.env`, no tokens. `/secrets` sits beside the repository rather than
+inside it, and the deployed services read their database URLs from Secret Manager. Containers get
+their credentials from the machine they run on, so the committed compose file names no key file.
