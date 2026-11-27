@@ -4,23 +4,23 @@ Read this before changing anything. Applies to people and to AI assistants.
 
 ## Git
 
-`milestone2` is the branch that gets graded. **Nobody commits to it directly.**
+`milestone4` is the branch that gets graded. **Nobody commits to it directly.**
 
 Work on your own branch and open a pull request:
 
 ```bash
-git checkout milestone2
+git checkout milestone4
 git pull
 git checkout -b yourname/what-youre-doing
 # ... do the work, commit ...
 git push -u origin yourname/what-youre-doing
-gh pr create --base milestone2
+gh pr create --base milestone4
 ```
 
 Someone else glances at it and merges. Takes a minute and means the graded branch is never broken.
 
 - Never commit to `main`.
-- `git pull` on `milestone2` before starting a new branch.
+- `git pull` on `milestone4` before starting a new branch.
 - Small commits with a real message. Not "updates".
 
 ## Never commit
