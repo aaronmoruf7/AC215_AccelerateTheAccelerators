@@ -129,8 +129,10 @@ command line, a web request, a database protocol.
 | Founders | apply, then answer interview questions |
 | Reviewers | read the ranking, invite people to interview, decide |
 
-Founders and reviewers are separate rows because they are separate people who never meet — the
-same split that gives them separate front doors in section 2.
+Founders and reviewers are stacked as two separate boxes, not laid side by side, because they are
+two different people doing two different jobs — not two steps one person takes. That is the same
+split that gives them separate front doors in section 2. Both reach the system the same way, which
+is why one arrow leaves the pair.
 
 ### Execution — four groups of running code
 

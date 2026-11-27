@@ -39,14 +39,16 @@
     <g fill="#ffffff" stroke="#9a9a9a" stroke-width="1.2">
       <rect x="150" y="106" width="240" height="42" rx="6"/>
       <rect x="410" y="106" width="240" height="42" rx="6"/>
-      <rect x="670" y="106" width="270" height="42" rx="6"/>
-      <rect x="960" y="106" width="270" height="42" rx="6"/>
+      <rect x="920" y="89" width="320" height="34" rx="6"/>
+      <rect x="920" y="131" width="320" height="34" rx="6"/>
     </g>
     <g font-size="15" fill="#1a1a1a" text-anchor="middle">
       <text x="270" y="133">Develop App</text>
       <text x="530" y="133">AI / ML Tasks</text>
-      <text x="805" y="133">Apply, answer interview questions</text>
-      <text x="1095" y="133">Review ranking, invite, decide</text>
+    </g>
+    <g font-size="14" fill="#1a1a1a" text-anchor="middle">
+      <text x="1080" y="111">Founder: apply, answer questions</text>
+      <text x="1080" y="153">Reviewer: read ranking, invite, decide</text>
     </g>
 
     <!-- ============ EXECUTION ============ -->
@@ -118,8 +120,8 @@
     <g stroke="#8a8a8a" stroke-width="3" marker-end="url(#ar)">
       <line x1="160" y1="190" x2="160" y2="612" marker-start="url(#ar)"/>
       <line x1="500" y1="190" x2="500" y2="264"/>
-      <line x1="1090" y1="190" x2="1090" y2="264"/>
-      <line x1="1090" y1="362" x2="1090" y2="436" marker-start="url(#ar)"/>
+      <line x1="1080" y1="190" x2="1080" y2="264"/>
+      <line x1="1080" y1="362" x2="1080" y2="436" marker-start="url(#ar)"/>
       <line x1="894" y1="486" x2="996" y2="486" marker-start="url(#ar)"/>
       <line x1="500" y1="394" x2="500" y2="612" marker-start="url(#ar)"/>
       <line x1="1120" y1="534" x2="1120" y2="612" marker-start="url(#ar)"/>
@@ -127,8 +129,8 @@
 
     <g font-size="12" fill="#555">
       <text x="512" y="234">(CLI + Automation)</text>
-      <text x="1102" y="234">(Human Interactions)</text>
-      <text x="1102" y="404">(HTTP / HTTPS)</text>
+      <text x="1092" y="234">(Human Interactions)</text>
+      <text x="1092" y="404">(HTTP / HTTPS)</text>
       <text x="945" y="472" text-anchor="middle">(HTTPS)</text>
       <text x="512" y="512">(Protocol specific)</text>
       <text x="1132" y="580">(Protocol specific)</text>
