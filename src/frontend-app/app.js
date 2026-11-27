@@ -841,7 +841,8 @@ async function openInterviewPanel(applicationId) {
   let reportHtml = "";
   if (status === "finished") {
     try {
-      reportHtml = renderReport(await api(`/interviews/${encodeURIComponent(link.id)}/report`));
+      const report = await api(`/interviews/${encodeURIComponent(link.id)}/report`);
+      reportHtml = renderReport(report, (link.session || {}).transcript || []);
     } catch (err) {
       reportHtml = `<div class="banner banner-error">The report could not be read: ${esc(err.message)}</div>`;
     }
@@ -859,33 +860,90 @@ async function openInterviewPanel(applicationId) {
     ${reportHtml}`;
 }
 
-function renderReport(payload) {
+/* What a reviewer needs is the founder's own words and a short account of what
+ * the interview reached. The service's own report is written for the machine
+ * that runs the interview -- criterion ids, and "unknowns" phrased as the next
+ * instruction to the interviewer -- so it is translated here rather than shown
+ * raw. Nothing is summarised away: the transcript is printed in full.
+ */
+
+const COVERAGE_WORDS = {
+  addressed: ["Covered", "var(--green)"],
+  partial: ["Partly covered", "var(--accent)"],
+  unexplored: ["Not covered", "var(--muted)"],
+  not_applicable: ["Not applicable", "var(--muted)"],
+};
+
+const STOP_REASONS = {
+  explicit_user_request: "the founder chose to stop",
+  turn_limit: "the twelve-question limit was reached",
+  elapsed_target: "the time ran out",
+  sufficiently_characterized: "there was enough to go on",
+  no_feasible_material_action: "there was nothing useful left to ask",
+};
+
+function renderReport(payload, transcript) {
   const report = payload.report || {};
   const criteria = report.criteria || [];
+  const asked = transcript.filter((e) => e.role === "interviewer").length;
+  const covered = criteria.filter((c) => c.coverage === "addressed").length;
+  const partly = criteria.filter((c) => c.coverage === "partial").length;
 
-  const list = (items) =>
+  const summary = `
+    <div class="banner banner-note">
+      <strong>${asked} question${asked === 1 ? "" : "s"} asked.</strong>
+      ${covered} of ${criteria.length} areas covered${partly ? `, ${partly} partly` : ""}.
+      Ended because ${esc(STOP_REASONS[report.stop_reason] || report.stop_reason || "the interview closed")}.
+    </div>`;
+
+  // The exchange itself. This is the evidence; everything below is a summary of it.
+  const exchange = transcript.length
+    ? `<fieldset style="margin-top:8px">
+         <legend>What was said</legend>
+         ${transcript.map((e) => `
+           <div class="qa">
+             <h3>${e.role === "interviewer" ? "Asked" : "The founder answered"}</h3>
+             <p>${esc(e.text)}</p>
+           </div>`).join("")}
+       </fieldset>`
+    : "";
+
+  const bullets = (items) =>
     items && items.length
       ? `<ul style="margin:4px 0 0 18px;padding:0">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
-      : `<p class="hint" style="margin:4px 0 0">None recorded.</p>`;
+      : "";
 
-  const body = criteria.length
-    ? criteria.map((c) => `
-        <div class="qa">
-          <h3>${esc(c.criterion_id)} <span class="meta">· ${esc(c.coverage)}</span></h3>
-          <p class="hint" style="margin:0 0 8px">${esc(c.definition || "")}</p>
-          <p style="margin:0"><strong>Supported</strong></p>${list(c.favorable_indications)}
-          <p style="margin:10px 0 0"><strong>Concerns</strong></p>${list(c.concerns)}
-          <p style="margin:10px 0 0"><strong>Still unknown</strong></p>${list(c.unknowns)}
-        </div>`).join("")
-    : `<p class="hint">The interview finished without recording findings against any criterion.</p>`;
+  const area = (c) => {
+    const [word, colour] = COVERAGE_WORDS[c.coverage] || [c.coverage, "var(--muted)"];
+    const supported = bullets(c.favorable_indications);
+    const concerns = bullets(c.concerns);
+    // c.unknowns is phrased as the interviewer's next move, so it is labelled as
+    // what remains to ask rather than presented as a finding about the venture.
+    const open = bullets(c.unknowns);
+    return `
+      <div class="qa">
+        <h3>${esc(c.definition || c.criterion_id)}</h3>
+        <p class="meta" style="color:${colour};margin:0 0 6px">${esc(word)}</p>
+        ${supported ? `<p style="margin:8px 0 0"><strong>What the answers support</strong></p>${supported}` : ""}
+        ${concerns ? `<p style="margin:8px 0 0"><strong>Concerns</strong></p>${concerns}` : ""}
+        ${open ? `<p style="margin:8px 0 0"><strong>Would still need to ask</strong></p>${open}` : ""}
+        ${!supported && !concerns ? `<p class="hint" style="margin:6px 0 0">Nothing was established here.</p>` : ""}
+      </div>`;
+  };
 
   return `
-    ${body}
-    ${report.stop_reason ? `<p class="meta">Ended: ${esc(report.stop_reason)}</p>` : ""}
-    ${(report.limits || []).length ? `
-      <div class="banner banner-note" style="margin-top:16px">
-        <strong>What this is not.</strong> ${esc(report.limits[0])}
-      </div>` : ""}`;
+    ${summary}
+    ${exchange}
+    <fieldset style="margin-top:8px">
+      <legend>Area by area</legend>
+      ${criteria.length ? criteria.map(area).join("")
+                        : `<p class="hint">No areas were assessed.</p>`}
+    </fieldset>
+    <div class="banner banner-note" style="margin-top:16px">
+      <strong>What this is not.</strong> The founder's answers are recorded as they said
+      them. Nothing here has been independently checked, and an area nobody asked about
+      is not evidence against them.
+    </div>`;
 }
 
 function formatFeature(key, value) {
