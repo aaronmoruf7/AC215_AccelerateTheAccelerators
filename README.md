@@ -150,7 +150,7 @@ file therefore needs a grant first.
 | **The deployed API** | **No** | Public. `curl` it, or open `/docs` — see [How to reach the API](#how-to-reach-the-api) |
 | **The evidence of every run** | **No** | [`docs/evidence/`](docs/evidence/) — the Vertex pipeline run, the W&B runs, the Cloud Run deploy, the logs, the end-to-end request |
 | **The committed pipeline** | **No** | `cd src/ml-workflow && python pipeline.py` compiles `pipeline.yaml` offline, with no credentials |
-| **The tests** | **No** | `uv run pytest` in `src/api-service` (84 pass, 2 skip) and `src/interview-service` (796 pass, 4 skip) |
+| **The tests** | **No** | `uv run pytest` in `src/api-service` (84 pass, 2 skip) and `src/interview-service` (796 pass, 4 skip). CI runs them on every push; tools and manual steps in [`docs/testing.md`](docs/testing.md) |
 | Fetching the data, training, building the API image | **Yes** | needs `objectViewer` on `gs://ac215-accelerator-data` |
 
 So a reviewer can exercise the running system, read the proof of every run, compile the pipeline and
@@ -416,6 +416,10 @@ Every component has its own `README.md`, and every component that runs Python ha
 `ml-workflow` has no `Dockerfile` because it is a pipeline *definition*: it runs the
 `data-processor` and `model-training` images, so giving it a third image would only add something
 to keep in sync. `frontend-app` holds the mock-ups the Milestone 4 app is built to.
+
+Continuous integration (`.github/workflows/ci.yml`) lints with ruff, builds every Python component
+and runs the tests with coverage on every push and pull request, failing under 50%. Which tools we
+use and how to run the tests by hand: [`docs/testing.md`](docs/testing.md).
 
 Tests cover the two long-running services: the API — which is the Milestone 3 testing requirement —
 and the interview service. The batch steps are checked by their output instead: the pipeline's
