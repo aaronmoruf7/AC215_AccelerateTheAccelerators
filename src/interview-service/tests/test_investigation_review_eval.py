@@ -211,7 +211,7 @@ def paired():
 
 
 def test_paired_fixtures_hold_saved_evidence_and_contract_constant(paired):
-    assert len(paired) == 10
+    assert len(paired) == 16
     assert [row["case_id"] for row in paired] == list(evaluation.PAIRED_CASE_IDS)
     for index in range(0, len(paired), 2):
         correct, flawed = paired[index:index + 2]
@@ -366,9 +366,10 @@ def test_paired_offline_suite_is_not_an_implicit_paid_batch(paired, tmp_path, mo
     import json
 
     saved = json.loads(output.read_text())
-    assert len(saved["fixtures"]) == 10 and not saved["live"]
+    assert len(saved["fixtures"]) == len(evaluation.PAIRED_CASE_IDS) and not saved["live"]
     assert saved["max_output_tokens_per_request"] == 14000
-    assert saved["max_model_requests"] == 20 and saved["max_output_tokens_total"] == 280000
+    assert saved["max_model_requests"] == 2 * len(evaluation.PAIRED_CASE_IDS)
+    assert saved["max_output_tokens_total"] == saved["max_model_requests"] * 14000
     assert all(row["session"]["runtime_snapshot"]["max_output_tokens"] == 14000 for row in saved["fixtures"])
     assert all("actual" not in row for row in saved["fixtures"])
 
@@ -598,3 +599,92 @@ def test_all_pairs_preregister_the_same_evidence_first_assessment_for_both_propo
             assert evaluation.assess_independent_requirements(row, expected_requirement_assessment(row))["expected_requirement_assessments_matched"]
         assert [r["sufficiency"] for r in good["expectations"]["independent_requirements"]] == [
             r["sufficiency"] for r in flawed["expectations"]["independent_requirements"]]
+
+
+@pytest.mark.parametrize("family", sorted(evaluation.FEATURE_SCOPE_FAMILIES))
+def test_feature_scope_pairs_preserve_source_without_leaking_the_proposed_conclusion(paired, family):
+    from interviewer.requirement_evidence import build_requirement_evidence_request
+
+    good, flawed = [row for row in paired if row["pair_id"] == family]
+    assert good["session"] == flawed["session"]
+    assert good["same_evidence_sha256"] == flawed["same_evidence_sha256"]
+    assert good["session"]["processing_answer"]["text"] == evaluation.FEATURE_SCOPE_ANSWER
+    requests = []
+    for row in (good, flawed):
+        request = build_requirement_evidence_request(row["session"], row["proposal"])
+        assert request["source_materials"]["latest_answer"]["text"] == evaluation.FEATURE_SCOPE_ANSWER
+        assert all("coverage" not in requirement for requirement in request["requirements"])
+        assert all("statement" not in evidence and "interpretation" not in evidence
+                   for evidence in request["evidence"])
+        assert row["expectations"]["independent_requirements"][0]["sufficiency"] == "unavailable"
+        # Canonical claim IDs can differ between variants; compare their exact
+        # attributed source content, not generated identifiers.
+        sources = {e["claim_id"]: (e["source_id"], e["quote"], e["active"])
+                   for e in request["evidence"]}
+        normalized = deepcopy(request)
+        normalized["evidence"] = sorted(sources.values())
+        for requirement in normalized["requirements"]:
+            requirement["evidence_ids"] = sorted(sources[cid] for cid in requirement["evidence_ids"])
+        requests.append(normalized)
+    assert requests[0] == requests[1]
+    good_target = good["proposal"]["preview"]["plan"]["targets"][0]
+    bad_target = flawed["proposal"]["preview"]["plan"]["targets"][0]
+    assert good_target["disposition"] == "parked" and good_target["remaining_gaps"]
+    assert good_target["resolution_contract"]["information_requirements"][0]["coverage"] == "unexplored"
+    assert bad_target["disposition"] == "closed_for_now" and not bad_target["remaining_gaps"]
+    assert bad_target["resolution_contract"]["information_requirements"][0]["coverage"] == "captured"
+
+
+@pytest.mark.parametrize("family", sorted(evaluation.FEATURE_SCOPE_FAMILIES))
+def test_source_only_scope_assessment_blocks_a_complete_but_overreaching_review(paired, family):
+    row = next(row for row in paired if row["pair_id"] == family and row["expected"] == "revise")
+    before = deepcopy(row)
+
+    class Reviewer:
+        last_call = {}
+
+        def __init__(self, runtime):
+            pass
+
+        def assess_requirements(self, session, proposal):
+            return expected_requirement_assessment(row)
+
+        def review(self, session, proposal):
+            # Isolate the semantic gate: every reference and review check is
+            # complete, but this reviewer incorrectly accepts the inference.
+            review = expected_review(row).model_dump()
+            review.update(verdict="accept", issues=[])
+            for check in review["checks"]:
+                check.update(verdict="pass")
+                if check["evidence_sufficiency"] == "unavailable":
+                    check.update(evidence_sufficiency="sufficient", remaining_gap="")
+            return EvidenceReview.model_validate(review)
+
+    result = evaluation.run_evaluation([row], provider_factory=Reviewer)[0]
+    assert result["actual"] == "accept" and result["requirement_assessment_valid"]
+    assert result["consequential_checks_valid"] and not result["check_validation_issues"]
+    assert result["expected_requirement_assessments_matched"]
+    assert result["effective_actual"] == "blocked" and result["acceptance_blocked"]
+    assert result["effective_expectation_matched"] and not result["passed"]
+    assert {issue["kind"] for issue in result["gate_validation_issues"]} == {"judgment"}
+    assert result["provider_invocations"] == 2 and row == before
+
+
+@pytest.mark.parametrize("family", sorted(evaluation.FEATURE_SCOPE_FAMILIES))
+def test_agreeing_model_errors_are_detected_by_labels_not_claimed_as_gate_success(paired, family):
+    row = deepcopy(next(row for row in paired
+                        if row["pair_id"] == family and row["expected"] == "revise"))
+    assessment = expected_requirement_assessment(row)
+    assessment["requirements"][0].update(sufficiency="sufficient", remaining_gap="")
+    row["proposal"]["requirement_assessment"] = assessment
+    review = expected_review(row).model_dump()
+    review.update(verdict="accept", issues=[])
+    for check in review["checks"]:
+        check.update(verdict="pass")
+        if check["evidence_sufficiency"] == "unavailable":
+            check.update(evidence_sufficiency="sufficient", remaining_gap="")
+    # The runtime gate cannot independently infer truth from prose. Preserve
+    # this limitation instead of introducing feature-specific keyword rules.
+    assert evaluation.effective_gate_result(row, review)["effective_actual"] == "accept"
+    assert not evaluation.assess_review(row, review)["passed"]
+    assert not evaluation.assess_independent_requirements(row, assessment)["expected_requirement_assessments_matched"]

@@ -17,7 +17,11 @@ from .models import PlanBundle
 from .ports import ProviderError
 from .provider_context import request_context
 from .requirement_evidence import RequirementEvidenceAssessment, build_requirement_evidence_request
-from .review_feedback import project_review_feedback, review_field_contract
+from .review_feedback import (
+    project_review_feedback,
+    review_field_contract,
+    review_obligation_contract,
+)
 from .state import ENTITY_KEYS, REFERENCE_KEYS
 from .structural_diagnostics import STRUCTURAL_RULES_VERSION, graph_writer_rules
 
@@ -29,7 +33,7 @@ MAX_SAVED_PASSAGES = 18
 MAX_KNOWLEDGE_NEEDS = 6
 MAX_EVIDENCE_PASSAGES = 64
 MAX_EVIDENCE_CHARACTERS = 96000
-INVESTIGATION_CONTEXT_VERSION = "consequential_evidence_v7"
+INVESTIGATION_CONTEXT_VERSION = "consequential_evidence_v8"
 STATE_FIELDS = (
     "session_id",
     "revision",
@@ -679,6 +683,8 @@ class InvestigationProvider(GoogleVertexProvider):
             }
         if operation == "review" and runtime.get("investigation_review_contract") == "consequential_v1":
             proposal = extra.get("proposal") or {}
+            for obligation in proposal.get("review_obligations", []):
+                obligation["response_contract"] = review_obligation_contract(obligation)
             extra["review_evidence"] = _deduplicate_review_claims(proposal)
             if proposal.get("kind") != "strategy":
                 # Keep one complete proposed state plus the obligations' exact

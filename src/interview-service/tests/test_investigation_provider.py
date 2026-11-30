@@ -223,6 +223,32 @@ def test_obligation_preflight_failure_does_not_reuse_successful_call_metadata(se
     assert 'model' not in provider.last_call and 'usage' not in provider.last_call
 
 
+def test_review_request_exposes_exact_pass_citation_rules_before_evidence_deduplication(session):
+    session["runtime_snapshot"]["investigation_review_contract"] = "consequential_v1"
+    proposal = {"kind": "update", "bundle": UpdateBundle(patch=StatePatch()).model_dump(),
+                "preview": {"venture": {"claims": []}},
+                "review_obligations": [{
+                    "obligation_id": "review:requirement-1", "record_id": "requirement-1",
+                    "kind": "requirement", "before": {"coverage": "partial"},
+                    "after": {"coverage": "captured", "linked_claim_ids": ["claim-current"]},
+                    "asserted_coverage": "captured", "requires_dependency_resolution": False,
+                    "evidence": [{"claim_id": "claim-current", "active": True},
+                                 {"claim_id": "claim-history", "active": False}],
+                }]}
+    before, session_before, calls = deepcopy(proposal), deepcopy(session), []
+    InvestigationProvider(
+        {}, client_for(EvidenceReview(verdict="accept", summary="Mock transport only."), calls)
+    ).review(session, proposal)
+    payload = json.loads(calls[0]["contents"])
+    obligation = payload["proposal"]["review_obligations"][0]
+    assert "evidence" not in obligation
+    assert obligation["evidence_ids"] == ["claim-current", "claim-history"]
+    rules = obligation["response_contract"]["if_verdict_pass"]
+    assert rules["evidence_ids"]["allowed_current_linked_claim_ids"] == ["claim-current"]
+    assert [row["claim_id"] for row in payload["review_evidence"]] == ["claim-current", "claim-history"]
+    assert proposal == before and session == session_before
+
+
 def test_review_old_snapshot_keeps_pinned_common_without_loading_new_file(session):
     del session["prompts_snapshot"]["investigation_review_common.txt"]
     session["prompts_snapshot"]["investigation_common.txt"] = "Original pinned common."
@@ -264,7 +290,7 @@ def test_reused_provider_preflight_failure_does_not_reuse_old_call_metadata(sess
         provider.review(session, proposal)
     assert len(calls) == 1
     assert provider.last_call["operation"] == "review"
-    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v7"
+    assert provider.last_call["investigation_context_version"] == "consequential_evidence_v8"
     assert not {"usage", "model", "response_id", "latency_seconds"}.intersection(provider.last_call)
 
 
