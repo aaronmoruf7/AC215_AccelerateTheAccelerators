@@ -13,8 +13,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT_FILES = {
-    ".dockerignore", ".env.example", ".gitignore", "Dockerfile", "Dockerfile.preview", "Makefile",
-    "README.md", "AGENTS.md", "compose.yaml", "pyproject.toml", "uv.lock",
+    ".dockerignore", ".env.example", ".gitignore", "Dockerfile", "Dockerfile.preview",
+    "Dockerfile.ms4", "Makefile", "README.md", "AGENTS.md", "compose.yaml",
+    "compose.ms4.yaml", "pyproject.toml", "uv.lock",
     "LICENSE", "LICENSE.md", "LICENSE.txt",
     "CONTRIBUTIONS.md",
 }
@@ -29,6 +30,7 @@ DOC_FILES = {
     "team-integration.md",
     "ms3-interview-integration.md", "ms3-rag-evaluation.md",
     "ms3-cloud-verification.md",
+    "ms4-design.md", "ms4-testing.md", "ms4-verification.md",
 }
 DIRECTORY_RULES = {
     "src/interviewer": {".py", ".html", ".css", ".js"},
@@ -38,12 +40,23 @@ DIRECTORY_RULES = {
     "scripts": {".py", ".cjs"},
     "tests": {".py"},
 }
-EXTRA_FILES = {"resources/README.md", "evidence/README.md",
-               "tests/view_dimensions_browser.cjs", "tests/ui_progress_browser.cjs",
-               "tests/question_map_browser.cjs"}
+EXTRA_FILES = {
+    "resources/README.md", "evidence/README.md",
+    "tests/view_dimensions_browser.cjs", "tests/ui_progress_browser.cjs",
+    "tests/question_map_browser.cjs", "tests/session_state.test.cjs",
+    "tests/reviewer_summary.test.cjs", "tests/ms4_readonly_capture.cjs",
+    "docs/assets/ms4/scripted-demo-reviewer-desktop.png",
+    "docs/assets/ms4/scripted-demo-reviewer-evidence.png",
+    "docs/assets/ms4/scripted-demo-evidence-graph.png",
+    "docs/assets/ms4/scripted-demo-reviewer-mobile.png",
+    "tests/browser/package.json", "tests/browser/pnpm-lock.yaml",
+    "tests/browser/playwright.config.cjs", "tests/browser/interview.spec.cjs",
+    "tests/browser/server.py",
+}
 EXCLUDED_DIR_NAMES = {
     "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".git",
     ".venv", "venv", "node_modules", "dist", "build", "cache", "runtime",
+    "test-results", "playwright-report", "htmlcov",
 }
 MANIFEST_NAME = "handoff-manifest.json"
 LOCAL_BRIEF_NAMES = {"implementation-brief.txt", "vc_interviewer_ms2_codex_brief.txt"}

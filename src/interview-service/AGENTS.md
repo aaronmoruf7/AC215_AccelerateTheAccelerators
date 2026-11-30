@@ -13,6 +13,7 @@ rules still apply when this directory is copied into a larger repository.
 - `docs/post-ms2-backlog.md`: deferred deficiencies, evidence and completion criteria.
 - `docs/ms2-demo-checklist.md`: rubric mapping, demo sequence and team integration checks.
 - `CONTRIBUTIONS.md`: scoped attribution for this component.
+- `docs/ms4-design.md`, `docs/ms4-testing.md`, `docs/ms4-verification.md`: current UI boundaries, independent container/CI and measured verification.
 
 From this component directory: `make setup`, `make demo`, `make test`, `make lint`.
 `make demo PORT=8002` avoids another team's API port. The basic demo uses scripted
@@ -34,7 +35,7 @@ reasoning and hash vectors; it does not establish Gemini or semantic RAG quality
 | Providers and network boundaries | `ports.py`, `providers.py`, `google_provider.py`, `live_provider.py`, `web_research.py` |
 | RAG and releases | `retrieval.py`, `ingest.py`, `corpus_release.py` |
 | Persistence | `storage.py` |
-| Read-only projections | `graph_view.py`, `evolution.py`, `evaluation.py`, `explanations.py` |
+| Read-only projections | `graph_view.py`, `evolution.py`, `evaluation.py`, `reviewer_view.py`, `explanations.py` |
 | HTTP and optional UI | `api.py`, `demo_api.py`, `static/` |
 | Behavior settings | `config/`, `prompts/`; pinned into each new session |
 

@@ -15,6 +15,10 @@ Application endpoints, each one a step in [`docs/user-flows.md`](../../docs/user
 The interview gateway adds an explicit application-to-interview handoff; see the
 contract below. It does not change scoring or queue order.
 
+MS4 adds [allowlisted context, browser handoff links and a compact reviewer GET](docs/ms4-interview-handoff.md).
+The standalone interview UI remains independently runnable; see the
+[grader guide](../../docs/ms4-interviewer.md).
+
 Interactive documentation is generated from the Pydantic models and served at `/docs`;
 the OpenAPI definition is at `/openapi.json`.
 
@@ -48,6 +52,7 @@ MODEL_DIR=../../data/models MODEL_VARIANT=form \
 | `MODEL_VARIANT` | `form` | which trained variant to serve |
 | `DATABASE_URL` | `sqlite:///./applications.db` | SQLite locally; Postgres in deployment |
 | `INTERVIEW_SERVICE_URL` | `http://localhost:8002` | Interview HTTP service base URL. The component image sets `http://app:8000` for the included interview service; override for another deployment. No startup connection is made. |
+| `INTERVIEW_UI_BASE_URL` | unset | Optional browser-reachable HTTP(S) origin for links to the existing interview/reviewer session. Dedicated origin/root only; no subpath. Unset returns `ui_links: null`. This is separate from the private server-to-server address. |
 | `INTERVIEW_ALLOWED_PROFILE_IDS` | `generic_accelerator_demo,yc_public_guidance` | Comma-separated installed profiles permitted for new links. Add a custom profile only after installing it upstream. |
 | `INTERVIEW_AUTH_MODE` | `none` | `none` for trusted local/container networking; `iam` obtains a Google ID token for the private upstream service. Invalid modes fail configuration. |
 | `INTERVIEW_TOKEN_AUDIENCE` | unset | Required in `iam` mode: the receiving Cloud Run service's HTTPS URL, without `/api`, credentials, query or fragment. It may differ from a tagged request URL. |

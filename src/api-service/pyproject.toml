@@ -18,7 +18,27 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "pytest-cov>=6,<8",
+    "accelerator-interviewer",
 ]
+
+# Only the dev group embeds the sibling component for credential-free bridge tests.
+# Production --no-dev installs retain the HTTP boundary.
+[tool.uv.sources]
+accelerator-interviewer = {path = "../interview-service", editable = true}
+
+[tool.coverage.run]
+branch = true
+source = ["api", "schema", "scoring", "store", "interview_gateway", "interview_routes", "interview_auth", "interview_context", "interview_ui_links"]
+
+[tool.coverage.report]
+fail_under = 50
+show_missing = true
+
+# Keep tests inside this checkout even when nested below another Python project.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../interview-service/src"]
 
 [project.optional-dependencies]
 cloud = ["google-auth[requests]>=2.35"]

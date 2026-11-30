@@ -1,0 +1,9 @@
+# Local test environments, caches and generated coverage are not source.
+.venv/
+.uv-cache/
+.pytest_cache/
+__pycache__/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

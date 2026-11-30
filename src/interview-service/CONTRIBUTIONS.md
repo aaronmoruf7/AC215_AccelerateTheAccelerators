@@ -12,6 +12,13 @@ The November 2026 MS3 contribution adds the application-to-interview HTTP bridge
 durable session reservation and recovery contracts, cross-service tests, and a
 reproducible semantic RAG demonstration with labelled retrieval evaluation.
 
+The November 2026 MS4 contribution adds an independent reviewer summary with
+evidence eligibility and activity distinctions, safe frontend recovery helpers,
+allowlisted application context and browser links, an isolated container demo,
+browser/system tests and coverage CI, plus grader-oriented design and verification
+documentation. Aaron's application frontend and the team's shared infrastructure
+remain separate contributions.
+
 This component builds on the team's repository and Docker/GCP environment work.
 That shared infrastructure and other teammates' components retain their own
 contribution records. Subsequent changes should retain their authorship in Git.

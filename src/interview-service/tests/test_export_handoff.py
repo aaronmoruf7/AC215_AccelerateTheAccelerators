@@ -96,6 +96,42 @@ def test_exports_root_instructions_and_exact_browser_test_without_broadening_tes
         assert archive.read("narrow-browser-export/tests/ui_progress_browser.cjs").decode() == browser_test
 
 
+@pytest.mark.parametrize("headless", [False, True])
+def test_ms4_handoff_preserves_runtime_and_locked_test_sources_only(project, headless):
+    required = {
+        "Makefile", "Dockerfile.ms4", "compose.ms4.yaml",
+        "docs/ms4-design.md", "docs/ms4-testing.md", "docs/ms4-verification.md",
+        "scripts/ms4_persistence.py", "tests/test_ms4_persistence.py",
+        "src/interviewer/reviewer_view.py", "tests/test_reviewer_view.py",
+        "tests/session_state.test.cjs", "tests/reviewer_summary.test.cjs",
+        "tests/browser/package.json", "tests/browser/pnpm-lock.yaml",
+        "tests/browser/playwright.config.cjs", "tests/browser/interview.spec.cjs",
+        "tests/browser/server.py",
+    }
+    excluded = {
+        "tests/browser/private-notes.cjs", "tests/browser/private.json",
+        "tests/browser/other-lock.yaml", "tests/browser/.env",
+        "tests/browser/node_modules/dependency/private.py",
+        "tests/browser/test-results/trace.zip", "tests/browser/test-results/raw.py",
+        "tests/browser/playwright-report/index.html", "tests/browser/playwright-report/raw.py",
+        "tests/htmlcov/raw.py", "evidence/ms4-persistence.json", "coverage.xml",
+    }
+    for path in required | excluded:
+        write(project, path, f"source or artifact: {path}")
+    result = exporter.export_handoff(project, name="ms4-source", headless=headless)
+    tree = Path(result["directory"])
+    manifest = json.loads((tree / exporter.MANIFEST_NAME).read_text())
+    included = {item["path"] for item in manifest["files"]}
+    assert required <= included
+    assert not excluded & included
+    for path in required:
+        assert (tree / path).read_bytes() == (project / path).read_bytes()
+    assert (tree / "src/interviewer/static/index.html").exists() is not headless
+    with zipfile.ZipFile(result["archive"]) as archive:
+        archived = {name.removeprefix("ms4-source/") for name in archive.namelist()}
+        assert archived == included | {exporter.MANIFEST_NAME}
+
+
 @pytest.mark.parametrize("existing", ["directory", "archive"])
 def test_existing_outputs_are_never_overwritten(project, existing):
     if existing == "directory":
@@ -127,3 +163,19 @@ def test_symlinks_are_rejected(project, path, tmp_path_factory):
 def test_output_name_cannot_escape_dist(project, name):
     with pytest.raises(exporter.ExportError, match="name"):
         exporter.export_handoff(project, name=name)
+
+
+def test_ms4_synthetic_screenshots_are_exactly_allowlisted(project):
+    approved = {
+        "docs/assets/ms4/scripted-demo-reviewer-desktop.png",
+        "docs/assets/ms4/scripted-demo-reviewer-evidence.png",
+        "docs/assets/ms4/scripted-demo-evidence-graph.png",
+        "docs/assets/ms4/scripted-demo-reviewer-mobile.png",
+        "tests/ms4_readonly_capture.cjs",
+    }
+    excluded = {"docs/assets/ms4/private-founder.png", "docs/assets/ms4/verification.json"}
+    for path in approved | excluded:
+        write(project, path)
+    selected = {path.as_posix() for path in exporter.selected_files(project)}
+    assert approved <= selected
+    assert not selected.intersection(excluded)

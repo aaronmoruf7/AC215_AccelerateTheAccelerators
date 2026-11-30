@@ -1,0 +1,6 @@
+# Reviewed test package metadata; parent repository ignores JSON by default.
+!package.json
+node_modules/
+.pnpm-store/
+test-results/
+playwright-report/
