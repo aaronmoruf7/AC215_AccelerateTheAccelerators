@@ -16,12 +16,12 @@ end-to-end handoff; separate ownership does not remove that integration obligati
 | Solution and technical architecture | Make component boundaries clear | UI → FastAPI → controller → reasoning/retrieval → durable state; table of technologies and modules in the design document | Implemented; independently runnable frontend plus HTTP handoff to the application system |
 | Dataflow and sequence diagrams | Explain where evidence comes from and when state changes | Source normalization/chunking/embedding/retrieval diagram; one-answer sequence including persistence, model review and read-only reviewer GET | Implemented; public context and company-specific evidence have distinct roles |
 | API contract and code organization | Extend the MS3 API without duplicating interview logic | [Handoff contract](../src/api-service/docs/ms4-interview-handoff.md), `/docs`, separate UI/controller/provider/retrieval/storage modules | Additive reviewer GET and optional browser links; existing reservation/report contracts preserved |
-| API-connected frontend | Let a user prepare, answer, inspect evidence and finish | Original interviewer interface, graph/replay, pre/post evaluations; concise reviewer summary with linked quotes | Scripted browser lifecycle passed. Live preparation passed, but the new live answer update did not pass review |
+| API-connected frontend | Let a user prepare, answer, inspect evidence and finish | Original interviewer interface, graph/replay, pre/post evaluations; concise reviewer summary with linked quotes | Scripted browser lifecycle passed on its recorded version. A follow-up live controller/walkthrough run completed two assessed answers and final evaluation after three explicit saved-stage retries; live UI inspection was read-only |
 | Usability | Make long-running and failed work understandable | Saved preparation stage, explicit recovery, restored exact draft/answer, stale-response guards, empty/provisional states and visible unassessed answers | Desktop and mobile cases checked; different tabs are presentation choices, not authorization |
 | Containerized local startup | Run this UI and API reproducibly | `cd src/interview-service && make ms4-demo`; UI/API at `http://localhost:8002`, OpenAPI at `/docs`; named state volume | Actual build/start/browser/restart checks passed for this component. Full team stack is a separate acceptance check |
 | CI build, lint and tests | Automatically check interviewer and API-bridge changes | `.github/workflows/interviewer.yml`, path triggers, reusable/manual entry points, uploaded coverage and browser artifacts | Workflow pushed; inspect the latest PR Actions result. Local checks are not a substitute for a green remote run |
-| Unit/integration/system tests | Test both logic and user-visible behavior | pytest contracts, two-service in-process HTTP tests, Node state/renderer tests, real-process and container Playwright tests | 817 component + 101 API tests passed; four optional mocked Google SDK tests passed separately; 14 Node tests; seven browser cases passed in both environments |
-| Backend coverage ≥50% | Measure meaningful production-code coverage | XML/HTML reports and CI failure threshold | Component 90.32%; application API 91.94%, with branch measurement; these are software coverage, not LLM accuracy |
+| Unit/integration/system tests | Test both logic and user-visible behavior | pytest contracts, two-service in-process HTTP tests, Node state/renderer tests, real-process and container Playwright tests | Current repair checks: 854 component + 101 API + 14 Node tests passed. Earlier optional SDK and seven browser cases in each environment remain evidence for their recorded versions, not fresh checks on the repair commit |
+| Backend coverage ≥50% | Measure meaningful production-code coverage | XML/HTML reports and CI failure threshold | Current API rerun: 91.94%, including branches. Component's earlier measured result: 90.32%; consult the versioned verification record and latest CI for current coverage. Neither measures LLM accuracy |
 | Test documentation and screenshots | Make checks reproducible by a grader | [Testing guide](../src/interview-service/docs/ms4-testing.md), [verification record](../src/interview-service/docs/ms4-verification.md), tracked synthetic screenshots | Commands, environments, results, failures and limitations documented; downloaded data, sessions and credentials excluded from Git |
 | Submission and presentation | Supply reviewable source/evidence and explain the work | PR to `milestone4`; this guide and a short demonstration | Team review/merge, final whole-team checks, presentation slides and Canvas commit submission remain distinct steps |
 
@@ -35,7 +35,9 @@ end-to-end handoff; separate ownership does not remove that integration obligati
 > a containerized demo, and automated tests with coverage and browser checks.
 > The reviewer can distinguish a question being asked, an answer being recorded,
 > and evidence being sufficient. A model's proposed change must pass review before
-> it enters the accepted graph.
+> it enters the accepted graph. We completed a live Gemini demonstration with two
+> assessed answers and a final evaluation, recovering three rate-limit failures
+> from saved stages. Human review still identified judgment limitations.
 
 ## Suggested 5–6 minute explanation
 
@@ -70,12 +72,27 @@ test: a response can be lost after the answer was saved; retrying the same messa
 must not spend another turn or answer a later question. Show restart persistence.
 
 **4:45–5:45 — Live evidence and limitation.** Show the separate saved Vertex run.
-It generated a question and graph after real semantic retrieval, online research
-and review. Its first answer was retained but failed review completeness/citation
-repair. The finished report correctly shows one unassessed answer. This is a live
-reliability gap, not a connectivity success that can be counted as a complete
-interview pass. Explain the next step: evaluate and improve review completeness
-and correction retention while preserving the acceptance gates.
+It completed preparation, semantic retrieval, online research, two accepted answer
+updates, follow-up strategy and an explicit Finish with evaluation. Three questions
+were released; we ended the demonstration without answering the third. Explain
+that three HTTP 429 failures required explicit retries of saved stages: this was
+a functional pass with recovery, not an uninterrupted run. The exact answers
+were submitted through the checkpoint walkthrough (the API uses the same controller) and the live UI inspected read-only.
+Show one useful distinction: CAD rationale/feature-trigger requirements remained
+unavailable and the target was parked, while the three-month goals stayed
+prospective. Also disclose that an unsupported NLP clause and an overstatement
+of absent decision rules survived review. The earlier failed run remains saved;
+we did not edit its state or reset its exhausted budget.
+
+The [completed-run evidence](../src/interview-service/docs/ms4-verification.md#completed-live-interview-after-review-repair)
+records session `session_96a0fd96a7a54480`: ready at r63 after approximately
+5 minutes 35 seconds; first answer accepted at r87; second accepted at r117;
+Finish at r127. There were 33 model calls (30 successful responses and three
+HTTP 429 failures), one RAG lookup and one online research action. Finish and
+read-only projections added no model call. Source was `f715b28`, runtime `1.1.6`,
+context `consequential_evidence_v8`; `2c84f40` subsequently added tests/docs.
+The [original failed run](../src/interview-service/docs/ms4-verification.md#new-live-gemini-run-preparation-passed-answer-review-blocked)
+ended at r111 with one unassessed answer and remains separate historical evidence.
 
 ## Readiness decision
 
@@ -91,8 +108,10 @@ Do not claim the entire milestone is fully cleared until the team confirms:
 2. The team's complete local startup and ranking/application-to-interviewer handoff
    work on the combined version, including whichever frontend links the team chooses.
 3. The latest CI passes for the submission commit and covers the teammate-owned parts.
-4. The live interview limitation is either resolved or explicitly disclosed. This
-   version has no new complete live answer/assessment success to present as a pass.
+4. The completed live run is presented with its actual scope: two assessed answers,
+   three explicit recovery retries and a final evaluation. Remaining judgment
+   defects must be disclosed; this run does not establish general reliability
+   or independently measured reasoning accuracy.
 5. Team slides and the final Canvas commit submission are complete. The course
    specifies a 15-minute team presentation and a December 1, 10 PM ET submission.
 
@@ -122,7 +141,14 @@ branches/lines. Model judgment needs separate labeled evaluation and human revie
 or headcount can inform a discussion but do not establish a stage label. We pass
 literal sector/team context and the exact written progress answer instead.
 
-**Why not accept the failed live answer anyway?** Recording an answer is not the
-same as accepting its derived graph update. The unchanged accepted graph and
-unassessed gap preserve the evidence boundary, while the failure remains available
-for a targeted reliability fix.
+**What did the live repair change?** The reviewer now receives the exact citation
+and correction-field rules for each obligation. A mechanical retry reuses only
+previously valid checks for the same unchanged proposal; objections still force
+proposal repair and the full gate still runs. The old failed session remains
+unchanged. A new session completed two assessed answers and evaluation, with three
+saved-stage retries for Google 429 quota/capacity errors.
+
+**Does a completed live run mean the judgments are correct?** No. The recorded
+library capability was corrected, but a stale NLP clause and an unsupported
+nonexistence claim about decision rules remained. The graph and exact quotes make
+these inspectable; they do not replace independent judgment evaluation.

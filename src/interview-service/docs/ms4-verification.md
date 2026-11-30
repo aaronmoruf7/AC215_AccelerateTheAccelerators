@@ -27,6 +27,88 @@ frozen-lockfile checks passed. A further four mocked Google SDK contract tests
 passed separately. Earlier observations are retained rather than overwritten by
 a rerun.
 
+## Completed live interview after review repair
+
+Follow-up completed **30 November 2026, America/New_York**. Fresh session
+`session_96a0fd96a7a54480` finished at **r127** with **two recorded answers, two
+accepted assessments, three released questions and no unassessed-answer gap**.
+The third question was deliberately left unanswered when the operator selected
+Finish. This establishes the complete prepare → answer/update/review → follow-up
+→ Finish/evaluation lifecycle; it does not mean all venture uncertainties were resolved.
+
+The run used real Vertex `gemini-3.5-flash`, global endpoint, runtime `1.1.6`,
+context `consequential_evidence_v8`, semantic corpus `ms2-local-v2`, and the same
+fixed fictional CNC fact sheet. Functional source was checkpoint `f715b28`;
+`2c84f40` added versioned tests and documentation. Prompts were pinned at creation.
+Exact synthetic answers were submitted one step at a time through
+`scripts/live_interview_walkthrough.py` and the same controller used by the API.
+The real HTTP endpoints and browser UI were checked read-only. This is not a
+browser-submitted live interview test; the recorded scripted browser suite covers
+that transport separately.
+
+| Checkpoint | Observed result |
+| --- | --- |
+| r21 | Initial graph accepted after every assigned review obligation passed. |
+| r33 → r41 | A strategy outside the current allowed actions was rejected; Gemini repaired it and the reviewed research action was accepted. This was a structural strategy repair, not a semantic answer correction. |
+| r54 → r63 | Context refinement accepted; one semantic RAG lookup and one grounded online research action completed; opening question and frozen pre-evaluation ready. Preparation took about 5m35s after reservation, using 16 calls. |
+| r64 → r87 → r98 | Start released the opening. Exact pilot feedback/pricing answer was accepted into graph and assessment; the next question asked about product-scope rationale and future feature triggers. |
+| r77 / r82 / r92 | Three HTTP 429 failures interrupted two review batches and the follow-up review. Explicit retries after cooldown resumed only unfinished work; already completed batches and budgets were retained. |
+| r99 → r117 → r126 | Second answer explicitly distinguished unknown rationale/workarounds from prospective pilot goals and unsubstantiated technical capabilities. Both feature requirements became unavailable; the target was parked, not closed. A new question sought delivery-effort/reuse evidence. |
+| r127 | Explicit Finish produced the post-evaluation and comparison without another model call; both answers remained assessed. |
+
+There were **33 recorded calls: 30 successful provider responses and three HTTP
+429 failures**. No provider was substituted, no gate was weakened and no exhausted
+session was edited/reset. This is a functional pass **with recovery**, not an
+uninterrupted reliability result. The old r111 failure below is unchanged.
+
+Nine GET-only checks passed: both exact answers retained, at least two completed
+answer cycles, no unassessed gap, frozen pre-evaluation unchanged, pre/post/comparison
+available, accepted graph containing both answers' evidence, live calls beyond
+preparation, saved retrieval/research, and all stored state/history/call records
+unchanged by graph/evolution/evaluation/reviewer/report reads. All **128 revisions**
+were preserved. Only read-time `timing.server_time` was excluded from equality.
+Browser replay showed **50 records / 74 relationships at r63** and **63 / 122 at
+r127**, then restored the latest view. The reviewer displayed 3 asked / 2 recorded /
+2 assessed. These graph counts describe the visual projection, not causal proof.
+
+Current local regression checks: **854 component tests**, **101 API tests**
+(91.94% coverage including branches), and **14 Node tests** passed; Ruff passed.
+The component environment included the optional mocked Google SDK tests. Earlier
+container/browser/coverage measurements above remain tied to their recorded
+version; consult the PR's new workflow result for the repair commit.
+
+### Judgment limitations remain visible
+
+The workflow completed, but human review found residual semantic defects:
+
+- An alleged accumulated decision library was accepted without source evidence
+  initially. The second answer's clarification corrected this field to
+  unsubstantiated; its earlier assertion and reviewer rationale remain historical.
+- `yc_insight.concerns` retained an unsupported “NLP-based” implementation clause
+  while appending the founder's inability to substantiate NLP. This is incomplete
+  correction propagation, despite passing review.
+- The CAD target and obstacle summary overstated inability to substantiate a
+  decision rule as rules not existing. Unavailable evidence does not prove absence.
+- Generic SaaS passages were returned for the CNC query. Targeted online research
+  provided industry context, but retrieval relevance remains an evaluation need.
+
+A separate two-case live regression probe rejected false roadmap closure but
+also rejected the conservative unresolved representation: **1/2 expected verdicts
+matched**. Both source-only assessments correctly kept the missing observation
+unavailable. A follow-up probe after coverage-label guidance completed its
+assessments but both reviews received 429, so it has no reviewer-quality result.
+These failed artifacts were retained. The new offline paired cases and the
+completed interview do not establish general judgment accuracy or a causal
+before/after quality improvement. Partial-check repair is verified by deterministic
+interruption/regression tests; this successful live interview did not need a
+mechanical check-format repair.
+
+Local immutable evidence is under
+`ac215/evidence/ms4-20261129/live-repair-01/`: `checkpoints/`, exact answer files,
+step logs, `semantic-pair-01.json`, `semantic-pair-02.json`,
+`final-http-views/verification.json`, and final reviewer/graph screenshots.
+Generated databases and full traces stay outside the source repository.
+
 ## New live Gemini run: preparation passed; answer review blocked
 
 Session `session_6d3b3e0cd29749ce` uses Vertex project `ac215-aaron`, global
@@ -84,11 +166,9 @@ Two judgment limitations were visible even before the blocked answer:
   can possess historical data without having revenue. Rejection itself is not
   proof of correct reviewer reasoning.
 
-Follow-up priority is a bounded evaluation of review completeness and correction
-retention, plus paired cases distinguishing a missing feature from an actual
-customer requirement. Keep the current failure as a regression case. The MS4
-display/transport work improves visibility; it does not resolve these existing
-model-judgment and live-loop reliability limitations.
+This historical failure motivated the review-contract and retention work described
+above. Keep it as a regression case. The completed follow-up resolves this run-level
+completion gap, while model judgment and provider reliability remain limitations.
 
 ## Issues found during verification
 

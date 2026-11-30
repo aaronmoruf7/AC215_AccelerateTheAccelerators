@@ -137,13 +137,40 @@ scripted browser test establishes UI and API behavior. A completed Gemini
 request establishes provider completion. Neither by itself proves that a
 business interpretation is correct.
 
-The new MS4 live smoke test prepared a question and graph successfully, but its
-first answer exhausted the existing review-completeness repair limit. Explicit
-Finish preserved the answer as unassessed. See the
-[revision-by-revision record](../src/interview-service/docs/ms4-verification.md#new-live-gemini-run-preparation-passed-answer-review-blocked).
-It is evidence of both the live preparation and visible failure handling, not a
-complete live interview pass. Use the scripted path for the reproducible software
-walkthrough and identify the live reliability limitation in the presentation.
+The follow-up MS4 run completed the live lifecycle: preparation with one semantic
+RAG lookup and one online research action, two founder answers accepted into the
+graph, subsequent strategy/questions, and an explicit Finish with final evaluation.
+Session `session_96a0fd96a7a54480` finished at revision 127 with **two assessed
+answers and three released questions**; the third question was left unanswered
+when the demonstration ended. The run made 33 recorded model calls: 30 succeeded
+and three returned HTTP 429. Three explicit saved-stage retries continued the
+same session; those failed calls and earlier checkpoints remain in its history.
+Finish and the final read-only views made no additional model call.
+
+This is a **functional live pass with recovery**, not an uninterrupted run or a
+judgment-quality benchmark. Exact synthetic answers were submitted through the
+walkthrough/API; the live UI was inspected afterwards, not used to submit those
+answers. The [completed-run record](../src/interview-service/docs/ms4-verification.md#completed-live-interview-after-review-repair)
+identifies the source/runtime and checkpoints. The live run used source
+`f715b28`, runtime `1.1.6` and context `consequential_evidence_v8`; subsequent
+checkpoint `2c84f40` added tests/documentation. Current local regression results
+are 854 component tests, 101 API tests and 14 Node tests passing. Earlier
+container/browser and remote CI results retain their original version labels;
+they are not new runs on the repair commit.
+
+The original run remains useful historical evidence: its first answer exhausted
+review repair, and Finish at revision 111 correctly retained it as unassessed.
+See that [failed-run record](../src/interview-service/docs/ms4-verification.md#new-live-gemini-run-preparation-passed-answer-review-blocked).
+The repair exposes the actual per-obligation response rules and retains valid
+checks only for an unchanged proposal, while preserving objections, budgets and
+the full acceptance gate.
+
+Human inspection still found judgment defects in the completed run. The alleged
+existing decision-library capability was corrected after the founder clarified
+the evidence boundary. However, a stale NLP-implementation clause survived in a
+criterion concern, and one gap description incorrectly said no decision rules
+exist where the answer only said they could not be substantiated. Show these as
+remaining limitations; completed execution does not certify every interpretation.
 
 ## Scope retained for later milestones
 
