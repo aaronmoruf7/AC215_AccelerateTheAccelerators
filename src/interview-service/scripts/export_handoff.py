@@ -51,6 +51,8 @@ EXTRA_FILES = {
     "docs/assets/ms4/scripted-demo-reviewer-mobile.png",
     "docs/assets/ms4/ms2-wireframe-rendered.png",
     "docs/assets/ms4/scripted-demo-interview-opening.png",
+    "docs/assets/ms4/live-completed-reviewer.png",
+    "docs/assets/ms4/live-completed-replay.png",
     "tests/browser/package.json", "tests/browser/pnpm-lock.yaml",
     "tests/browser/playwright.config.cjs", "tests/browser/interview.spec.cjs",
     "tests/browser/server.py",

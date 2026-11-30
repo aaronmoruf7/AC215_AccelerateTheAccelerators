@@ -173,6 +173,8 @@ def test_ms4_synthetic_screenshots_are_exactly_allowlisted(project):
         "docs/assets/ms4/scripted-demo-reviewer-evidence.png",
         "docs/assets/ms4/scripted-demo-evidence-graph.png",
         "docs/assets/ms4/scripted-demo-reviewer-mobile.png",
+        "docs/assets/ms4/live-completed-reviewer.png",
+        "docs/assets/ms4/live-completed-replay.png",
         "tests/ms4_readonly_capture.cjs",
     }
     excluded = {"docs/assets/ms4/private-founder.png", "docs/assets/ms4/verification.json"}

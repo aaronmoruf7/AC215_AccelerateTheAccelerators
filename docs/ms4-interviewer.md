@@ -149,8 +149,8 @@ Finish and the final read-only views made no additional model call.
 
 This is a **functional live pass with recovery**, not an uninterrupted run or a
 judgment-quality benchmark. Exact synthetic answers were submitted through the
-walkthrough/API; the live UI was inspected afterwards, not used to submit those
-answers. The [completed-run record](../src/interview-service/docs/ms4-verification.md#completed-live-interview-after-review-repair)
+checkpoint walkthrough using the same controller as the API; HTTP endpoints and
+the live UI were inspected read-only afterwards. The [completed-run record](../src/interview-service/docs/ms4-verification.md#completed-live-interview-after-review-repair)
 identifies the source/runtime and checkpoints. The live run used source
 `f715b28`, runtime `1.1.6` and context `consequential_evidence_v8`; subsequent
 checkpoint `2c84f40` added tests/documentation. Current local regression results

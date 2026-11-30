@@ -77,6 +77,14 @@ The component environment included the optional mocked Google SDK tests. Earlier
 container/browser/coverage measurements above remain tied to their recorded
 version; consult the PR's new workflow result for the repair commit.
 
+These two images show the actual completed **live** session, using synthetic
+answers. They are deliberately included as documentation assets; full traces,
+databases and downloaded sources remain untracked.
+
+![Completed live reviewer: both recorded answers assessed](assets/ms4/live-completed-reviewer.png)
+
+![Completed live replay: saved strategy and second-answer changes](assets/ms4/live-completed-replay.png)
+
 ### Judgment limitations remain visible
 
 The workflow completed, but human review found residual semantic defects:
