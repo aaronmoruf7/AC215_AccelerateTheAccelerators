@@ -58,6 +58,16 @@ jobs:
       - name: Unit and integration coverage (component >=50%)
         working-directory: src/interview-service
         run: make test-coverage
+      - name: Optional Google SDK contracts (mocked, no credentials or model calls)
+        working-directory: src/interview-service
+        run: |
+          uv run --frozen --extra google python -c "import google.genai"
+          uv run --frozen --extra google pytest -q \
+            tests/test_google_provider.py::test_google_request_schema_is_accepted_by_locked_optional_sdk \
+            tests/test_google_provider.py::test_real_sdk_error_extracts_only_bounded_allowlisted_diagnostics \
+            tests/test_web_research.py::test_sdk_accepts_search_only_request_and_grounding_response \
+            tests/test_web_research.py::test_vertex_client_uses_adc_project_timeout_and_retry_settings \
+            --junitxml=evidence/ms4-google-sdk.xml
       - name: Pure browser state tests
         working-directory: src/interview-service
         run: make test-ui-state
@@ -108,6 +118,7 @@ jobs:
             src/interview-service/tests/browser/playwright-report/
             src/interview-service/tests/browser/test-results/
             src/interview-service/evidence/ms4-persistence.json
+            src/interview-service/evidence/ms4-google-sdk.xml
           if-no-files-found: warn
       - name: Stop isolated demo
         if: always()

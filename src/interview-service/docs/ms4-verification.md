@@ -10,7 +10,8 @@ teammate-owned ranking/frontend implementation or complete team submission.
 
 | Check | Actual result | What it establishes |
 | --- | --- | --- |
-| Component unit/integration suite | 817 passed, 4 skipped; branch-inclusive coverage 90.32% | Deterministic contracts, state/review/evaluation/retrieval and recovery behavior; optional service-dependent checks remain skipped |
+| Component unit/integration suite | 817 passed, 4 skipped; branch-inclusive coverage 90.32% | Deterministic contracts, state/review/evaluation/retrieval and recovery behavior; four optional Google SDK tests are checked separately below |
+| Optional Google SDK contracts | 4 passed, zero skips, with pinned google-genai 1.75.0 installed | Mocked SDK schema/error/transport contracts, no Google requests or credentials; explicit separate CI step |
 | Application API suite | 101 passed; branch-inclusive coverage 91.94% | API contracts, scoring fixture behavior, real in-process HTTP bridge and durable reservation/recovery |
 | Browser state/render helpers | 14 passed | Exact-text/receipt/question binding, delayed response guards and safe reviewer rendering |
 | Real-server browser suite | 7 passed | Complete scripted UI/API lifecycle, response loss, refresh, stale/foreign state and responsive layout |
@@ -22,8 +23,72 @@ teammate-owned ranking/frontend implementation or complete team submission.
 
 Final consolidated offline rerun: **817 component tests, 101 API tests, 14 Node
 tests, 7 process-browser cases and 7 container-browser cases passed**. Lint and
-frozen-lockfile checks passed. The live result is recorded separately below when
-complete. Earlier observations are retained rather than overwritten by a rerun.
+frozen-lockfile checks passed. A further four mocked Google SDK contract tests
+passed separately. Earlier observations are retained rather than overwritten by
+a rerun.
+
+## New live Gemini run: preparation passed; answer review blocked
+
+Session `session_6d3b3e0cd29749ce` uses Vertex project `ac215-aaron`, global
+endpoint, `gemini-3.5-flash`, investigation runtime 1.1.5 and the existing frozen
+semantic corpus `ms2-local-v2`. It is a new fictional CNC venture, with a fixed
+fact sheet and exact answer file. The local environment uses Python 3.10.14,
+google-genai 1.75.0 and sentence-transformers 5.7.0; it executes this worktree's
+source. Earlier interviews and pinned settings were preserved.
+
+Preparation reached **Ready at r88**, using 23 recorded live calls and about
+**8 minutes 14 seconds** after the initial session reservation. Initial embedding
+startup is additional. There was one semantic RAG lookup and one grounded online
+research lookup. The opening question asked about the two pilot shops' actual
+feedback and conditions for transitioning to a paid contract.
+
+| Saved revision | Observed result |
+| --- | --- |
+| r20 → r40 | An unsupported accumulated-data capability and incomplete criterion discussion were rejected, repaired and accepted. Original rejection remains in history. |
+| r65 / r68 → r79 | New-ID formatting and missing dependent criterion updates blocked refinement; the repaired refinement was accepted. |
+| r88 → r89 | Pre-interview evaluation froze; explicit Start released the prepared question without another model call. |
+| r90 → r101 | Exact founder answer was saved. Reviewer showed 1 asked / 1 recorded / 0 assessed and excluded this unassessed answer from findings. |
+| r100 / r106 / r109 → r110 | Update review repeatedly failed completeness/citation/retention checks. The configured review-repair limit was exhausted; accepted state was preserved. |
+| r111 | Explicit Finish created the post-evaluation/comparison without another model call. Reviewer and report retained the one unassessed-answer gap. |
+
+The answer described the fictional pilots' informal usefulness/time observations,
+owner approval and import-cleanup hurdles, a proposed—not agreed—$200/month
+price, and prospective three-month targets. It was not fabricated by the model.
+The run stopped at **29 recorded live calls**, all with successful provider
+responses and no recorded HTTP/provider failure. That is not an accepted answer
+update: it remained unassessed because the review contract did not pass. We did
+not reset budgets, edit the saved session or weaken acceptance gates.
+
+After Finish, eight read-only checks passed: exact answer retained; one recorded
+but zero assessed answers; the unassessed gap present in the finished report;
+frozen pre-evaluation unchanged; pre/post/comparison available; the unassessed
+answer excluded from current evidence; no new model call; saved state and all
+112 revisions unchanged by graph/evolution/evaluation/reviewer/report GETs.
+Only the API's read-time `timing.server_time` was excluded from the equality
+comparison; stored history and all other state fields were compared.
+
+The original UI rendered the live saved state through the real HTTP service;
+the explicit model mutations ran one at a time through the checkpoint harness.
+This is **not a full browser-submitted live interview pass**. The separate
+credential-free browser tests do cover browser submissions, response loss,
+refresh and completion against the actual scripted API/container.
+
+Two judgment limitations were visible even before the blocked answer:
+
+- The model treated CAD parsing/automatic pricing as potentially necessary for
+  this narrow spreadsheet-matching product without company-specific evidence.
+  Industry context can motivate a question; it cannot establish a pilot's buying
+  requirement.
+- A reviewer correctly challenged an unsupported accumulated-data asset, but its
+  explanation inferred too much from the absence of paid contracts. A company
+  can possess historical data without having revenue. Rejection itself is not
+  proof of correct reviewer reasoning.
+
+Follow-up priority is a bounded evaluation of review completeness and correction
+retention, plus paired cases distinguishing a missing feature from an actual
+customer requirement. Keep the current failure as a regression case. The MS4
+display/transport work improves visibility; it does not resolve these existing
+model-judgment and live-loop reliability limitations.
 
 ## Issues found during verification
 

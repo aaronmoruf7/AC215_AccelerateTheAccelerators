@@ -58,6 +58,20 @@ volume, and checks unchanged revision, model-call count, report and reviewer
 hashes using GET only. This does not replace
 or claim completion of the team's broader CI work.
 
+CI separately installs the locked optional Google SDK and runs four contract
+tests with fake clients/responses. These validate SDK request/response shapes,
+safe error metadata and client configuration; they do not obtain credentials,
+contact Google, or establish live model quality. The base container stays minimal.
+Reproduce that distinct check from this component with:
+
+```sh
+uv run --frozen --extra google pytest -q \
+  tests/test_google_provider.py::test_google_request_schema_is_accepted_by_locked_optional_sdk \
+  tests/test_google_provider.py::test_real_sdk_error_extracts_only_bounded_allowlisted_diagnostics \
+  tests/test_web_research.py::test_sdk_accepts_search_only_request_and_grounding_response \
+  tests/test_web_research.py::test_vertex_client_uses_adc_project_timeout_and_retry_settings
+```
+
 From `src/api-service`, reproduce the API check with:
 
 ```sh
@@ -75,6 +89,7 @@ Local verification on 29 November 2026 used newly installed frozen environments:
 | Check | Observed result |
 | --- | --- |
 | Component unit/integration suite | 817 passed, 4 optional Google SDK tests skipped; 90.32% total coverage with branches measured |
+| Separate locked Google SDK contract check | All 4 previously skipped tests passed with fake clients/responses; no credentials or service calls |
 | API and cross-service suite | 101 passed; 91.94% total coverage with branches measured |
 | Node state and renderer suites | 14 passed |
 | Browser against a fresh Python process | 7 passed |

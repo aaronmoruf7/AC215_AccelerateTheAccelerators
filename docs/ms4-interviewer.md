@@ -81,6 +81,14 @@ not replace the teammate-owned repository-wide CI work in issue #24. A green
 local run is also not proof that GitHub Actions has run; the verification record
 distinguishes those outcomes.
 
+The reviewer/context work follows the team's
+[interviewer flow issue #25](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/25).
+Repository-wide CI remains tracked in
+[issue #24](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/24).
+At the inspected Aaron frontend/design snapshot `9fee97f`, none of its changed
+files overlapped this component update. Recheck against the current team branch
+before merging; this observation does not claim a future conflict-free merge.
+
 ## Independent modules and the handoff
 
 The application UI can create an interview through the existing application API
@@ -125,6 +133,14 @@ The verification record names which version, mode and steps actually ran. A
 scripted browser test establishes UI and API behavior. A completed Gemini
 request establishes provider completion. Neither by itself proves that a
 business interpretation is correct.
+
+The new MS4 live smoke test prepared a question and graph successfully, but its
+first answer exhausted the existing review-completeness repair limit. Explicit
+Finish preserved the answer as unassessed. See the
+[revision-by-revision record](../src/interview-service/docs/ms4-verification.md#new-live-gemini-run-preparation-passed-answer-review-blocked).
+It is evidence of both the live preparation and visible failure handling, not a
+complete live interview pass. Use the scripted path for the reproducible software
+walkthrough and identify the live reliability limitation in the presentation.
 
 ## Scope retained for later milestones
 
