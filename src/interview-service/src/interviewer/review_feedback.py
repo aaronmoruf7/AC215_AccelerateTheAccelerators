@@ -58,6 +58,14 @@ def review_obligation_contract(obligation: dict) -> dict:
             "assertion remains valid; merely selecting that label is not sufficient."
         ),
     }
+    if obligation.get("kind") == "requirement" and coverage == "unexplored":
+        result["coverage_compatibility"] = (
+            "Graph coverage unexplored is compatible with evidence-first sufficiency unavailable "
+            "when this specific observation was not reported. Asking a question or receiving a "
+            "related answer does not itself establish an explicit absence, inability or decline. "
+            "Do not demand graph coverage unavailable solely to match the assessor's label. "
+            "Judge the actual information need and quote, preserving the gap."
+        )
     if obligation.get("historical_only"):
         result["historical_only"] = (
             "Review preservation as superseded history, not current support for the assertion. "
