@@ -37,7 +37,8 @@ class Application(Base):
 
     # The model's inputs and the written answers are kept apart on purpose. The
     # ranking model reads `features` and has never seen `answers`; the interview
-    # service reads `answers` and does not need `features`.
+    # service reads exact `answers` and an explicitly allowlisted projection of
+    # founder-reported sector/team fields, never scores or the full feature set.
     features: Mapped[dict] = mapped_column(JSON)
     answers: Mapped[dict] = mapped_column(JSON)
 

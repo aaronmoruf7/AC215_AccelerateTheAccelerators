@@ -7,7 +7,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --extra cloud --no-install-project --no-cache --no-python-downloads
 ENV PATH="/app/.venv/bin:${PATH}"
 
-COPY api.py schema.py scoring.py store.py interview_gateway.py interview_routes.py interview_auth.py ./
+COPY api.py schema.py scoring.py store.py interview_gateway.py interview_routes.py interview_auth.py interview_context.py interview_ui_links.py ./
 
 # The model is baked into the image rather than fetched at startup. Simpler, and
 # it makes the image self-describing: this image serves this model, and rolling

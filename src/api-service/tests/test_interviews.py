@@ -60,6 +60,12 @@ class Upstream:
         saved = self.sessions[sid]
         if request.method == "GET" and len(parts) == 4:
             return httpx.Response(200, json=saved)
+        if request.method == "GET" and parts[-1] == "reviewer":
+            return httpx.Response(200, json={
+                "schema_version": "1.0.0", "session_id": sid,
+                "revision": saved["revision"], "status": saved["status"],
+                "summary": {"learned": [], "concerns": [], "unresolved": []},
+            })
         if request.method == "GET" and parts[-1] == "report":
             if saved["status"] != "finished":
                 return httpx.Response(409, json={"detail": "SECRET unfinished report"})
@@ -99,7 +105,7 @@ def test_unknown_application_and_interview_do_not_call_upstream(client, upstream
     assert upstream.requests == []
 
 
-def test_all_six_answers_are_verbatim_and_no_ranking_inputs_are_forwarded(client, application, upstream):
+def test_exact_answers_and_allowlisted_context_without_ranking_result(client, application, upstream):
     application["answers"]["what_you_make"] = '  A "quoted" product.\nSecond line <tag> & Unicode café.  '
     aid = submitted(client, application)
 
@@ -124,10 +130,53 @@ def test_all_six_answers_are_verbatim_and_no_ranking_inputs_are_forwarded(client
     for key, text in application["answers"].items():
         assert key in body["application"] and text in body["application"]
     assert set(body) == {"idempotency_key", "profile_id", "application", "team_context", "sector", "stage", "clock_mode"}
-    assert body["team_context"] == body["sector"] == body["stage"] == ""
+    assert body["sector"] == "Energy" and body["stage"] == ""
+    assert "founder-reported" in body["team_context"]
+    assert "fins_ft_employees_m1 (Full-time employees, prior calendar year): 4" in body["team_context"]
+    assert "fins_revenues_m1" not in body["team_context"]
+    assert "found_name2_education" not in body["team_context"]
     assert "score" not in body and "features" not in body and "venture_name" not in body
     assert len(upstream.requests) == 1
     assert client.get(f"/applications/{aid}").json()["answers"] == application["answers"]
+
+
+def test_ui_links_are_optional_and_do_not_reuse_private_service_address(client, application, upstream):
+    _, record = opened(client, application)
+    assert record["ui_links"] is None
+    gateway = api.state["interview_gateway"]
+    gateway.ui_base_url = "http://localhost:8002/"
+    before = len(upstream.requests)
+    restored = client.get(f"/interviews/{record['id']}").json()
+    assert restored["ui_links"] == {
+        "interview": f"http://localhost:8002/?session={record['session_id']}&view=interview",
+        "reviewer": f"http://localhost:8002/?session={record['session_id']}&view=reviewer",
+    }
+    assert len(upstream.requests) == before + 1
+    assert upstream.requests[-1][0] == "GET"
+    assert "interviewer.test" not in json.dumps(restored["ui_links"])
+
+
+def test_reviewer_facade_only_reads_reserved_state(client, application, upstream):
+    _, record = opened(client, application)
+    before = deepcopy(upstream.sessions)
+    response = client.get(f"/interviews/{record['id']}/reviewer")
+    assert response.status_code == 200
+    assert response.json()["application_id"] == record["application_id"]
+    assert response.json()["reviewer"]["schema_version"] == "1.0.0"
+    assert upstream.requests[-1] == ("GET", f"/api/sessions/{record['session_id']}/reviewer", None)
+    assert upstream.sessions == before
+
+
+def test_old_saved_reservation_keeps_blank_context_after_adapter_change(client, application, upstream):
+    aid = submitted(client, application)
+    legacy = {"profile_id": "generic_accelerator_demo",
+              "application": application_text(application["answers"]),
+              "sector": "", "stage": "", "team_context": "",
+              "clock_mode": "elapsed_target", "idempotency_key": f"application:{aid}"}
+    link, _ = store.reserve_interview_link(api.state["engine"], aid, "generic_accelerator_demo", legacy)
+    response = client.post("/interviews", json={"application_id": aid})
+    assert response.status_code == 200 and response.json()["id"] == link.id
+    assert upstream.requests[-1][2] == legacy
 
 
 def test_creation_is_stable_and_profile_changes_are_rejected(client, application, upstream):
