@@ -101,6 +101,8 @@ def test_ms4_handoff_preserves_runtime_and_locked_test_sources_only(project, hea
     required = {
         "Makefile", "Dockerfile.ms4", "compose.ms4.yaml",
         "docs/ms4-design.md", "docs/ms4-testing.md", "docs/ms4-verification.md",
+        "docs/assets/ms4/ms2-wireframe-rendered.png",
+        "docs/assets/ms4/scripted-demo-interview-opening.png",
         "scripts/ms4_persistence.py", "tests/test_ms4_persistence.py",
         "src/interviewer/reviewer_view.py", "tests/test_reviewer_view.py",
         "tests/session_state.test.cjs", "tests/reviewer_summary.test.cjs",

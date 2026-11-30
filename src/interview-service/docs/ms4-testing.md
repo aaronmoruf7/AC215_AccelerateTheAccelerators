@@ -101,8 +101,10 @@ Both lockfiles passed offline consistency checks. A production API install using
 `--frozen --no-dev --no-install-project` also succeeded from an isolated directory
 without the sibling component, confirming the new dependency remains test-only.
 The API now declares its own pytest root and paths so a nested checkout cannot
-silently import another interview installation. GitHub Actions has not yet run
-for this local change. The container verification used real HTTP, scripted
+silently import another interview installation. Remote workflow results are
+available through [PR #26](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/26);
+check the latest commit and its artifacts separately from this local record.
+The container verification used real HTTP, scripted
 reasoning and hash retrieval; it made no Gemini calls or corpus downloads.
 
 Representative actual container views are available in the

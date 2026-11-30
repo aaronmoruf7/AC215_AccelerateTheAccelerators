@@ -20,6 +20,27 @@ The reviewer view is a local presentation choice, not a permissions boundary.
 The original wireframe is retained in [wireframe.md](wireframe.md). The MS4 verification
 record links actual screenshots and distinguishes mock-ups from tested behavior.
 
+The image below renders the three original MS2 wireframe blocks for review.
+It was newly rendered from the preserved Markdown on 30 November 2026 UTC; it is
+not a historical application screenshot or evidence of a model call.
+
+![Original preparation, interview and reviewer wireframes, newly rendered from the preserved MS2 design source](assets/ms4/ms2-wireframe-rendered.png)
+
+The current user flow is **prepare → inspect the pre-interview assessment →
+start → answer → inspect reviewer evidence/graph → finish → compare evaluations**.
+The following real container screenshot shows the opening question and answer
+box in the scripted browser lifecycle test on 29 November. Its legacy MS2 footer
+was subsequently changed to a milestone-neutral label; the screen is labeled
+scripted demo and is not a live Gemini result.
+
+![Actual scripted container interview opening with an API-provided question and answer input](assets/ms4/scripted-demo-interview-opening.png)
+
+The corresponding [reviewer view](assets/ms4/scripted-demo-reviewer-desktop.png)
+adds the MS4 summary and activity distinctions; the
+[graph view](assets/ms4/scripted-demo-evidence-graph.png) shows saved strategy,
+changes and evidence relationships. These separately captured synthetic sessions
+illustrate the screen flow; they are not presented as one continuous transcript.
+
 ## Solution and data flow
 
 ```mermaid

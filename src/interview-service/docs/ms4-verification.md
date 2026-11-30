@@ -129,10 +129,12 @@ outside tracked source under `ac215/evidence/ms4-20261129/`. Reproduction comman
 are in [testing](ms4-testing.md). These generated synthetic sessions are not licensed GALI data and are
 not committed as a session database.
 
-The GitHub workflow is configured, but **has not run on GitHub for this unpushed
-branch**. The measured results above are local execution. After the team reviews
-and pushes/merges, inspect the Actions run and attach its result to the submission.
-The shared root Compose and Aaron's frontend were not replaced.
+The measured results above are local execution. The branch is now published in
+[PR #26](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/26),
+which triggers the actual GitHub workflow. Use that PR's latest check conclusion
+and artifacts for remote CI evidence; do not substitute these local measurements
+for the submission commit's remote result. The PR description links completed
+runs once verified. The shared root Compose and Aaron's frontend were not replaced.
 
 Scripted tests use hash retrieval. They establish software behavior, not Gemini
 quality or semantic RAG accuracy. Previous MS3 semantic retrieval/live evidence

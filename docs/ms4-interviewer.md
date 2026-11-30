@@ -9,6 +9,9 @@ The interviewer does not make admissions decisions or train Gemini. Model
 inference, retrieval, accepted evidence and the human review interface are
 separate layers.
 
+For the requirement-to-contribution matrix and a suggested presentation, see
+[Yicheng's MS4 briefing](ms4-yicheng-briefing.md).
+
 ## Start here
 
 From a checkout of this branch, with Docker and Compose installed:
