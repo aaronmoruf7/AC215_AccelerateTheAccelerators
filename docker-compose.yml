@@ -19,8 +19,9 @@
 #      so that component stays the owner of its own configuration.
 #
 #   4. The front end — the only thing a person opens. It serves the pages and
-#      proxies both APIs, so the browser talks to one origin and neither
-#      backend needs CORS.
+#      proxies /api/ to the application API, so the browser talks to one origin
+#      and one backend. Everything the interview does is reached through that
+#      API, which forwards to the interview service server-side.
 #
 #        http://localhost:3000   the app         (founder: /apply, reviewer: /review)
 #        http://localhost:9000   the application API
@@ -121,7 +122,6 @@ services:
       - "3000:8080"
     environment:
       API_UPSTREAM: http://api-service:8080
-      INTERVIEW_UPSTREAM: http://app:8000
     depends_on:
       api-service:
         condition: service_started

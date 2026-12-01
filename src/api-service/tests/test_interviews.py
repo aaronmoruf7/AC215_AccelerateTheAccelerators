@@ -140,22 +140,6 @@ def test_exact_answers_and_allowlisted_context_without_ranking_result(client, ap
     assert client.get(f"/applications/{aid}").json()["answers"] == application["answers"]
 
 
-def test_ui_links_are_optional_and_do_not_reuse_private_service_address(client, application, upstream):
-    _, record = opened(client, application)
-    assert record["ui_links"] is None
-    gateway = api.state["interview_gateway"]
-    gateway.ui_base_url = "http://localhost:8002/"
-    before = len(upstream.requests)
-    restored = client.get(f"/interviews/{record['id']}").json()
-    assert restored["ui_links"] == {
-        "interview": f"http://localhost:8002/?session={record['session_id']}&view=interview",
-        "reviewer": f"http://localhost:8002/?session={record['session_id']}&view=reviewer",
-    }
-    assert len(upstream.requests) == before + 1
-    assert upstream.requests[-1][0] == "GET"
-    assert "interviewer.test" not in json.dumps(restored["ui_links"])
-
-
 def test_reviewer_facade_only_reads_reserved_state(client, application, upstream):
     _, record = opened(client, application)
     before = deepcopy(upstream.sessions)

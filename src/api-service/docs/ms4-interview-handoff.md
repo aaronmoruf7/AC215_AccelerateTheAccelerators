@@ -2,34 +2,29 @@
 
 The application API owns application and interview-link identities. The interview
 service owns saved sessions, questions, graph, evidence and evaluations. The
-application frontend may link to the standalone interviewer and consume its
-reviewer projection; it does not need to implement a second interview UI.
+application frontend consumes the interview service's reviewer projection
+through this API. It does not reach the interview service itself.
 
 ## Configuration
 
-For two local services, with the interviewer at port 8002:
+One address, used for backend HTTP requests only:
 
 ```sh
-INTERVIEW_SERVICE_URL=http://localhost:8002
-INTERVIEW_UI_BASE_URL=http://localhost:8002
+INTERVIEW_SERVICE_URL=http://app:8000
 ```
 
-The first address is for backend HTTP requests. The second is for the human's
-browser and must be an HTTP(S) origin without credentials, query, fragment or
-path prefix. A dedicated port/hostname is supported; `/interviewer/` is not.
-If the browser setting is absent, `ui_links` is `null`. We never guess from an
-internal container hostname or private Cloud Run service address.
-
-These links select a saved session and presentation tab. They are not access
-tokens, user authorization or an invitation system. The current direct UI is a
-trusted localhost demo. Production access control remains separate work.
+The browser never receives this address, and there is no second origin for it to
+visit. `frontend-app` serves the pages and proxies `/api/` to this service and
+`/interview-api/` to the interview service, so a single origin answers
+everything and neither backend needs CORS. See `docs/application-design.md`
+section 4.
 
 ## IDs and lifecycle contract
 
 | API route | Request | Result / effect |
 | --- | --- | --- |
-| `POST /interviews` | `application_id`, optional `profile_id` | Reuse or reserve an application-owned link; returns `id`, `session_id`, saved session and optional `ui_links`. No inference. |
-| `GET /interviews/{id}` | Application-owned interview ID | Read current saved session, reservation state and links. No inference. |
+| `POST /interviews` | `application_id`, optional `profile_id` | Reuse or reserve an application-owned link; returns `id`, `session_id` and the saved session. No inference. |
+| `GET /interviews/{id}` | Application-owned interview ID | Read the current saved session and reservation state. No inference. |
 | `POST /interviews/{id}/prepare` | `expected_revision` | Explicit preparation using the selected runtime. |
 | `POST /interviews/{id}/start` | `expected_revision` | Release the prepared opening question. |
 | `POST /interviews/{id}/answers` | `expected_revision`, `client_message_id`, exact `answer`, optional `skip` | Save answer before inference. A transport retry reuses the same exact payload and ID. |
@@ -38,25 +33,20 @@ trusted localhost demo. Production access control remains separate work.
 | `GET /interviews/{id}/reviewer` | Application-owned interview ID | Read versioned compact reviewer view before, during or after the interview. Provisional until finished. |
 | `GET /interviews/{id}/report` | Application-owned interview ID | Read the complete finished report and pre/post evaluations. |
 
-An application API `id` is not an upstream `session_id`. Frontends use the former
-for application API requests; the returned browser links contain the latter.
-For example, the optional response addition is:
+An application API `id` is not an upstream `session_id`. The front end uses the
+former for every request it makes; the latter is the interview service's own
+identifier and stays on the server side.
 
 ```json
 {
   "id": "<application-owned interview ID>",
   "application_id": "<application ID>",
-  "session_id": "<interview-service session ID>",
-  "ui_links": {
-    "interview": "http://localhost:8002/?session=<session ID>&view=interview",
-    "reviewer": "http://localhost:8002/?session=<session ID>&view=reviewer"
-  }
+  "session_id": "<interview-service session ID>"
 }
 ```
 
-This is an abbreviated shape, not a captured production response. Linking to a
-reserved session does not prepare it automatically. The UI offers the explicit
-saved-step action; the application API can also call `/prepare` first.
+This is an abbreviated shape, not a captured production response. Reserving a
+session does not prepare it automatically: `/prepare` is an explicit call.
 
 ## Context and provenance
 
@@ -85,14 +75,14 @@ business finding, attention and actual asked/answered/assessed activity remain
 separate. Unsupported historical conclusions are withheld in this display and
 retained as recorded history. This GET makes no provider or retrieval call.
 
-The new route and `ui_links` field are additive; the existing finished report
-contract remains unchanged. The gateway validates identity, revision and schema.
+The reviewer route is additive; the existing finished report contract remains
+unchanged. The gateway validates identity, revision and schema.
 Deploy the interview service exposing `/reviewer` before using that new facade;
 an older backend fails visibly rather than fabricating a review.
 
 ## Verification and team integration
 
-`tests/test_interview_context.py` checks the allowlist and URL contract.
+`tests/test_interview_context.py` checks the context allowlist.
 `tests/test_interviews.py` checks route shape and saved-reservation compatibility.
 `tests/test_interview_end_to_end.py` runs both real FastAPI applications through
 an in-process HTTP transport, including reserved and finished reviewer reads,
@@ -104,6 +94,6 @@ The independent browser/container tests and measured coverage are in the
 The API's dev dependency installs the sibling interview package for these tests;
 production `uv sync --frozen --no-dev` still uses the HTTP boundary only.
 
-Aaron can use `ui_links.interview` after reservation and `ui_links.reviewer` for
-review. His existing flow may remain intact; adopting these links is optional.
-No shared root Compose or ranking-model behavior was changed for this handoff.
+The reviewer projection is read through `GET /interviews/{id}/reviewer`, like
+every other interview call, so the front end has one backend to talk to and the
+ranking model's behaviour is untouched.

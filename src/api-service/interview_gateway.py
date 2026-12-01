@@ -9,7 +9,6 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 from interview_auth import InterviewIdentity, InterviewIdentityError
-from interview_ui_links import build_ui_links, validate_ui_base
 from schema import FreeText
 
 
@@ -50,7 +49,6 @@ class InterviewGateway:
         if not self.allowed_profiles or any(not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value) for value in self.allowed_profiles):
             raise ValueError("INTERVIEW_ALLOWED_PROFILE_IDS must name at least one valid installed interview profile.")
         self.identity = identity or InterviewIdentity(self.base_url)
-        self.ui_base_url = validate_ui_base(os.getenv("INTERVIEW_UI_BASE_URL"))
         if self.identity.mode == "iam" and parsed.scheme != "https":
             raise ValueError("IAM interview requests require HTTPS; no identity token will be sent over HTTP.")
         self.client = client or httpx.Client(follow_redirects=False, trust_env=False)
@@ -61,9 +59,6 @@ class InterviewGateway:
     def close(self):
         if self.owns_client:
             self.client.close()
-
-    def ui_links(self, session_id: str | None) -> dict[str, str] | None:
-        return build_ui_links(self.ui_base_url, session_id)
 
     def _request(self, method: str, path: str, payload: dict | None = None) -> dict:
         try:
