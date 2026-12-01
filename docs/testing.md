@@ -124,7 +124,7 @@ done
 (cd src/frontend-app && node --test tests/*.test.mjs)
 
 # 4. build and test every Python component
-for d in api-service interview-service data-collector data-processor; do
+for d in api-service interview-service data-collector data-processor ml-workflow; do
   (cd "src/$d" && uv sync --locked -q \
      && uv run --with pytest-cov pytest -q --cov=. --cov-config=../../.coveragerc)
 done
@@ -173,12 +173,12 @@ the three tested Python components is **91.2%** (7,645 of 8,380 statements), aga
 | `interview-service` | 850 pass, 4 skip | 92% |
 | `data-processor` | 14 pass, 1 xfail | 60% |
 | `frontend-app` | 11 pass (`node --test`) | not counted toward the threshold |
+| `ml-workflow` | 12 pass | 73% |
 | `data-collector` | none yet | — |
 | `model-training` | none yet | — |
-| `ml-workflow` | none yet | — |
 
-The three with none are checked by their output instead: the pipeline's `evaluate` step is a gate,
-so a model that misses the AUC threshold is never deployed.
+The two with none are checked by their output instead: the pipeline's `evaluate` step is a gate, so
+a model that misses the AUC threshold is never deployed.
 
 The `data-processor` xfail is deliberate: a blank profit margin is documented as dropped from
 the training set and is no longer being dropped, because `PROFIT_UNKNOWN` matches the string

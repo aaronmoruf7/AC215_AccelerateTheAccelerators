@@ -8,8 +8,8 @@ Three steps: **`process` → `train` → `evaluate`.**
 
 | step | image | what it does |
 |---|---|---|
-| `process` | `data-processor:latest` | cleans the raw GALI workbook into labelled train/test parquet |
-| `train` | `model-training:latest` | trains one variant, writes the model and its `metrics.json` |
+| `process` | `data-processor@sha256:…` | cleans the raw GALI workbook into labelled train/test parquet |
+| `train` | `model-training@sha256:…` | trains one variant, writes the model and its `metrics.json` |
 | `evaluate` | `python:3.12-slim` | **a gate, not a report** — passes only if test AUC ≥ `minimum_auc` |
 
 The first two steps run the same images compose runs, so the pipeline and a developer's laptop cannot
@@ -19,10 +19,15 @@ is a rule set in advance, not a judgment made afterwards by whoever is looking.
 ## Run it
 
 ```bash
-python pipeline.py                       # compile to pipeline.yaml -- offline, no credentials
-python pipeline.py --submit              # compile, then submit it to Vertex AI
-python pipeline.py --submit --no-cache   # ... and actually re-run every step
+python pipeline.py                       # resolve the images to digests, then compile
+python pipeline.py --submit              # ... and submit it to Vertex AI
+python pipeline.py --no-cache --submit   # re-run steps whose code has not changed
+python pipeline.py --allow-floating-tags # compile offline, unpinned -- for reading, not running
 ```
+
+Compiling asks Artifact Registry which image each tag points at and writes the **digest** into the
+pipeline, so it needs credentials. `--allow-floating-tags` skips that and works offline; it says so
+loudly, because a pipeline compiled that way is not pinned to a known build.
 
 Compiling and submitting are separate on purpose: `pipeline.yaml` is a description, and nothing runs
 until it is submitted. The compiled file is committed, so the graded repo holds the exact pipeline
@@ -49,14 +54,11 @@ Project, region and bucket come from `AC215_PROJECT`, `GOOGLE_CLOUD_REGION` and 
 `GOOGLE_CLOUD_PROJECT` — see the comment at the top of `pipeline.py` for the time that variable
 pointed at an unrelated project and nearly created billable resources there.
 
-## Caching will lie to you, and it did
+## Caching lied to us once, and the fix is why the images are pinned
 
-**Pass `--no-cache` after changing any step's code.** This cost us a run and is worth knowing before
-it costs you one.
-
-Vertex caches a step by hashing its component definition and its inputs. Our components name their
-images by the **`:latest` tag** — so rebuilding an image and pushing it leaves the tag string
-unchanged, leaves the hash unchanged, and Vertex reuses the previous run's outputs.
+Vertex caches a step by hashing its component definition and its inputs — the image string
+included. While the components named their images by the **`:latest` tag**, rebuilding and pushing
+left that string unchanged, left the hash unchanged, and Vertex reused the previous run's outputs.
 
 We changed the label, rebuilt both images, pushed them, submitted, and got back:
 
@@ -69,9 +71,19 @@ evaluate   SUCCEEDED      <- and the pipeline reported SUCCEEDED
 A green pipeline that ran nothing, and would have been filed as evidence for a label it never saw.
 The same run with `--no-cache` took six minutes and all three steps actually ran.
 
-The real fix is to name images by **digest** rather than by tag, so a rebuild changes the identifier
-and the cache invalidates itself. That is Milestone 5 work; until then the flag is the honest way to
-get a run that ran.
+**This is now fixed.** `pipeline.py` resolves each tag to a digest before compiling, so the image
+string moves whenever the image does and the cache key moves with it. Caching is safe to leave on,
+and `--no-cache` means what it should: re-run a step whose code has not changed.
+
+The Milestone 3 feedback asked us to *"make sure every pipeline run uses the exact version of your
+code you expect"*. This is that. A digest names one immutable image; a tag names whatever was pushed
+last, and a run record that says `:latest` cannot tell you afterwards which code it ran.
+
+One trap worth knowing if you touch this file: kfp evaluates a `@dsl.container_component` when it is
+**declared**, so the image string is read at import. Resolving a digest afterwards and reassigning
+the module global changes nothing, and the compiled YAML still carries the tag — a failure that
+looks like success. That is why the components are built inside `build_pipeline()`, after the images
+are chosen, and why a test reads the compiled YAML back to prove the digest actually landed in it.
 
 ## Two things that will look like errors and are not
 
