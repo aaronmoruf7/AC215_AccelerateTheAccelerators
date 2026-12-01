@@ -191,8 +191,10 @@ def build_label(df: pd.DataFrame) -> pd.DataFrame:
               f'("Unsure" or blank) -- not evidence of failure')
         df = df[~unknown].copy()
 
-    num = lambda c: pd.to_numeric(df[c], errors="coerce") if c in df.columns \
-        else pd.Series(float("nan"), index=df.index)
+    def num(c):
+        if c in df.columns:
+            return pd.to_numeric(df[c], errors="coerce")
+        return pd.Series(float("nan"), index=df.index)
 
     region = df[REGION_COLUMN].astype(str).str.strip().replace({"nan": "Unknown", "": "Unknown"})
     capital = sum(num(c).fillna(0) for c in FOLLOW_ON_COLUMNS)
