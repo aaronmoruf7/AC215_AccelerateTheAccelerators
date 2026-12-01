@@ -1,5 +1,8 @@
 # The whole system, in the cloud, in one request chain
 
+> **Captured when these services were running.** They are offline since 1 December 2026 — the education credit ran out and the billing account closed — so the commands below will not answer today. This is a record of what did happen, left as it was written.
+
+
 MS3's premise is that the system runs somewhere that is not a laptop and has a front door. This is
 that door being used: a founder's application scored by the model, then an interview opened on it —
 two Cloud Run services and one Cloud SQL database, called from outside with no credentials.

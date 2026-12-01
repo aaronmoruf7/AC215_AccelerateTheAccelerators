@@ -257,12 +257,24 @@ interpretations, concerns and information gaps, each one linked back to the exac
 from, so a judgement can always be traced to what the founder actually said. It reads saved state
 and makes no model call.
 
-### Still to deploy
+### What is deployed, and what is not
 
-**The front end is not yet deployed.** It runs locally under Docker Compose against the deployed
-API — which is what the screenshots in section 2 show, and it works end to end. Deploying it is a
-deployment step rather than a change to the application: it is the same container image, pointed at
-the same API, with `API_UPSTREAM` set at start-up. It is the next thing to finish.
+**The front end is not yet deployed.** It runs locally under Docker Compose, which is what
+Milestone 4 asks for — the front end at a documented local URL, with deployment left to Milestone
+5. It is the same container image either way: `API_UPSTREAM` is set at start-up, so pointing it at
+a deployed API is a deployment step, not a change to the application.
+
+**The two deployed services are currently offline.** The course's $50 education credit ran out on
+1 December 2026, so the billing account closed: `api-service` and `interview-ms3-preview` return
+500, and `accelerator-db` is suspended. The diagram above still draws them because that is the
+architecture — nothing about the services changed, and they answer again when billing is restored.
+
+Nothing was lost with them. The applications in that database were seeded demo rows that
+`scripts/seed-demo-applications.py` regenerates, the GALI data is in the bucket under DVC, and the
+models are both in the bucket and baked into the images in Artifact Registry.
+
+What this does mean for anyone reading today: **run it locally.** `docker compose up --build`
+brings up the whole application, and section 2's screenshots are from exactly that.
 
 ---
 
