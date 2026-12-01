@@ -211,10 +211,16 @@ Milestone 5 moves this onto Kubernetes, where the trade is the other way round: 
 scale horizontally under real load. Scaling to zero is the right shape for the traffic we have
 now, not a permanent choice.
 
-**2. One origin, through nginx.**
+**2. One origin, one backend, through nginx.**
 nginx serves the pages *and* proxies `/api/` to the API service. The browser therefore talks to a
 single address, which means **no CORS configuration anywhere in the stack**, and one certificate
 instead of several. This is the reverse-proxy argument from the lecture, applied.
+
+There is deliberately no second proxy path to the interview service, and no browser-reachable
+address for it anywhere in the configuration. The interview service runs its own interface for its
+browser tests — see [the interview component guide](ms4-interviewer.md) — but nothing in the
+product points a user at it, so the rule in this section holds literally rather than by
+convention.
 
 **3. The model is baked into the API service image at build time.**
 It is not downloaded from the bucket when the service starts. A running service therefore cannot
@@ -235,7 +241,7 @@ the API service, which translates and forwards.
 
 | service | endpoints | who calls it |
 |---|---|---|
-| **api-service** | `/health`, `POST GET /applications`, `GET /applications/{id}`, and the eight `/interviews/*` routes — create, read, `prepare`, `start`, `answers`, `retry`, `finish`, `report` | the browser |
+| **api-service** | `/health`, `POST GET /applications`, `GET /applications/{id}`, and the nine `/interviews/*` routes — create, read, `prepare`, `start`, `answers`, `retry`, `finish`, `report`, `reviewer` | the browser |
 | **interview-service** | about twenty routes under `/sessions/*`, plus `/question-maps`, `/profiles`, and its own research surface (`/trace`, `/evaluations`, `/graph`, `/explanations`) | only the API service |
 
 The two services use different words for the same thing on purpose. Our product calls it an
@@ -245,6 +251,11 @@ can change its own API without the browser noticing.
 
 Most of the interview service's routes we do not use at all. They are its own research surface,
 and section 7 lists only the contract we actually depend on.
+
+The newest of the nine is `GET /interviews/{id}/reviewer`: the reviewer's view of an interview —
+interpretations, concerns and information gaps, each one linked back to the exact words it came
+from, so a judgement can always be traced to what the founder actually said. It reads saved state
+and makes no model call.
 
 ### Still to deploy
 
@@ -348,6 +359,7 @@ rank twelfth?"* starts there.
 | `POST` | `/interviews/{id}/retry` | `expected_revision` | a re-asked question |
 | `POST` | `/interviews/{id}/finish` | `expected_revision` | the finished interview |
 | `GET` | `/interviews/{id}/report` | — | `report` and `evaluations` |
+| `GET` | `/interviews/{id}/reviewer` | — | the reviewer's view: interpretations, concerns and gaps, each linked to the exact words it came from |
 
 ### Two rules that run through all of it
 

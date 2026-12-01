@@ -20,7 +20,6 @@
    talks to one origin and neither API needs CORS. See nginx.conf. */
 const CFG = window.APP_CONFIG || {};
 const API = (CFG.apiBase || "/api").replace(/\/$/, "");
-const INTERVIEW_API = (CFG.interviewBase || "/interview-api").replace(/\/$/, "");
 
 const app = () => document.getElementById("app");
 const roleBadge = () => document.getElementById("role");

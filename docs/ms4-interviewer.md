@@ -1,16 +1,27 @@
-# MS4 interviewer: grader guide
+# The interview component: how to run it and what to look at
 
-This is Yicheng's independently runnable interview component. The application
-system collects and ranks applications; the interviewer investigates the
-application, records evidence, and presents a qualitative evaluation. Either
-component can be developed and tested without the other's frontend.
+The application system collects and ranks applications. The interview component
+investigates what the written application leaves open, records the evidence, and
+presents a qualitative evaluation to a reviewer. It does not make admissions
+decisions and it does not train Gemini: model inference, retrieval, accepted
+evidence and the human review interface are separate layers.
 
-The interviewer does not make admissions decisions or train Gemini. Model
-inference, retrieval, accepted evidence and the human review interface are
-separate layers.
+How the component fits the whole system -- and how MS4's deliverables are met --
+is in [the application design document](application-design.md). This page is the
+component's own run-and-inspect guide, not a second account of the milestone.
 
-For the requirement-to-contribution matrix and a suggested presentation, see
-[Yicheng's MS4 briefing](ms4-yicheng-briefing.md).
+Normally you do not start this component by itself. One command at the repository
+root brings up the whole application, this service included:
+
+```sh
+docker compose up --build
+```
+
+That serves the app at **http://localhost:3000**, the application API at
+**http://localhost:9000** and this service at **http://localhost:8000**, against
+Postgres. The rest of this page covers the standalone path, which exists so the
+interview side can be built, tested and inspected without the ranking pipeline,
+a GCP account or the licensed dataset.
 
 ## Start here
 
@@ -63,56 +74,27 @@ Use a synthetic example from the setup form, or paste:
    pre-interview assessment. An unresolved issue must stay unresolved even if
    the interview has moved on. Download the report/trace for inspection.
 
-## How this addresses MS4
-
-This mapping follows the course's [Milestone 4 requirements](https://harvard-iacs.github.io/2026-AC215/milestone4/).
-The full team submission still needs to include the application/ranking side and
-its CI evidence; this guide scopes the independently runnable interview side.
-
-| Requirement | Component implementation and evidence to inspect |
-| --- | --- |
-| Application design | [Design and sequence](../src/interview-service/docs/ms4-design.md), existing graph/evaluation architecture, and the interface above |
-| API-connected frontend | The original interviewer UI uses the component API through the full preparation, answer, recovery and report lifecycle |
-| Containerized local application | `Dockerfile.ms4`, `compose.ms4.yaml`, and `make ms4-demo`; independent of the ranking pipeline |
-| CI build, lint and tests | `.github/workflows/interviewer.yml`; component paths trigger an independent workflow, also callable by the team workflow |
-| Unit, integration and system tests | [Test instructions and scope](../src/interview-service/docs/ms4-testing.md); credential-free Python tests, browser state tests and real-server browser flows |
-| Backend coverage | CI runs coverage with a 50% failure threshold and publishes reports; the threshold is not a claim about model quality |
-| Test documentation and running evidence | The testing guide, [verification record](../src/interview-service/docs/ms4-verification.md), and saved screenshots from the checked version |
-
-The workflow validates this component and its application API adapter. It does
-not replace the teammate-owned repository-wide CI work in issue #24. A green
-local run is also not proof that GitHub Actions has run; the verification record
-distinguishes those outcomes.
-
-The reviewer/context work follows the team's
-[interviewer flow issue #25](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/25).
-Repository-wide CI remains tracked in
-[issue #24](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/24).
-At the inspected Aaron frontend/design snapshot `9fee97f`, none of its changed
-files overlapped this component update. Recheck against the current team branch
-before merging; this observation does not claim a future conflict-free merge.
-
 ## Independent modules and the handoff
 
-The application UI can create an interview through the existing application API
-and send the returned browser link. It can read the compact reviewer endpoint
-afterwards. It does not need to reimplement the interview screen or graph.
+The application UI creates an interview through the application API and reads
+the compact reviewer endpoint from it afterwards. It does not reimplement the
+interview screen or the graph, and it does not address this service directly.
 
-For that optional connection, configure the application API with:
+The application API needs one setting, used for backend requests only:
 
 ```sh
-INTERVIEW_SERVICE_URL=http://localhost:8002
-INTERVIEW_UI_BASE_URL=http://localhost:8002
+INTERVIEW_SERVICE_URL=http://app:8000
 ```
 
-These are different settings: the first is the server-to-server address, while
-the second must be an address reachable by the user's browser. Container
-service names and private Cloud Run backend URLs must not be used as browser
-links. Omit `INTERVIEW_UI_BASE_URL` when no browser destination is configured;
-the API returns `ui_links: null` rather than guessing.
-The UI currently requires its own origin/root, such as a dedicated local port
-or hostname. A subpath such as `/interviewer/` is rejected because its assets
-and API use root-relative paths; no untested proxy-prefix support is implied.
+There is no second setting for the browser, because the browser never visits
+this service. `frontend-app` serves the pages and proxies `/api/` and
+`/interview-api/`, so one origin answers everything and neither backend needs
+CORS.
+
+The standalone UI in this folder keeps its own origin and root -- it is the
+surface the component's browser tests drive, and a subpath such as
+`/interviewer/` is rejected because its assets use root-relative paths. It is a
+test and inspection surface, not a second front door to the product.
 
 See the [adapter contract](../src/api-service/docs/ms4-interview-handoff.md) for
 request/response examples, provenance, compatibility and the two identity types.

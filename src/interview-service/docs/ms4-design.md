@@ -163,7 +163,7 @@ The live OpenAPI schema is available at `/docs`.
 | Reviewer projection | `reviewer_view.py` | Versioned, model-free projection; evaluation eligibility and actual activity |
 | HTTP/controller | `api.py`, `controller.py` | Additive read route and state/history lookup |
 | Core inference | `investigation.py` and existing provider modules | Existing accepted-state review and bounded strategy loop |
-| Application adapter | Sibling `api-service/interview_context.py`, `interview_ui_links.py`, gateway/routes | Allowlisted context, stable identities, browser destination and read-only facade |
+| Application adapter | Sibling `api-service/interview_context.py`, gateway/routes | Allowlisted context, stable identities and a read-only facade |
 | Independent execution | `Dockerfile.ms4`, `compose.ms4.yaml`, Make targets | Reproducible credential-free UI/API demonstration |
 
 Paths in the first five rows are relative to `src/interviewer/`. Existing module

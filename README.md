@@ -3,11 +3,17 @@
 **Ranking accelerator applications on outcomes, so reviewers know who to read first — and
 interviewing the ones worth an interview.**
 
-**MS4 interviewer entry point:** [grader guide, one-command demo and requirement map](docs/ms4-interviewer.md).
-Run `cd src/interview-service && make ms4-demo`, then open **http://localhost:8002**.
-This independently runnable UI/API demo uses explicitly scripted reasoning; the guide
-separates its tests from real Gemini evidence and explains the application API handoff.
-It does not require the ranking dataset or replace the team's application frontend.
+**Milestone 4 starts here:** [the application design document](docs/application-design.md) —
+screens, solution and technical architecture, data flow, one sequence, the API contract and the
+code layout. One command runs everything:
+
+```sh
+docker compose up --build
+```
+
+Then open **http://localhost:3000** (the app), with the application API on
+**http://localhost:9000** and the interview service on **http://localhost:8000**.
+How the tests run and how to run them by hand: [`docs/testing.md`](docs/testing.md).
 
 An accelerator receives far more applications than anyone can read carefully. 1,284 in a round is
 normal, and they are read in the order they arrived. Attention runs out before the pile does.

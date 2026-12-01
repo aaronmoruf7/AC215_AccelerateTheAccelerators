@@ -39,7 +39,6 @@ class InterviewOut(BaseModel):
     session_id: str | None
     session: dict | None = None
     reservation_error: dict | None = None
-    ui_links: dict[str, str] | None = None
 
 
 class ReportOut(BaseModel):
@@ -60,12 +59,11 @@ class ReviewerOut(BaseModel):
     reviewer: dict
 
 
-def view(link, session=None, ui_links=None):
+def view(link, session=None):
     return InterviewOut(
         id=link.id, application_id=link.application_id, profile_id=link.profile_id,
         created_at=link.created_at.isoformat(), reservation_status="reserved" if link.session_id else "pending",
         session_id=link.session_id, session=session, reservation_error=link.reservation_error,
-        ui_links=ui_links,
     )
 
 
@@ -74,7 +72,7 @@ def create_interview_router(engine, gateway):
     router = APIRouter(prefix="/interviews", tags=["interviews"])
 
     def linked_view(link, session=None):
-        return view(link, session, gateway().ui_links(link.session_id))
+        return view(link, session)
 
     def link_for(interview_id):
         link = store.interview_link(engine(), interview_id)

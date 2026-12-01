@@ -8,9 +8,24 @@
 | **pytest-cov** (coverage.py) | measures statement coverage; settings in the repo-root `.coveragerc` (test files are excluded) |
 | **ruff** | lints every Python component (rules `E4,E7,E9,F`, line length 100) |
 | **uv** | installs each component's locked dependencies from its own `uv.lock` |
-| **GitHub Actions** | `.github/workflows/ci.yml` runs all of the above on every push and pull request |
+| **GitHub Actions** | two workflows, described below |
+| **Playwright** (+ pnpm) | drives a real Chromium against the interview component, in-process and against its container |
 
-## What CI does
+## The two workflows, and why there are two
+
+**`.github/workflows/ci.yml` — every component, every push.** Lint, build and test with the
+coverage gate. This is the one that owns the MS4 coverage requirement, and it covers *every*
+component including the interview service.
+
+**`.github/workflows/interviewer.yml` — system tests for the interview component.** Real browsers,
+a real container, and saved state surviving a restart. It runs only when `src/interview-service/`
+or `src/api-service/` changes.
+
+They do not overlap. Lint, unit tests and the coverage gate live only in `ci.yml`; browser and
+container tests live only in `interviewer.yml`. They used to do both, which meant the same checks
+ran twice on every push.
+
+## What `ci.yml` does
 
 1. **Lint** — ruff over all of `src/`.
 2. **Build** — `uv sync --locked` and byte-compile for every Python component.
@@ -18,8 +33,21 @@
    pass/fail line and coverage per component; the job **fails if coverage is under 50%**.
    Coverage XML and JUnit XML are uploaded as artifacts.
 
-Components with no tests yet (`data-collector`, `data-processor`) report "no tests yet" and do
-not fail; their tests are picked up automatically as soon as they land in `tests/`.
+A component with no tests yet (`data-collector`) reports "no tests yet" and does not fail; its
+tests are picked up automatically as soon as they land in `tests/`.
+
+## What `interviewer.yml` does
+
+1. **Mocked Google SDK contracts** — checks the request and error shapes against the real pinned
+   SDK, with no credentials and no model call.
+2. **Browser state tests** — the UI's state machine, in Node, with no server.
+3. **Playwright against a real FastAPI process** — the full lifecycle, including recovery.
+4. **Playwright against the built container** — the same flows over HTTP, so a packaging mistake
+   cannot pass.
+5. **Persistence across a restart** — record a synthetic interview, restart the container, verify
+   it is still there.
+
+Browser reports and the persistence record are uploaded as artifacts.
 
 The frontend (`src/frontend-app`) is plain HTML/CSS/JS with no build step, so it is not linted:
 adding ESLint would mean a Node toolchain for one file.
@@ -58,9 +86,44 @@ for d in api-service interview-service data-collector data-processor; do
 done
 ```
 
+## Running the interview component's system tests by hand
+
+These need Docker and [pnpm](https://pnpm.io/). They take a few minutes.
+
+```bash
+cd src/interview-service
+make test-ui-state                        # browser state machine, Node, no server
+
+cd tests/browser
+pnpm install --frozen-lockfile
+pnpm exec playwright install --with-deps chromium
+pnpm test                                 # real FastAPI process
+
+cd ../..
+docker compose -f compose.ms4.yaml up --build --wait
+cd tests/browser && INTERVIEWER_E2E_URL=http://127.0.0.1:8002 pnpm test
+cd ../.. && docker compose -f compose.ms4.yaml down
+```
+
+`compose.ms4.yaml` and `Dockerfile.ms4` exist **only for these tests** — a stripped build with
+hash embeddings and SQLite that needs no GCP account, model key or licensed dataset, so the
+browser tests can run in CI. They are not a second way to run the product: that is
+`docker compose up --build` at the repository root, which runs this service against Postgres.
+
 ## Current numbers
+
+Measured locally on 30 November 2026, the same way CI measures them.
 
 | component | tests | coverage |
 |---|---|---|
-| `api-service` | 84 pass, 2 skip | 94% |
-| `interview-service` | 796 pass, 4 skip | 92% |
+| `api-service` | 93 pass | 93% |
+| `interview-service` | 850 pass, 4 skip | 92% |
+| `data-processor` | 14 pass, 1 xfail | 60% |
+| `data-collector` | none yet | — |
+
+The `data-processor` xfail is deliberate: a blank profit margin is documented as dropped from
+the training set and is no longer being dropped, because `PROFIT_UNKNOWN` matches the string
+`"nan"` that pandas 2 produced for an empty cell and pandas 3 does not. Fixing it changes which
+rows train the model, so it is recorded as a decision in `project/STATUS.md` rather than patched
+quietly. `strict=True` means the test will fail the build if someone fixes the code and forgets
+this note.

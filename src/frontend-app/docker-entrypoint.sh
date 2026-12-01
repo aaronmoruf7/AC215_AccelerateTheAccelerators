@@ -6,23 +6,20 @@
 set -eu
 
 : "${API_UPSTREAM:=http://api-service:8080}"
-: "${INTERVIEW_UPSTREAM:=http://app:8000}"
 : "${RESOLVER:=127.0.0.11}"
 : "${API_BASE:=/api}"
-: "${INTERVIEW_BASE:=/interview-api}"
 
-export API_UPSTREAM INTERVIEW_UPSTREAM RESOLVER
+export API_UPSTREAM RESOLVER
 
-envsubst '${API_UPSTREAM} ${INTERVIEW_UPSTREAM} ${RESOLVER}' \
+envsubst '${API_UPSTREAM} ${RESOLVER}' \
   < /etc/nginx/templates/default.conf.template \
   > /etc/nginx/conf.d/default.conf
 
 cat > /usr/share/nginx/html/config.js <<CONFIG
 window.APP_CONFIG = {
-  apiBase: "${API_BASE}",
-  interviewBase: "${INTERVIEW_BASE}"
+  apiBase: "${API_BASE}"
 };
 CONFIG
 
-echo "frontend-app: api -> ${API_UPSTREAM}, interview -> ${INTERVIEW_UPSTREAM}, dns ${RESOLVER}"
+echo "frontend-app: api -> ${API_UPSTREAM}, dns ${RESOLVER}"
 exec nginx -g "daemon off;"
