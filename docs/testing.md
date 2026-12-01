@@ -8,6 +8,7 @@
 | **pytest-cov** (coverage.py) | measures statement coverage; settings in the repo-root `.coveragerc` (test files are excluded) |
 | **ruff** | lints every Python component (rules `E4,E7,E9,F`, line length 100) |
 | **ESLint** | lints the front end; flat config in `src/frontend-app/eslint.config.mjs`, run through `npx` |
+| **node --test** | Node's built-in runner, for the front end's unit tests. No dependencies |
 | **docker** | builds all six images in CI, so a Dockerfile cannot break while the other jobs stay green |
 | **uv** | installs each component's locked dependencies from its own `uv.lock` |
 | **GitHub Actions** | two workflows, described below |
@@ -36,7 +37,8 @@ ran twice on every push.
    `api-service` gets a placeholder `models/` directory first, because the trained model is not in
    git — enough to prove the image assembles. The images are never pushed and never run.
 3. **Build** — `uv sync --locked` and byte-compile for every Python component.
-4. **Test** — pytest with coverage for each component that has tests. The run summary shows the
+4. **Test** — pytest with coverage for each component that has tests, and `node --test` for the
+   front end. The run summary shows the
    pass/fail line and coverage per component; the job **fails if coverage is under 50%**.
    Coverage XML and JUnit XML are uploaded as artifacts.
 
@@ -93,6 +95,18 @@ cd src/api-service
 uv run pytest tests/test_api.py -k queue
 ```
 
+The front end's own tests:
+
+```bash
+cd src/frontend-app
+node --test tests/*.test.mjs
+```
+
+They load `app.js` inside a `vm` with a small DOM stub, because it is a classic browser script
+with no build step and nothing to import. They cover the helpers where a quiet mistake would reach
+a reviewer's screen: HTML escaping, the 1–7 ranking validation, money versus counts, and that the
+root path sends a founder to the form rather than the queue.
+
 Everything, the way CI does it:
 
 ```bash
@@ -135,6 +149,7 @@ Measured locally on 30 November 2026, the same way CI measures them.
 | `api-service` | 93 pass | 93% |
 | `interview-service` | 850 pass, 4 skip | 92% |
 | `data-processor` | 14 pass, 1 xfail | 60% |
+| `frontend-app` | 11 pass (`node --test`) | not counted toward the threshold |
 | `data-collector` | none yet | — |
 
 The `data-processor` xfail is deliberate: a blank profit margin is documented as dropped from

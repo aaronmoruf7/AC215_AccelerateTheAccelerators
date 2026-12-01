@@ -444,7 +444,7 @@ API loads a model file and does not know how it was made.
 | `api-service` | 9 | 8 | 93% | yes | yes |
 | `interview-service` | 54 | 50 | 92% | yes | yes |
 | `data-processor` | 1 | 2 | 60% | yes | yes |
-| `frontend-app` | — | — | — | yes | yes |
+| `frontend-app` | — (1,000 lines of JS) | 1 | 11 tests | yes | yes |
 | `model-training` | 2 | 0 | — | yes | yes |
 | `data-collector` | 1 | 0 | — | yes | yes |
 | `ml-workflow` | 1 | 0 | — | no — it submits a job rather than running one | yes |

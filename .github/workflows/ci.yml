@@ -44,6 +44,18 @@ jobs:
       - name: Build the image
         run: docker build -t ${{ matrix.component }}:ci src/${{ matrix.component }}
 
+  frontend-tests:
+    name: Test frontend-app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Node's own test runner. The front end has no build step and no
+      # node_modules; the tests run app.js inside a `vm` with a DOM stub and
+      # exercise its pure helpers directly.
+      - name: Unit tests for the front end
+        working-directory: src/frontend-app
+        run: node --test tests/*.test.mjs
+
   build:
     name: Build ${{ matrix.component }}
     runs-on: ubuntu-latest
