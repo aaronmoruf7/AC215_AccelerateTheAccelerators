@@ -212,6 +212,28 @@ def collect_sources(
     return manifest
 
 
+def _sources_ok(manifest: dict | None, tolerate: bool) -> bool:
+    """Did collection go well enough to carry on?
+
+    Without --tolerate-source-failures, every registered source must have been
+    fetched. With it, one is enough: the failures are already excluded from the
+    index and recorded in manifest.json, so the corpus is smaller but honest.
+    """
+    if manifest is None:
+        return True
+    succeeded, total = manifest["successful_sources"], len(manifest["sources"])
+    if succeeded == total:
+        return True
+    failed = [row["source_id"] for row in manifest["sources"] if row["error"]]
+    print(json.dumps({
+        "source_collection": "partial",
+        "succeeded": succeeded, "of": total, "failed": failed,
+        "indexed": "only the sources that were fetched; nothing stale was reused",
+        "tolerated": tolerate,
+    }, indent=2), file=sys.stderr)
+    return tolerate and succeeded > 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -229,6 +251,18 @@ def main() -> int:
         action="store_true",
         help="Explicit offline hash-vector mode; team cards are indexed even without downloaded sources",
     )
+    parser.add_argument(
+        "--tolerate-source-failures",
+        action="store_true",
+        help=(
+            "Exit 0 when some registered sources could not be re-fetched, as long as at least "
+            "one was. Startup uses this: these are live third-party pages, and one of them "
+            "changing its markup should not stop the application from running. A source that "
+            "failed is still excluded from the index and still recorded as failed in "
+            "manifest.json -- a stale snapshot is never counted as current. Leave it off for "
+            "collection runs, where a broken adapter is the thing you want to hear about."
+        ),
+    )
     parser.add_argument("--data-dir", type=Path, default=data_root())
     parser.add_argument("--source-inventory", type=Path)
     parser.add_argument("--database-url")
@@ -238,7 +272,7 @@ def main() -> int:
     if args.collect or args.collect_only:
         manifest = collect_sources(args.data_dir, args.source_inventory)
     if args.collect_only:
-        return 0 if manifest["successful_sources"] == len(manifest["sources"]) else 2
+        return 0 if _sources_ok(manifest, args.tolerate_source_failures) else 2
     backend = "hash" if args.demo else os.getenv("EMBEDDING_BACKEND", "sentence_transformers")
     retrieval = RetrievalService(args.database_url, backend, args.data_dir)
     results = {"run_at": utc_now(), "mode": retrieval.info, "source_documents": None, "cards": None}
@@ -294,7 +328,7 @@ def main() -> int:
             }
         (args.data_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(json.dumps({k: v for k, v in results.items() if k != "retrieval_example"}, indent=2))
-    return 2 if manifest and manifest["successful_sources"] < len(manifest["sources"]) else 0
+    return 0 if _sources_ok(manifest, args.tolerate_source_failures) else 2
 
 
 if __name__ == "__main__":
