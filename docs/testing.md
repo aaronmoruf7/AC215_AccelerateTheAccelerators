@@ -107,14 +107,35 @@ with no build step and nothing to import. They cover the helpers where a quiet m
 a reviewer's screen: HTML escaping, the 1–7 ranking validation, money versus counts, and that the
 root path sends a founder to the form rather than the queue.
 
-Everything, the way CI does it:
+Everything `ci.yml` does, in order, from the repository root:
 
 ```bash
+# 1. lint
 uvx ruff@0.11.13 check --select E4,E7,E9,F --line-length 100 --target-version py310 src/
+(cd src/frontend-app && npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js)
+
+# 2. images -- api-service needs a models/ directory to copy, and it is not in git
+mkdir -p src/api-service/models/form && touch src/api-service/models/form/README.txt
+for c in api-service interview-service frontend-app data-collector data-processor model-training; do
+  docker build -t "$c:ci" "src/$c" || echo "IMAGE FAILED: $c"
+done
+
+# 3. front-end tests
+(cd src/frontend-app && node --test tests/*.test.mjs)
+
+# 4. build and test every Python component
 for d in api-service interview-service data-collector data-processor; do
-  (cd src/$d && uv run --with pytest-cov pytest -q --cov=. --cov-config=../../.coveragerc)
+  (cd "src/$d" && uv sync --locked -q \
+     && uv run --with pytest-cov pytest -q --cov=. --cov-config=../../.coveragerc)
 done
 ```
+
+`data-collector` prints "no tests ran" rather than failing: pytest exits 5 when it collects
+nothing, and CI treats that as "none yet" instead of a failure. Everything else must pass, and
+each Python component must hold 50% coverage on its own.
+
+Run the images step on a laptop and you will rebuild layers Docker has already cached; it is the
+slow one, and the only one that needs Docker running.
 
 ## Running the interview component's system tests by hand
 
@@ -142,7 +163,9 @@ browser tests can run in CI. They are not a second way to run the product: that 
 
 ## Current numbers
 
-Measured locally on 30 November 2026, the same way CI measures them.
+Measured locally on 1 December 2026, the same way CI measures them. Combined coverage across
+the three tested Python components is **91.2%** (7,645 of 8,380 statements), against Milestone
+4's requirement of 50%.
 
 | component | tests | coverage |
 |---|---|---|
@@ -151,6 +174,11 @@ Measured locally on 30 November 2026, the same way CI measures them.
 | `data-processor` | 14 pass, 1 xfail | 60% |
 | `frontend-app` | 11 pass (`node --test`) | not counted toward the threshold |
 | `data-collector` | none yet | — |
+| `model-training` | none yet | — |
+| `ml-workflow` | none yet | — |
+
+The three with none are checked by their output instead: the pipeline's `evaluate` step is a gate,
+so a model that misses the AUC threshold is never deployed.
 
 The `data-processor` xfail is deliberate: a blank profit margin is documented as dropped from
 the training set and is no longer being dropped, because `PROFIT_UNKNOWN` matches the string
