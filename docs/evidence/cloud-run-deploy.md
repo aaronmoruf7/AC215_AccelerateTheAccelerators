@@ -1,5 +1,8 @@
 # Evidence: the API deployed on Cloud Run
 
+> **Captured when these services were running.** They are offline since 1 December 2026 — the education credit ran out and the billing account closed — so the commands below will not answer today. This is a record of what did happen, left as it was written.
+
+
 Captured 2026-11-09 21:15 EST, against the service deployed by `./scripts/deploy-api.sh`.
 
 **URL: https://api-service-117015234674.us-east1.run.app** — public, no Google account needed.

@@ -251,8 +251,14 @@ Compiling is offline. Nothing runs until it is submitted.
 
 ## How to reach the API
 
-Base URL is `http://localhost:9000` locally, or https://api-service-117015234674.us-east1.run.app
-on Cloud Run.
+> **The deployed services are offline since 1 December 2026.** The course's $50 education
+> credit is spent, so the billing account closed and Cloud Run returns 500 while `accelerator-db`
+> is suspended. Nothing is lost — the data is in the bucket and the demo rows reseed — and the
+> application runs in full locally with `docker compose up --build`. The URLs below are kept
+> because they are what was deployed and what the evidence records, not because they answer today.
+
+Base URL is `http://localhost:9000` locally, or
+https://api-service-117015234674.us-east1.run.app on Cloud Run.
 
 | endpoint | who | what it does |
 |---|---|---|
@@ -288,9 +294,10 @@ Cloud Run, from an image in Artifact Registry, with its data in Cloud SQL. One s
 ./scripts/deploy-api.sh deploy     # after a retrain: rebuild, push, redeploy
 ```
 
-**Live at https://api-service-117015234674.us-east1.run.app** — try
-[`/health`](https://api-service-117015234674.us-east1.run.app/health), or
-[`/docs`](https://api-service-117015234674.us-east1.run.app/docs) for the interactive documentation.
+**Deployed to https://api-service-117015234674.us-east1.run.app**, and **currently returning 500**
+— the billing account closed when the education credit ran out on 1 December. `/health` and `/docs`
+answer again as soon as billing is restored; nothing about the service itself changed. Locally,
+`/docs` is at http://localhost:9000/docs.
 
 | | |
 |---|---|

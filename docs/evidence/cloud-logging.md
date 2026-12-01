@@ -1,5 +1,8 @@
 # Cloud Logging: a real request, logged
 
+> **Captured when these services were running.** They are offline since 1 December 2026 — the education credit ran out and the billing account closed — so the commands below will not answer today. This is a record of what did happen, left as it was written.
+
+
 MS3 objective 4 asks for logging and for a written record of how to reach it. This is one real
 request to the deployed service, as Cloud Logging received it.
 
