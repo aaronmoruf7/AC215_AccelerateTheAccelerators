@@ -7,6 +7,8 @@
 | **pytest** | runs the unit, integration and system tests in each component's `tests/` folder |
 | **pytest-cov** (coverage.py) | measures statement coverage; settings in the repo-root `.coveragerc` (test files are excluded) |
 | **ruff** | lints every Python component (rules `E4,E7,E9,F`, line length 100) |
+| **ESLint** | lints the front end; flat config in `src/frontend-app/eslint.config.mjs`, run through `npx` |
+| **docker** | builds all six images in CI, so a Dockerfile cannot break while the other jobs stay green |
 | **uv** | installs each component's locked dependencies from its own `uv.lock` |
 | **GitHub Actions** | two workflows, described below |
 | **Playwright** (+ pnpm) | drives a real Chromium against the interview component, in-process and against its container |
@@ -27,9 +29,14 @@ ran twice on every push.
 
 ## What `ci.yml` does
 
-1. **Lint** — ruff over all of `src/`.
-2. **Build** — `uv sync --locked` and byte-compile for every Python component.
-3. **Test** — pytest with coverage for each component that has tests. The run summary shows the
+1. **Lint** — ruff over all of `src/`, and ESLint over the front end.
+2. **Image** — `docker build` for all six images. `uv sync` proves the dependencies resolve; it
+   does not prove the image builds. On 30 November the api-service Dockerfile still copied a file
+   that had been deleted and every other job stayed green, which is why this job exists.
+   `api-service` gets a placeholder `models/` directory first, because the trained model is not in
+   git — enough to prove the image assembles. The images are never pushed and never run.
+3. **Build** — `uv sync --locked` and byte-compile for every Python component.
+4. **Test** — pytest with coverage for each component that has tests. The run summary shows the
    pass/fail line and coverage per component; the job **fails if coverage is under 50%**.
    Coverage XML and JUnit XML are uploaded as artifacts.
 
@@ -49,8 +56,17 @@ tests are picked up automatically as soon as they land in `tests/`.
 
 Browser reports and the persistence record are uploaded as artifacts.
 
-The frontend (`src/frontend-app`) is plain HTML/CSS/JS with no build step, so it is not linted:
-adding ESLint would mean a Node toolchain for one file.
+The front end is linted too. It has no build step and no `node_modules`: ESLint runs straight from
+`npx` against the flat config beside the code, and the rule set is deliberately small — the
+mistakes that actually ship in a file with no compiler watching it. It found two blocks of dead
+code the first time it ran.
+
+To run it by hand:
+
+```bash
+cd src/frontend-app
+npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js
+```
 
 ## Running the tests by hand
 

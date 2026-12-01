@@ -13,6 +13,36 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Ruff across all Python components
         run: uvx ruff@0.11.13 check --select E4,E7,E9,F --line-length 100 --target-version py310 src/
+      # The front end has no build step and no node_modules, so ESLint runs
+      # straight from npx against the flat config checked in beside the code.
+      - name: ESLint on the front end
+        working-directory: src/frontend-app
+        run: npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js
+
+  images:
+    name: Image ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api-service, interview-service, frontend-app, data-collector, data-processor, model-training]
+    steps:
+      - uses: actions/checkout@v4
+      # `uv sync` proves the dependencies resolve. It does not prove the image
+      # builds: on 30 November the api-service Dockerfile still copied a file
+      # that had been deleted, and every other job stayed green. This job is
+      # what would have caught that.
+      - name: Stand in for the trained model
+        if: matrix.component == 'api-service'
+        run: |
+          # models/ is not in git -- build.sh stages it from data/models/ before
+          # a real build. A placeholder is enough to prove the image assembles;
+          # it is never pushed and never run.
+          mkdir -p src/api-service/models/form
+          echo "placeholder: CI builds the image, it does not serve from it" \
+            > src/api-service/models/form/README.txt
+      - name: Build the image
+        run: docker build -t ${{ matrix.component }}:ci src/${{ matrix.component }}
 
   build:
     name: Build ${{ matrix.component }}
