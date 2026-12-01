@@ -37,8 +37,8 @@ Two people use this, and they never meet. A **founder** applies and answers
 questions. A **reviewer** reads and decides. They get separate front doors: no shared
 navigation, and nothing on a founder's page links to a reviewer's.
 
-Screenshots below are the running application talking to the deployed API — not
-mock-ups.
+Screenshots below are the running application, not mock-ups. The Milestone 1 wireframes
+are further down, under *The earlier mock-ups*, so the two can be compared.
 
 ### The founder's flow
 
@@ -102,11 +102,20 @@ evidence to check.
 
 ### The earlier mock-ups
 
-`src/frontend-app/mockup/` holds the Milestone 1 wireframes. They are kept as a record
-of how the design moved, **not as a description of this application.** They frame the
-queue around a large unrankable middle band with the interview resolving ties inside
-it. The flow settled on 5 November is different: one ranked list, read from the top,
-as far down as capacity allows.
+These are the Milestone 1 wireframes, kept as a record of how the design moved — **not as a
+description of this application.** The HTML they were rendered from is in
+`src/frontend-app/mockup/`.
+
+![Milestone 1 wireframe: the reviewer's queue](../src/frontend-app/mockup/reviewer-queue.png)
+
+![Milestone 1 wireframe: the interview](../src/frontend-app/mockup/interview.png)
+
+**What changed, and why.** The wireframe frames the queue around a large *unrankable middle band*,
+with the interview used to resolve ties inside it. The flow settled on 5 November is simpler: one
+ranked list, read from the top, as far down as the reviewer's stated capacity allows. The middle
+band assumed the model could say "these are indistinguishable"; it cannot, and pretending otherwise
+hid the ordering rather than explaining it. Compare it with the queue screenshot above — same job,
+one fewer concept for a reviewer to learn.
 
 ---
 
@@ -291,9 +300,10 @@ so the diagram has a third band.
 
 ### Training — occasional, and finished before anyone applies
 
-The GALI dataset arrives as a 27MB spreadsheet. It is licensed and describes identifiable
-companies, so it never enters git: it lives in the bucket and git holds only a `.dvc` file that
-records which version is the right one.
+**Ingestion** is `data-collector`: it fetches the GALI release — a 27MB spreadsheet — out of the
+bucket into `data/raw/`. The dataset is licensed and describes identifiable companies, so it never
+enters git. The bucket holds the file and git holds only a `.dvc` pointer recording which version
+is the right one, which is what makes a training run reproducible months later.
 
 `data-processor` cleans it, builds the label and splits it into train and test parquet.
 `model-training` fits the model and sends its metrics to Weights & Biases. An `evaluate` step then
@@ -429,22 +439,34 @@ API loads a model file and does not know how it was made.
 
 ### What is where today
 
-| component | Python files | test files | Dockerfile | README |
-|---|---|---|---|---|
-| `api-service` | 15 | 6 | yes | yes |
-| `interview-service` | 99 | 46 | yes | yes |
-| `frontend-app` | — | — | yes | yes |
-| `model-training` | 2 | 0 | yes | yes |
-| `data-processor` | 1 | 0 | yes | yes |
-| `data-collector` | 1 | 0 | yes | yes |
-| `ml-workflow` | 1 | 0 | no — it submits a job rather than running one | yes |
+| component | Python files | test files | coverage | Dockerfile | README |
+|---|---|---|---|---|---|
+| `api-service` | 9 | 8 | 93% | yes | yes |
+| `interview-service` | 54 | 50 | 92% | yes | yes |
+| `data-processor` | 1 | 2 | 60% | yes | yes |
+| `frontend-app` | — | — | — | yes | yes |
+| `model-training` | 2 | 0 | — | yes | yes |
+| `data-collector` | 1 | 0 | — | yes | yes |
+| `ml-workflow` | 1 | 0 | — | no — it submits a job rather than running one | yes |
 
-**Every component has a README.** Combined test coverage is **86.1%**, against Milestone 4's
-requirement of 50%.
+**Every component has a README.** Combined coverage across the tested components is **91.2%**
+(7,645 of 8,380 statements), against Milestone 4's requirement of 50%. CI fails any component that
+drops under 50% on its own.
 
-**The gap is honest:** `data-processor` and `model-training` have no tests. They are small, but
-`build_label` in the data processor is the piece a reviewer asked us to test by name in the
-Milestone 3 feedback, and it is not covered. That is the first test to write.
+**The gap a reviewer asked about is now closed.** `build_label` in the data processor — the piece
+named in the Milestone 3 feedback — has 15 tests, including the regression that revenue is counted
+in *dollars gained* rather than as a multiple, so a $1,200 business that doubles cannot outrank one
+that adds $80,000.
+
+One of those 15 is a deliberate `xfail(strict=True)`. A blank profit margin is documented as
+dropped from the training set and is no longer being dropped: `PROFIT_UNKNOWN` matches the string
+`"nan"`, which is what pandas 2 produced for an empty cell and pandas 3 does not. Fixing it changes
+which rows train the model, so it is recorded as a decision rather than patched quietly — and
+`strict=True` means the build fails if someone fixes the code and forgets to remove the marker.
+
+**What is still untested:** `model-training`, `data-collector` and `ml-workflow`. They are checked
+by their output instead — the pipeline's `evaluate` step is a gate, so a model that misses the AUC
+threshold is never deployed.
 
 ### Two rules about what never enters the repository
 
@@ -463,8 +485,9 @@ It describes a system that is still moving. When these happen, change it here to
 
 | when | what to change |
 |---|---|
-| the front end is deployed | §4 "Still to deploy", and the red box in the technical architecture diagram |
-| `build_label` gets tests | the table in §8 |
+| the front end is deployed | §4 "What is deployed, and what is not", and the red box in the technical architecture diagram |
+| billing is restored and the services come back | §4 "What is deployed, and what is not" |
+| the component file or test counts move | the table in §8 |
 | Milestone 5 moves to Kubernetes | §4 design patterns, and the technical architecture diagram |
 | the interview's behaviour changes | §5, and §2 if the screens change |
 | the screens change | the screenshots in §2 |
