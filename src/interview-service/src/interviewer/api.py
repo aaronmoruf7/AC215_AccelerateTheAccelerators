@@ -138,6 +138,10 @@ def create_router(controller: InterviewController | None = None) -> APIRouter:
     def prepare(session_id: str, body: RevisionRequest, request: Request):
         return resolve(request).prepare(session_id, body.expected_revision)
 
+    @router.get("/sessions/{session_id}/reviewer")
+    def reviewer(session_id: str, request: Request):
+        return resolve(request).reviewer(session_id)
+
     @router.get("/sessions/{session_id}/report")
     def report(session_id: str, request: Request):
         return resolve(request).get_report(session_id)

@@ -12,7 +12,10 @@
   <link rel="stylesheet" href="/static/workspace.css?v=progress-20261023-1">
   <script src="/static/evolution.js" defer></script>
   <script src="/static/graph.js" defer></script>
-  <script src="/static/app.js?v=review-budget-20261023-2" defer></script>
+  <link rel="stylesheet" href="/static/reviewer-summary.css?v=ms4-20261129-1">
+  <script src="/static/session-state.js?v=ms4-20261129-1" defer></script>
+  <script src="/static/reviewer-summary.js?v=ms4-20261129-1" defer></script>
+  <script src="/static/app.js?v=ms4-20261129-1" defer></script>
   <script src="/static/contrast-demo.js" defer></script>
 </head>
 <body>
@@ -104,6 +107,7 @@
       <p class="reviewer-disclaimer">A source-linked review for human judgment. Founder statements remain reported information; public guidance is context, not proof about this venture. No admissions score or acceptance prediction.</p>
       <div id="reviewer-empty" class="card empty-state"><span class="empty-glyph" aria-hidden="true">◎</span><h2>The reasoning will appear here.</h2><p>Prepare an interview to inspect its inquiry plan, evidence, and retrieved context.</p><button id="back-to-setup-button" class="button primary" type="button">Set up an interview <span aria-hidden="true">→</span></button></div>
       <div id="reviewer-content" hidden>
+        <section id="reviewer-summary" class="card reviewer-summary" aria-label="Concise saved reviewer summary"></section>
         <section id="evaluation-workspace" class="card evaluation-workspace" aria-labelledby="evaluation-heading">
           <div class="evaluation-heading"><div><p class="eyebrow">THE VENTURE, AT TWO POINTS IN TIME</p><h2 id="evaluation-heading">Evaluation before and after</h2><p class="small-copy">A qualitative review of what is known, what is concerning, and what still needs an answer.</p></div><button id="download-evaluations-button" class="button secondary" type="button" disabled>Download evaluations ↓</button></div>
           <div class="evaluation-toolbar"><div class="evaluation-tabs" role="tablist" aria-label="Evaluation snapshot"><button id="evaluation-pre-tab" role="tab" aria-selected="true" aria-controls="evaluation-panel" data-evaluation-phase="pre_interview" type="button">Before interview</button><button id="evaluation-post-tab" role="tab" aria-selected="false" aria-controls="evaluation-panel" data-evaluation-phase="post_interview" tabindex="-1" type="button">After interview</button><button id="evaluation-comparison-tab" role="tab" aria-selected="false" aria-controls="evaluation-panel" data-evaluation-phase="comparison" tabindex="-1" type="button">What changed</button></div><button id="evaluation-return-button" class="text-button" type="button">Back to interview</button></div>
@@ -126,7 +130,7 @@
         </div>
       </div>
     </section>
-    <footer class="site-footer"><span>aperture <span class="footer-divider">/</span> AC215 · MS2</span><span>Clarity before conclusions.</span><span id="health-detail">Local interview workspace</span></footer>
+    <footer class="site-footer"><span>aperture <span class="footer-divider">/</span> AC215 · Interview service</span><span>Clarity before conclusions.</span><span id="health-detail">Local interview workspace</span></footer>
   </main>
   <dialog id="graph-dialog" class="graph-dialog" aria-labelledby="graph-title" aria-describedby="graph-description">
     <header class="graph-header"><div><p class="eyebrow">FOLLOW THE EVIDENCE</p><h2 id="graph-title">How the investigation evolves</h2><p id="graph-description">Replay saved answers, see what changed, and inspect the recorded reason for the next question.</p></div><button id="close-graph-button" class="button secondary" type="button" aria-label="Close evidence graph" autofocus>Close ×</button></header>

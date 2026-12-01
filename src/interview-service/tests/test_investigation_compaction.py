@@ -16,6 +16,7 @@ from interviewer.investigation_provider import (
 )
 from interviewer.models import StatePatch, UpdateBundle
 from interviewer.ports import ProviderError
+from interviewer.review_feedback import review_obligation_contract
 
 
 def expand(payload):
@@ -153,7 +154,8 @@ def test_review_roundtrip_preserves_canonical_preview_every_obligation_and_full_
     assert decoded["proposal"]["preview"] == original["investigation"]["pending"]["preview"]
     assert decoded["proposal"]["requirement_assessment"] == pending["requirement_assessment"]
     for expected, actual in zip(pending["review_obligations"], decoded["proposal"]["review_obligations"], strict=True):
-        assert {k: v for k, v in actual.items() if k != "evidence_ids"} == {k: v for k, v in expected.items() if k != "evidence"}
+        assert {k: v for k, v in actual.items() if k not in {"evidence_ids", "response_contract"}} == {k: v for k, v in expected.items() if k != "evidence"}
+        assert actual["response_contract"] == review_obligation_contract(expected)
         assert actual["evidence_ids"] == ["claim_unaccepted"]
     assert decoded["review_evidence"] == pending["review_obligations"][0]["evidence"]
     assert decoded["retrieved_passages"][0]["text"] == passage["text"]

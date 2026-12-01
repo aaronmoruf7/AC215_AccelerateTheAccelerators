@@ -81,6 +81,10 @@ def test_application_through_completed_report_without_hidden_inference(client, a
     sid = link["session_id"]
     base = f"/interviews/{link['id']}"
     assert session["application"] == application_text(application["answers"])
+    assert session["sector"] == application["info_sector"]
+    assert session["stage"] == ""
+    assert "founder-reported" in session["team_context"]
+    assert "found_name2_education" not in session["team_context"]
     assert session["time_target_seconds"] == 1200 and session["max_turns"] == 12
     assert session["model_calls"] == [] and session["lookups"] == []
     assert "stand-in" not in session["application"] and "score" not in session["application"]
@@ -91,6 +95,9 @@ def test_application_through_completed_report_without_hidden_inference(client, a
 
     history = deepcopy(bridge.controller.store.history(sid))
     assert client.get(base).json()["session"]["status"] == "preparing"
+    reviewer = client.get(base + "/reviewer")
+    assert reviewer.status_code == 200, reviewer.text
+    assert reviewer.json()["reviewer"]["activity"]["asked_count"] == 0
     assert client.get(base + "/report").status_code == 409
     assert bridge.controller.store.history(sid) == history
 
@@ -136,7 +143,13 @@ def test_application_through_completed_report_without_hidden_inference(client, a
     for _ in range(2):
         read = client.get(base)
         report = client.get(base + "/report")
-        assert read.status_code == report.status_code == 200
+        reviewer = client.get(base + "/reviewer")
+        assert read.status_code == report.status_code == reviewer.status_code == 200
+        review = reviewer.json()
+        assert review["session_id"] == sid
+        assert review["revision"] == link["session"]["revision"]
+        assert review["reviewer"]["status"] == "finished"
+        assert review["reviewer"]["activity"]["assessed_count"] == 1
         assert report.json()["id"] == link["id"]
         assert report.json()["application_id"] == body["application_id"]
         assert report.json()["report"] == link["session"]["report"]

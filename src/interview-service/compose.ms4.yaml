@@ -1,0 +1,28 @@
+name: interviewer-ms4-demo
+services:
+  interviewer:
+    build:
+      context: .
+      dockerfile: Dockerfile.ms4
+    environment:
+      INTERVIEW_MODE: demo
+      EMBEDDING_BACKEND: hash
+      INTERVIEWER_ORCHESTRATION: legacy
+      INTERVIEWER_ROOT: /app
+      INTERVIEWER_DATA_DIR: /state
+      DATABASE_URL: sqlite:////state/runtime/demo.sqlite
+      # Explicitly disable network-dependent model/release overrides.
+      CORPUS_RELEASE_MANIFEST: ""
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    ports:
+      - "127.0.0.1:${MS4_PORT:-8002}:8000"
+    volumes:
+      - interview_state:/state
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  interview_state:

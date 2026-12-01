@@ -24,7 +24,7 @@ explicit = true
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.11,<1"]
 
 [build-system]
 requires = ["hatchling"]
@@ -36,6 +36,14 @@ packages = ["src/interviewer"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.coverage.run]
+source = ["interviewer"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 50
+show_missing = true
 
 [tool.ruff]
 line-length = 100

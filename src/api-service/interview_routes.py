@@ -7,6 +7,7 @@ from typing import Literal
 import store
 from fastapi import APIRouter, HTTPException, Response
 from interview_gateway import InterviewServiceError, application_text
+from interview_context import application_context
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -38,6 +39,7 @@ class InterviewOut(BaseModel):
     session_id: str | None
     session: dict | None = None
     reservation_error: dict | None = None
+    ui_links: dict[str, str] | None = None
 
 
 class ReportOut(BaseModel):
@@ -50,17 +52,29 @@ class ReportOut(BaseModel):
     evaluations: dict
 
 
-def view(link, session=None):
+class ReviewerOut(BaseModel):
+    id: str
+    application_id: str
+    session_id: str
+    revision: int
+    reviewer: dict
+
+
+def view(link, session=None, ui_links=None):
     return InterviewOut(
         id=link.id, application_id=link.application_id, profile_id=link.profile_id,
         created_at=link.created_at.isoformat(), reservation_status="reserved" if link.session_id else "pending",
         session_id=link.session_id, session=session, reservation_error=link.reservation_error,
+        ui_links=ui_links,
     )
 
 
 def create_interview_router(engine, gateway):
     """Resolvers keep test transports and deployment lifecycle outside routes."""
     router = APIRouter(prefix="/interviews", tags=["interviews"])
+
+    def linked_view(link, session=None):
+        return view(link, session, gateway().ui_links(link.session_id))
 
     def link_for(interview_id):
         link = store.interview_link(engine(), interview_id)
@@ -91,7 +105,7 @@ def create_interview_router(engine, gateway):
         try:
             payload = existing.reservation_payload if existing else {
                 "profile_id": body.profile_id, "application": application_text(application.answers),
-                "team_context": "", "sector": "", "stage": "", "clock_mode": "elapsed_target",
+                **application_context(application), "clock_mode": "elapsed_target",
                 "idempotency_key": f"application:{application.id}",
             }
             link, created = store.reserve_interview_link(engine(), application.id, body.profile_id, payload)
@@ -110,22 +124,22 @@ def create_interview_router(engine, gateway):
             except store.InterviewLinkConflict:
                 raise HTTPException(409, {"interview_id": link.id, "code": "reservation_conflict",
                                           "message": "The existing interview mapping was preserved after a conflicting reservation response."}) from None
-        return view(link, session)
+        return linked_view(link, session)
 
     @router.get("/{interview_id}", response_model=InterviewOut)
     def read(interview_id: str):
         link = link_for(interview_id)
         if not link.session_id:
-            return view(link)
+            return linked_view(link)
         try:
-            return view(link, gateway().read(link.session_id))
+            return linked_view(link, gateway().read(link.session_id))
         except InterviewServiceError as exc:
             translate(exc, link.id)
 
     def action(interview_id, name, body):
         link = reserved_link(interview_id)
         try:
-            return view(link, gateway().act(link.session_id, name, body.model_dump()))
+            return linked_view(link, gateway().act(link.session_id, name, body.model_dump()))
         except InterviewServiceError as exc:
             translate(exc, link.id)
 
@@ -157,6 +171,17 @@ def create_interview_router(engine, gateway):
             return ReportOut(id=link.id, application_id=link.application_id,
                              session_id=link.session_id, revision=value["revision"], status="finished",
                              report=value["report"], evaluations=value["evaluations"])
+        except InterviewServiceError as exc:
+            translate(exc, link.id)
+
+    @router.get("/{interview_id}/reviewer", response_model=ReviewerOut)
+    def reviewer(interview_id: str):
+        link = reserved_link(interview_id)
+        try:
+            value = gateway().reviewer(link.session_id)
+            return ReviewerOut(id=link.id, application_id=link.application_id,
+                               session_id=link.session_id, revision=value["revision"],
+                               reviewer=value)
         except InterviewServiceError as exc:
             translate(exc, link.id)
 

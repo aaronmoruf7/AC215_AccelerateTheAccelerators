@@ -253,6 +253,31 @@ valid proposal; early rejected batches preserve substantive objections without
 turning unrun reviewer work into writer instructions. Live traces must demonstrate
 the same behavior within the existing counted budgets.
 
+## MS4 follow-up — 30 November 2026
+
+The new complete live run and exact revision evidence are in
+[MS4 verification](ms4-verification.md#completed-live-interview-after-review-repair).
+Same-proposal partial review repair and per-obligation citation guidance now have
+passing deterministic recovery tests. A fresh two-answer Gemini interview reached
+Finish with every recorded answer assessed. The prior exhausted session is unchanged.
+This closes that specific functional completion gap, not POST-01–10 wholesale.
+
+Two observed judgment defects remain acceptance targets: remove a stale unsupported
+NLP implementation clause when its evidence is corrected, and preserve “cannot
+substantiate” without converting it to “does not exist.” Add independently rated
+cases for initially plausible but unsupported capabilities, not only explicit
+contradictions. The current two-case live probe matched only one expected verdict;
+all failed probe artifacts remain available.
+
+Three HTTP 429s were recovered by explicit saved-stage retries. A future durable
+backoff scheduler should checkpoint retry timing, apply bounded exponential delay
+with jitter, and count every request against existing budgets. Do not reset budgets
+or assume course credits ran out. Google documents both quota and shared capacity
+as possible causes; generic RESOURCE_EXHAUSTED plus eventual success does not
+identify which one occurred. See [Google API error guidance](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/api-errors)
+and [429 handling](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/error-code-429).
+This follow-up adds no automatic provider switch or implicit SDK retries.
+
 ## Re-entry procedure
 
 1. Start from the latest team branch and read its instructions plus this component's

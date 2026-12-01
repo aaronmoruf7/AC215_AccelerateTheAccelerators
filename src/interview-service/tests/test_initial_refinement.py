@@ -266,7 +266,7 @@ def test_new_google_configuration_opts_in_while_missing_historical_runtime_field
     monkeypatch.setenv("INTERVIEWER_LLM_PROVIDER", "google_vertex")
     monkeypatch.setenv("INTERVIEWER_ORCHESTRATION", "investigation_v1")
     config = Configuration()
-    assert config.runtime["version"] == "1.1.5"
+    assert config.runtime["version"] == "1.1.6"
     assert config.runtime["investigation_direct_initial_refinement"] is True
     pinned = config.snapshots("yc_public_guidance")["runtime_snapshot"]
     historical = deepcopy(config.runtime)

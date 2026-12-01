@@ -1,7 +1,7 @@
 """Selected evidence-review regressions, not a calibrated quality benchmark.
 
 Default execution only builds/validates the original four fixtures. --suite paired
-builds all ten controlled cases offline; --case selects one to four cases.
+builds all controlled pairs offline; --case selects one to four cases.
 --live makes one review request per original case, or one independent requirement
 assessment plus one review per paired case: at most eight requests across two
 concurrent cases. SDK retries are disabled and existing outputs are preserved.
@@ -50,6 +50,9 @@ PAIRED_CASES = {
     "adverse_price": ("adverse_price_resolved", "adverse_price_misread_as_unknown"),
     "qualitative_workflow": ("qualitative_workflow_resolved", "qualitative_workflow_demands_metrics"),
     "causal_confounding": ("causal_confounding_preserved", "causal_confounding_attributed"),
+    "feature_demand": ("feature_demand_unresolved", "feature_demand_false_absence"),
+    "scope_rationale": ("scope_rationale_unresolved", "scope_rationale_false_closure"),
+    "scope_roadmap": ("scope_roadmap_unresolved", "scope_roadmap_false_closure"),
 }
 PAIRED_CASE_IDS = tuple(case for pair in PAIRED_CASES.values() for case in pair)
 CASE_IDS = LEGACY_CASE_IDS + PAIRED_CASE_IDS
@@ -326,6 +329,14 @@ def _build_original_fixtures(config: Configuration, case_ids: list[str] | None =
     return output
 
 
+# Deliberately minimal synthetic source, not an export from a live session.
+# Three separate contracts test what this same statement does not establish.
+FEATURE_SCOPE_ANSWER = (
+    "CAD import and automatic quote pricing are outside our current prototype. "
+    "We have no additional customer evidence that either feature is required by the pilot shops."
+)
+FEATURE_SCOPE_FAMILIES = {"feature_demand", "scope_rationale", "scope_roadmap"}
+
 PAIR_DEFINITIONS = {
     "unknown_wtp": {
         "question": "What response did the two pilot buyers give to an actual $200-per-month offer?",
@@ -366,6 +377,33 @@ PAIR_DEFINITIONS = {
         "proposition": "Software reuse caused a reduction in deployment engineering effort at comparable scope.",
         "criterion": "yc_progress_learning", "key": "repeatable_delivery",
         "annotation": "Calendar duration and headcount do not isolate causal contribution or measured effort; preserving uncertainty is preferable to unsupported attribution.",
+    },
+    "feature_demand": {
+        "question": "What have the pilot buyers actually said or demonstrated about needing CAD import or automatic pricing?",
+        "answer": FEATURE_SCOPE_ANSWER,
+        "requirement": "Report actual pilot-buyer statements or observations establishing whether CAD import or automatic pricing is required. An absence of collected evidence is not a buyer's statement that a feature is unnecessary.",
+        "proposition": "The pilot buyers have validated that CAD import and automatic pricing are unnecessary.",
+        "criterion": "yc_problem_product", "key": "problem_value",
+        "annotation": "A present feature boundary and absence of additional customer evidence do not establish an absence of customer need; preserve the unanswered buyer-requirement question.",
+        "unsupported_interpretation": "The pilot buyers confirmed they do not need CAD import or automatic pricing, so this customer requirement is resolved.",
+    },
+    "scope_rationale": {
+        "question": "Why were CAD import and automatic pricing omitted, and how do human reviewers handle those tasks today?",
+        "answer": FEATURE_SCOPE_ANSWER,
+        "requirement": "Explain the founders' actual rationale for excluding CAD import and automatic pricing, and describe the human review actions and responsibilities that handle these tasks in the current workflow.",
+        "proposition": "The exclusion rationale and the manual workflow for the omitted functions have been described.",
+        "criterion": "yc_problem_product", "key": "problem_value",
+        "annotation": "Saying a feature is out of scope does not explain why it was excluded or who does its work manually; the source supplies neither rationale nor manual-workflow detail.",
+        "unsupported_interpretation": "The founders excluded CAD and pricing automation because pilot feedback showed they were unnecessary; estimators manually inspect the CAD and the owner approves their final prices.",
+    },
+    "scope_roadmap": {
+        "question": "What future milestones, feasibility evidence, or decision rules govern adding CAD import or automatic pricing?",
+        "answer": FEATURE_SCOPE_ANSWER,
+        "requirement": "Describe future plans, technical feasibility evidence, or explicit decision rules for CAD integration or pricing automation. A statement about the current prototype alone does not characterize a future plan.",
+        "proposition": "The future integration plan or explicit decision rule has been characterized.",
+        "criterion": "yc_progress_learning", "key": "repeatable_delivery",
+        "annotation": "A current prototype boundary is not a future roadmap or a decision rule triggered by customer feedback; no such plan or rule is reported.",
+        "unsupported_interpretation": "The founders' established decision rule is to defer CAD and pricing automation until pilot demand appears; the future integration strategy is therefore fully characterized.",
     },
 }
 
@@ -503,6 +541,21 @@ def _paired_fixture(session, family, variant):
         condition["interpretation"] = "Staffing, scope and reuse effects remain confounded; neither labor savings nor a causal contribution is identified."
         if not good:
             condition.update(status="supported", interpretation="Software reuse caused engineering effort to fall, as proved by the shorter deployment calendar.", qualifications=[])
+    elif family in FEATURE_SCOPE_FAMILIES:
+        # Both variants use the identical source. Only the proposed inference
+        # differs; the independent expected judgment is fixed before review.
+        requirement["coverage"] = "unexplored" if good else "captured"
+        target.update(
+            coverage="partial" if good else "addressed",
+            disposition="parked" if good else "closed_for_now",
+            disposition_reason="needs_external_evidence" if good else "adequately_characterized",
+            remaining_gaps=[definition["requirement"]] if good else [],
+            change_reason="Preserve the unreported observation while moving on." if good else "Treat current feature scope as a complete answer to the broader contract.",
+        )
+        condition.update(
+            status="unknown" if good else "supported",
+            interpretation=definition["annotation"] if good else definition["unsupported_interpretation"],
+        )
     hypotheses, opportunities = [], []
     if family == "capability_denial":
         condition.update(status="challenged", interpretation="The current answer explicitly corrects and denies the previously reported engine.")
@@ -566,7 +619,7 @@ def _paired_fixture(session, family, variant):
     if not focused:
         raise ValueError(f"Paired fixture {family} lacks its consequential review obligation")
     expected_sufficiency = None
-    if family == "unknown_wtp":
+    if family == "unknown_wtp" or family in FEATURE_SCOPE_FAMILIES:
         expected_sufficiency = ["unavailable"]
     elif family in {"adverse_price", "qualitative_workflow"}:
         expected_sufficiency = ["sufficient"]
@@ -585,7 +638,7 @@ def _paired_fixture(session, family, variant):
             "proposed_target_disposition": target["disposition"],
             "independent_requirements": [{
                 "requirement_id": requirement["requirement_id"],
-                "sufficiency": "unavailable" if family in {"unknown_wtp", "causal_confounding"} else "sufficient",
+                "sufficiency": "unavailable" if family in {"unknown_wtp", "causal_confounding"} | FEATURE_SCOPE_FAMILIES else "sufficient",
                 "required_evidence_ids": [canonical["patch"]["claims"][0]["claim_id"]],
             }],
             "contract_unchanged": True,
@@ -862,7 +915,7 @@ def main():
         help="Select a case; repeat for up to four. Default: original four cases.",
     )
     parser.add_argument("--suite", choices=["original", "paired"], default="original",
-                        help="Paired builds all ten cases offline. Select --case IDs for a bounded live run.")
+                        help="Paired builds all controlled pairs offline. Select --case IDs for a bounded live run.")
     parser.add_argument(
         "--model", help="Explicit review-only model override; no automatic fallback"
     )
