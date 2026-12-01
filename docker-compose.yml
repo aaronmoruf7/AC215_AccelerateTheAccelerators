@@ -105,10 +105,21 @@ services:
       DATABASE_URL: postgresql+psycopg://interviewer:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/interviewer
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PORT: 8080
+      # Where the interview service is, on this Compose network. Without it the
+      # default is localhost:8002, which inside this container is nothing, and
+      # every interview fails with a connection error while applications still
+      # score fine -- a failure that is easy to miss.
+      #
+      # INTERVIEW_AUTH_MODE is left at its default of "none" on purpose: on this
+      # private network there is no identity to prove. Deployed, it is "iam" and
+      # the call carries a Google-signed token. See src/api-service/README.md.
+      INTERVIEW_SERVICE_URL: http://app:8000
     depends_on:
       model-training:
         condition: service_completed_successfully
       db:
+        condition: service_healthy
+      app:
         condition: service_healthy
 
   # --- the front end ------------------------------------------------------

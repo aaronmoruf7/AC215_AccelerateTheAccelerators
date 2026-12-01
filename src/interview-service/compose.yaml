@@ -39,7 +39,12 @@ services:
       retries: 30
   ingest:
     <<: *app
-    command: [python, -m, interviewer.ingest, --collect]
+    # --tolerate-source-failures: these are live third-party pages. One of them
+    # changing its markup should not stop the application from starting, and on
+    # 30 November one did. The failure is still printed and still recorded in
+    # manifest.json, and that source is left out of the index rather than served
+    # from a stale copy. Collection runs outside startup leave the flag off.
+    command: [python, -m, interviewer.ingest, --collect, --tolerate-source-failures]
     depends_on:
       db:
         condition: service_healthy

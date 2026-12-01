@@ -33,37 +33,38 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 
 ---
 
-## What changed since Milestone 2
+## What Milestone 4 added
 
 | | |
 |---|---|
-| **A working API** | `src/api-service/` — application scoring/queue plus durable interview lifecycle and saved reports. 88 offline API tests with both components installed; the interview component passes 800 tests. The ranking model is exposed here. |
-| **Interview integration** | [HTTP contract and demo](src/interview-service/docs/ms3-interview-integration.md): preserve the six written answers, reserve once, prepare/start/answer explicitly, and recover saved work after response loss. |
-| **RAG evidence** | [Real MiniLM retrieval and labelled evaluation](src/interview-service/docs/ms3-rag-evaluation.md): ten development queries with actual passages/provenance. PostgreSQL matched all 50 top-five chunk IDs/order from SQLite; source Hit@5 1.00 and MRR@5 0.925 remain development metrics. |
-| **Container verification** | [Actual VM evidence](src/interview-service/docs/ms3-cloud-verification.md): real HTTP application-to-interview flow, PostgreSQL 17.6/pgvector 0.8.0 and unchanged application/state/report after service restart. Scripted reasoning; no Gemini quality claim. |
-| **Private cloud verification** | The authenticated Cloud Run application-to-interview lifecycle passed all nine checks. After both services were redeployed to new revisions, all five GET-only persistence checks passed. Scripted reasoning with real frozen RAG; private access and the existing public API were preserved. |
-| **The application schema** | [`docs/application-schema.md`](docs/application-schema.md) — 20 structured fields and six free-text questions, every name and option taken from the model's own columns and the GALI data dictionary. |
-| **Experiment tracking** | `train.py` logs to Weights & Biases, and now **saves the model** — it previously wrote only `metrics.json`, so there was no artifact to serve. |
-| **Six training variants** | An ablation, each adding one decision to the last. [`docs/model-findings.md`](docs/model-findings.md) says what each decision cost. |
-| **Vertex AI training** | `src/model-training/submit_vertex.py` — the same container, run on Google's machines instead of a laptop. |
-| **A Vertex AI pipeline** | `src/ml-workflow/pipeline.py` — process → train → evaluate, with a deployment gate on test AUC. |
-| **Deployed on Cloud Run** | The API is public at https://api-service-117015234674.us-east1.run.app, with applications stored in Cloud SQL so they survive a restart. One script deploys and redeploys it: `scripts/deploy-api.sh`. See [How the service is deployed](#how-the-service-is-deployed). |
-| **Structured logging** | One line per request to stdout, which Cloud Run collects into Cloud Logging with no client library. |
-| **Lockfiles** | `uv.lock` for all six services. `.gitignore` had been silently ignoring them. |
-| **Removed** | `src/mcp-service/`, `src/model-deploy/` and `src/deployment/` — all three held only a template README. Deployment lives in `scripts/deploy-api.sh`, and the model is baked into the API image, so none of them had a job. |
+| **A front end** | `src/frontend-app/` — one nginx container, two separate experiences. A founder applies and answers interview questions; a reviewer reads the ranked queue, invites, reads the interview and decides. No shared navigation: nothing on a founder's page links to a reviewer's. Plain HTML, CSS and JavaScript — no bundler, no `node_modules`, nothing to build before it runs. |
+| **The design document** | [`docs/application-design.md`](docs/application-design.md) — the screens and flows with real screenshots, the solution and technical architectures, the data flow, one interview end to end as a sequence, the API contract and the code layout. Four hand-drawn SVG diagrams in [`docs/diagrams/`](docs/diagrams). |
+| **One origin, one backend** | nginx serves the pages and proxies `/api/`, so the browser talks to a single address and there is no CORS configuration anywhere. Nothing reaches the interview service directly — the API service forwards to it server-side, with a Google-signed IAM token when deployed. |
+| **The interview a reviewer can audit** | `GET /interviews/{id}/reviewer` returns the interpretations, concerns and information gaps, each one linked back to the exact words the founder said. A judgement can always be traced to its source. |
+| **Continuous integration** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — ruff, a build of every Python component, and pytest with coverage on every push and pull request. The job fails under 50%. |
+| **System tests** | [`.github/workflows/interviewer.yml`](.github/workflows/interviewer.yml) — Playwright against a real process *and* against the built container, plus saved state surviving a restart, so a packaging mistake cannot pass. |
+| **Tests for the label** | `src/data-processor/tests/` — 15 tests on `build_label`, including the regression a reviewer asked for by name: revenue is measured in dollars gained, not multiples. |
+| **Test documentation** | [`docs/testing.md`](docs/testing.md) — which tools, what each workflow does, how to run everything by hand, and the measured numbers. |
 
-**Yicheng’s MS3 backend/RAG scope — steps 11b and 16 — is implemented and verified.**
-The integration source is published on `yicheng/ms3-integration` in
-[PR15](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/15).
-The private cloud test used scripted interview reasoning with real RAG. A separate
-two-answer direct Gemini engine walkthrough also completed, with retained judgment
-warnings; it was not Gemini running through Cloud Run. See the
-[current cloud and live verification record](src/interview-service/docs/ms3-cloud-verification.md).
+Current coverage: `api-service` 93 tests at 93%, `interview-service` 850 at 92%,
+`data-processor` 14 at 60%. `data-collector` has none yet.
 
-Team review and merge into `milestone3`, confirmation that the intended staff
-caller can invoke the private API, the presentation and course submission remain
-separate handoff work. This scoped completion does not declare the whole team’s
-milestone complete or establish general interview/retrieval judgment quality.
+**Not yet deployed: the front end.** It runs locally against the deployed API, which is what the
+screenshots in the design document show, and it works end to end. Deploying it is a deployment
+step rather than an application change — the same image, with `API_UPSTREAM` pointed at the API's
+URL at start-up. That is Milestone 5, along with Kubernetes.
+
+### Earlier milestones, briefly
+
+Milestone 3 built the API and the interview service, trained on Vertex AI, added a Vertex
+pipeline with a deployment gate on test AUC, and deployed the API to Cloud Run backed by Cloud
+SQL. The verification records are kept where they were written:
+[interview integration](src/interview-service/docs/ms3-interview-integration.md),
+[RAG evaluation](src/interview-service/docs/ms3-rag-evaluation.md) and
+[cloud verification](src/interview-service/docs/ms3-cloud-verification.md).
+Milestone 2 built the three pipeline containers and the application schema
+([`docs/application-schema.md`](docs/application-schema.md) — 20 structured fields and six
+free-text questions, every name taken from the model's own columns and the GALI data dictionary).
 
 **Five findings worth reading before anything else**, all in
 [`docs/model-findings.md`](docs/model-findings.md):
@@ -115,21 +116,24 @@ The application image build also needs a trusted trained `form` model in its bui
 docker compose up --build
 ```
 
-That runs everything. Three batch stages in order, then two long-running services:
+That runs everything. Three batch stages in order, then three long-running services:
 
 | | what it does | where it ends up |
 |---|---|---|
 | `data-collector` | fetches the GALI release from the bucket | `data/raw/` |
 | `data-processor` | labels it, selects features, splits by year | `data/processed/` |
 | `model-training` | trains the ranker, writes the model and its metrics | `data/models/` |
-| `api-service` | serves the model — **http://localhost:9000** | |
-| `interview-service` + `db` | the interview half and its Postgres | |
+| `interview-service` + `db` | the interview half and its Postgres | **http://localhost:8000** |
+| `api-service` | scores applications, serves the queue, fronts the interview | **http://localhost:9000** |
+| `frontend-app` | the only thing a person opens | **http://localhost:3000** |
 
-Check it is up:
+Open **http://localhost:3000** and you are on the founder's application form. The reviewer's
+queue is at `/review`. Check the services directly:
 
 ```bash
-curl localhost:9000/health
-open http://localhost:9000/docs          # interactive API documentation
+curl localhost:3000/healthz             # the front end
+curl localhost:9000/health              # the application API
+open http://localhost:9000/docs         # interactive API documentation
 ```
 
 `./data` is gitignored. Nothing the pipeline writes is ever committed.
@@ -394,6 +398,11 @@ docs/
   user-flows.md                 the two stakeholder flows, and the endpoints they imply
   application-schema.md         what an application is: every field, type and option
   model-findings.md             what the six training variants found
+  application-design.md         Milestone 4: screens, architecture, data flow, sequence, contract
+  diagrams/                     the four architecture diagrams, hand-authored SVG
+  screens/                      screenshots of the four screens
+  testing.md                    the tools, the two workflows, and how to run the tests by hand
+  ms4-interviewer.md            running and inspecting the interview component on its own
   ms3-plan.md                   the 23 steps of Milestone 3, and who owns each
   pipeline.md                   how the pipeline runs, and how each environment proves identity
   environment-setup.md          how the environment was built
@@ -405,7 +414,7 @@ src/
   ml-workflow/                  the Vertex AI pipeline
   api-service/                  the application and ranking API
   interview-service/            the interview half: RAG corpus, question selection, grading
-  frontend-app/                 mockups now; the React app is Milestone 4
+  frontend-app/                 the app itself: nginx, static files, no build step
 scripts/
   deploy-api.sh                 deploy and redeploy the API on Cloud Run
   push-images.sh                build and push the pipeline images
@@ -417,27 +426,27 @@ Every component has its own `README.md`, and every component that runs Python ha
 
 | component | Dockerfile | tests |
 |---|---|---|
-| `api-service` | ✅ | ✅ 84 pass, 2 skip |
-| `interview-service` | ✅ | ✅ 796 pass, 4 skip |
+| `api-service` | ✅ | ✅ 93 pass, 93% |
+| `interview-service` | ✅ | ✅ 850 pass, 4 skip, 92% |
+| `data-processor` | ✅ | ✅ 14 pass, 1 xfail, 60% |
+| `frontend-app` | ✅ | ✅ Playwright, via the interview component's browser suite |
 | `data-collector` | ✅ | — (an empty `tests/` placeholder) |
-| `data-processor` | ✅ | — |
 | `model-training` | ✅ | — |
 | `ml-workflow` | — ships no image of its own | — |
-| `frontend-app` | — mock-ups only, built in MS4 | — |
 
 `ml-workflow` has no `Dockerfile` because it is a pipeline *definition*: it runs the
 `data-processor` and `model-training` images, so giving it a third image would only add something
-to keep in sync. `frontend-app` holds the mock-ups the Milestone 4 app is built to.
+to keep in sync.
 
 Continuous integration (`.github/workflows/ci.yml`) lints with ruff, builds every Python component
 and runs the tests with coverage on every push and pull request, failing under 50%. Which tools we
 use and how to run the tests by hand: [`docs/testing.md`](docs/testing.md).
 
-Tests cover the two long-running services: the API — which is the Milestone 3 testing requirement —
-and the interview service. The batch steps are checked by their output instead: the pipeline's
-`evaluate` step is a gate, so a model that misses the AUC threshold is never deployed. `build_label`
-in `data-processor` is the gap worth closing next, because the label definition is the one piece of
-this system a silent change would not show up anywhere else.
+Tests cover the three long-running services and the label. `build_label` was the gap worth closing,
+because the label definition is the one piece of this system a silent change would not show up
+anywhere else — it now has 15 tests, including the regression for revenue being counted in dollars
+gained rather than as a multiple. The two remaining batch steps are checked by their output: the
+pipeline's `evaluate` step is a gate, so a model that misses the AUC threshold is never deployed.
 
 ## Configuration and secrets
 
