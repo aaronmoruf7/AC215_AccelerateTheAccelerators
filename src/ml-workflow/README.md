@@ -30,8 +30,23 @@ pipeline, so it needs credentials. `--allow-floating-tags` skips that and works 
 loudly, because a pipeline compiled that way is not pinned to a known build.
 
 Compiling and submitting are separate on purpose: `pipeline.yaml` is a description, and nothing runs
-until it is submitted. The compiled file is committed, so the graded repo holds the exact pipeline
-that ran.
+until it is submitted.
+
+**The committed `pipeline.yaml` names its images by tag, and a submitted run does not.** It is
+compiled with `--allow-floating-tags`, because resolving a digest needs Artifact Registry access
+and this file has to be readable by anyone who clones the repo. So it shows the *shape* of the
+pipeline — three steps, how they hand artifacts to each other, where the gate sits — and not the
+exact build any particular run used.
+
+A real submission resolves the digests first and prints what it pinned:
+
+```
+pinned us-east1-docker.pkg.dev/ac215-aaron/accelerator/data-processor:latest
+    -> us-east1-docker.pkg.dev/ac215-aaron/accelerator/data-processor@sha256:…
+```
+
+That line, and the YAML Vertex receives, are what say which code ran. Do not read the committed
+file as a record of a run.
 
 **Recompile and commit `pipeline.yaml` whenever you change `pipeline.py`.** `evaluate` is a Python
 component, so its source — docstring included — is embedded in the compiled YAML. Editing the
