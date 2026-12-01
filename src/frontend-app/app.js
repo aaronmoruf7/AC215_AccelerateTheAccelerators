@@ -893,13 +893,6 @@ async function openInterviewPanel(applicationId) {
  * raw. Nothing is summarised away: the transcript is printed in full.
  */
 
-const COVERAGE_WORDS = {
-  addressed: ["Covered", "var(--green)"],
-  partial: ["Partly covered", "var(--accent)"],
-  unexplored: ["Not covered", "var(--muted)"],
-  not_applicable: ["Not applicable", "var(--muted)"],
-};
-
 const STOP_REASONS = {
   explicit_user_request: "the founder chose to stop",
   turn_limit: "the twelve-question limit was reached",
@@ -907,19 +900,6 @@ const STOP_REASONS = {
   sufficiently_characterized: "there was enough to go on",
   no_feasible_material_action: "there was nothing useful left to ask",
 };
-
-/** The first sentence, so a reviewer can scan. Falls back to a clause, then to
- *  a hard cut, so one unpunctuated paragraph cannot fill the page. */
-function openingLine(text, limit = 180) {
-  const trimmed = text.trim();
-  if (trimmed.length <= limit) return trimmed;
-  const stop = trimmed.slice(0, limit).search(/[.!?](\s|$)/);
-  if (stop > 40) return trimmed.slice(0, stop + 1);
-  const comma = trimmed.lastIndexOf(",", limit);
-  if (comma > 60) return trimmed.slice(0, comma) + "…";
-  const space = trimmed.lastIndexOf(" ", limit);
-  return trimmed.slice(0, space > 0 ? space : limit) + "…";
-}
 
 function renderReport(payload, transcript) {
   const report = payload.report || {};
