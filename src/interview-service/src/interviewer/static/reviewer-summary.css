@@ -1,0 +1,28 @@
+.reviewer-summary { margin-bottom: 22px; padding: 26px; }
+.reviewer-summary .section-heading { justify-content: space-between; align-items: flex-start; gap: 16px; }
+.reviewer-summary h2 { margin: 0 0 8px; }
+.reviewer-summary h3 { font-size: 20px; margin: 0 0 12px; }
+.reviewer-activity-counts { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 14px 0; margin: 12px 0; border-block: 1px solid var(--line, #d9ddd5); }
+.reviewer-fact { margin: 0; font-size: 13px; line-height: 1.55; }
+.reviewer-summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 28px; margin: 22px 0 30px; }
+.reviewer-summary-section { min-width: 0; }
+.reviewer-summary-list { margin: 0; padding-left: 20px; }
+.reviewer-summary-item { margin: 0 0 16px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.reviewer-summary-item p { margin: 0 0 5px; }
+.reviewer-disclosure { margin: 10px 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.reviewer-disclosure > summary { cursor: pointer; font-weight: 600; }
+.reviewer-evidence { border-left: 2px solid var(--line, #d9ddd5); padding-left: 13px; margin: 14px 0; }
+.reviewer-evidence blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reviewer-target-links { display: flex; flex-direction: column; align-items: start; gap: 5px; }
+.reviewer-target-links button { text-align: left; white-space: normal; }
+.reviewer-target-card { border-top: 1px solid var(--line, #d9ddd5); padding: 18px 0; overflow-wrap: anywhere; }
+.reviewer-target-card h4 { font-size: 16px; margin: 0 0 12px; line-height: 1.45; }
+.reviewer-target-activity { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.reviewer-target-axes { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin: 12px 0; }
+.reviewer-summary [aria-busy=true] { opacity: .8; }
+@media (max-width: 700px) {
+  .reviewer-summary { padding: 19px; }
+  .reviewer-summary .section-heading { flex-direction: column; }
+  .reviewer-summary-grid, .reviewer-target-axes { grid-template-columns: 1fr; gap: 16px; }
+  .reviewer-summary h3 { font-size: 18px; }
+}

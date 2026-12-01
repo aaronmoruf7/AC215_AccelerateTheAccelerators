@@ -40,15 +40,72 @@ def batch_obligations(pending: dict, index: int) -> list[dict]:
 
 
 def batch_scope(pending: dict, index: int) -> dict:
-    obligations = batch_obligations(pending, index)
+    complete = batch_obligations(pending, index)
+    obligations = requested_obligations(pending, index)
+    requested = {row["obligation_id"] for row in obligations}
     plan = pending["review_batches"]
     return {"version": VERSION, "batch_index": index, "batch_number": index + 1,
             "batch_count": len(plan["obligation_groups"]),
             "obligation_ids": [row["obligation_id"] for row in obligations],
             "obligation_count": len(obligations),
+            "batch_obligation_ids": [row["obligation_id"] for row in complete],
+            "batch_obligation_count": len(complete),
+            "retained_obligation_ids": [row["obligation_id"] for row in complete
+                                        if row["obligation_id"] not in requested],
             "total_obligation_count": len(pending["review_obligations"]),
             "proposal_digest": plan["proposal_digest"],
-            "instruction": "This is a partial review scope. Return exactly one check for every supplied review_obligation in this batch, and no checks for other obligations. Full proposed state and exact evidence remain context for contradictions. Your verdict concerns this batch only; the runner cannot accept the proposal until every batch and the final full-review gate pass. Do not assume another batch approves any assertion."}
+            "instruction": "This is a partial review scope. Return exactly one check for every supplied review_obligation, and no checks for other obligations. retained_obligation_ids identifies previously validated exact checks for this unchanged proposal; do not regenerate them. Full proposed state and exact evidence remain context for contradictions. Report any substantive objection even if it affects a retained assertion. Your verdict concerns this requested scope only; the runner cannot accept the proposal until every original batch and the final full-review gate pass. Do not assume another batch approves any assertion."}
+
+
+def retained_reviews(pending: dict, index: int) -> list[dict]:
+    """Project exact validated rows from raw attempts for this frozen batch.
+
+    The engine revalidates these rows before reuse. IDs are pointers to the raw
+    response, not independently editable copies of a review judgment.
+    """
+    full_ids = {row["obligation_id"] for row in batch_obligations(pending, index)}
+    plan = pending["review_batches"]
+    reviews, seen = [], set()
+    for attempt in plan["attempts"]:
+        retained = attempt.get("retained_check_ids", [])
+        if attempt["batch_index"] != index or not retained:
+            continue
+        value = EvidenceReview.model_validate(attempt["review"]).model_dump()
+        checks = value["checks"]
+        ids = [row["obligation_id"] for row in checks]
+        requested = set((attempt.get("scope") or {}).get("obligation_ids", []))
+        if (attempt.get("proposal_digest") != plan["proposal_digest"]
+                or attempt.get("status") != "rejected"
+                or value["verdict"] != "accept" or value["issues"]
+                or any(row["verdict"] != "pass" for row in checks)
+                or attempt.get("invalid_supports")
+                or any(row.get("kind") == "judgment" for row in attempt.get("validation_issues", []))
+                or len(ids) != len(set(ids)) or not set(ids) <= requested <= full_ids
+                or len(retained) != len(set(retained)) or not set(retained) <= set(ids)
+                or seen.intersection(retained)):
+            raise ValueError("Retained review checks do not match a valid frozen attempt")
+        seen.update(retained)
+        value["checks"] = [deepcopy(row) for row in checks if row["obligation_id"] in retained]
+        reviews.append(value)
+    return reviews
+
+
+def requested_obligations(pending: dict, index: int) -> list[dict]:
+    retained = {row["obligation_id"] for review in retained_reviews(pending, index)
+                for row in review["checks"]}
+    return [row for row in batch_obligations(pending, index) if row["obligation_id"] not in retained]
+
+
+def merge_batch_review(pending: dict, index: int, current: dict) -> dict:
+    """Merge exact retained checks with a fresh response; never deduplicate IDs.
+
+    Scope mistakes must reach the validator. Full raw auxiliary arrays remain
+    in the attempts and are checked before the schema-bounded merged projection.
+    """
+    previous = retained_reviews(pending, index)
+    if not previous:
+        return deepcopy(current)
+    return _combine([*previous, deepcopy(current)])
 
 
 def aggregate_reviews(pending: dict) -> dict:

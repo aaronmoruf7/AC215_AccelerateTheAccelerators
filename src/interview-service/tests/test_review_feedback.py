@@ -6,8 +6,97 @@ import pytest
 from pydantic import ValidationError
 from test_review_batching_integration import BatchReasoner, assert_quarantined, pending_review
 
+from interviewer.consequential_review import validate_review_checks
 from interviewer.models import InformationRequirement, InquiryTarget
-from interviewer.review_feedback import project_review_feedback, review_field_contract
+from interviewer.review_feedback import (
+    project_review_feedback,
+    review_field_contract,
+    review_obligation_contract,
+)
+
+
+def requirement_obligation(coverage):
+    return {
+        "obligation_id": "review:requirement-1", "record_id": "requirement-1",
+        "kind": "requirement", "before": {"coverage": "unexplored"},
+        "after": {"coverage": coverage,
+                  "linked_claim_ids": ["claim-current", "claim-history", "claim-absent"]},
+        "asserted_coverage": coverage, "requires_dependency_resolution": False,
+        "evidence": [{"claim_id": "claim-current", "active": True},
+                     {"claim_id": "claim-history", "active": False},
+                     {"claim_id": "claim-context", "active": True}],
+    }
+
+
+@pytest.mark.parametrize("coverage,sufficiency", [
+    ("captured", "sufficient"), ("unavailable", "unavailable"),
+])
+def test_requirement_guidance_matches_current_linked_citation_gate(coverage, sufficiency):
+    obligation = requirement_obligation(coverage)
+    before = deepcopy(obligation)
+    guidance = review_obligation_contract(obligation)
+    rules = guidance["if_verdict_pass"]
+    assert rules["evidence_sufficiency_required_value"] == sufficiency
+    assert rules["evidence_ids"]["allowed_current_linked_claim_ids"] == ["claim-current"]
+    assert rules["evidence_ids"]["must_be_nonempty"]
+    check = {"obligation_id": obligation["obligation_id"], "verdict": "pass",
+             "explanation": "Synthetic independent source judgment.",
+             "evidence_sufficiency": sufficiency, "evidence_ids": ["claim-current"]}
+    known = {"claim-current", "claim-history", "claim-context", "claim-absent"}
+    assert validate_review_checks([obligation], {"checks": [check]}, known) == []
+    for citations in ([], ["claim-history"], ["claim-context"], ["claim-absent"]):
+        errors = validate_review_checks([obligation], {"checks": [{**check, "evidence_ids": citations}]}, known)
+        assert any("current evidence linked" in error["issue"] for error in errors)
+    guidance["if_verdict_pass"]["evidence_ids"]["allowed_current_linked_claim_ids"].clear()
+    assert obligation == before
+
+
+def test_requirement_guidance_reports_empty_eligible_set_and_does_not_relabel_missing_evidence():
+    obligation = requirement_obligation("captured")
+    obligation["after"]["linked_claim_ids"] = ["claim-history"]
+    rules = review_obligation_contract(obligation)["if_verdict_pass"]
+    assert rules["evidence_ids"]["allowed_current_linked_claim_ids"] == []
+    assert rules["evidence_sufficiency_required_value"] == "sufficient"
+    objection = {"obligation_id": obligation["obligation_id"], "verdict": "revise",
+                 "explanation": "Historical evidence does not establish current capability.",
+                 "remaining_gap": "Keep current capability unresolved.",
+                 "evidence_sufficiency": "partial", "evidence_ids": ["claim-history"]}
+    errors = validate_review_checks([obligation], {"checks": [objection]}, {"claim-history"})
+    assert len(errors) == 1 and errors[0]["kind"] == "judgment"
+    assert errors[0]["required_change"] == objection["remaining_gap"]
+
+
+@pytest.mark.parametrize("coverage", ["unexplored", "partial", "not_applicable"])
+def test_other_requirement_coverage_does_not_invent_current_citation_gate(coverage):
+    rules = review_obligation_contract(requirement_obligation(coverage))["if_verdict_pass"]
+    assert "evidence_ids" not in rules
+    assert rules.get("evidence_sufficiency_required_value") == (
+        "not_applicable" if coverage == "not_applicable" else None
+    )
+
+
+@pytest.mark.parametrize("changed,dependent,historical,allowed", [
+    (False, True, False, ["retained_with_reason"]),
+    (False, False, False, ["retained_with_reason", "not_applicable"]),
+    (False, False, True, ["retained_with_reason", "not_applicable"]),
+    (True, False, False, ["corrected", "retained_with_reason", "not_applicable"]),
+])
+def test_correction_guidance_matches_gate_without_forcing_archival_retention(
+    changed, dependent, historical, allowed
+):
+    obligation = {"obligation_id": "review:claim-1", "record_id": "claim-1", "kind": "claim",
+                  "before": {"text": "Earlier assertion"},
+                  "after": {"text": "Corrected assertion" if changed else "Earlier assertion"},
+                  "requires_dependency_resolution": dependent,
+                  "historical_only": historical, "evidence": []}
+    guidance = review_obligation_contract(obligation)
+    assert guidance["if_verdict_pass"]["correction_resolution_allowed_values"] == allowed
+    assert ("historical_only" in guidance) == historical
+    for resolution in ("corrected", "retained_with_reason", "not_applicable"):
+        check = {"obligation_id": obligation["obligation_id"], "verdict": "pass",
+                 "explanation": "Synthetic preservation judgment.", "correction_resolution": resolution}
+        errors = validate_review_checks([obligation], {"checks": [check]}, set())
+        assert bool(errors) == (resolution not in allowed)
 
 
 def test_field_guidance_matches_real_schemas_and_keeps_unavailable_on_requirements_only():

@@ -78,6 +78,23 @@ resumes the incomplete batch. Zero or an absent batch setting retains the older
 single-review path. The per-cycle call budget is unchanged, so a budget stop
 preserves incomplete review and cannot accept an incompletely checked proposal.
 
+Runtime 1.1.6 adds per-obligation response guidance and same-proposal partial
+review repair. Current linked citation IDs are distinguished from broader
+context/history, and unchanged dependent assertions require explicit retention
+reasons. For a purely mechanical failure, the runner can retain exact passing
+checks from the saved raw response and request only unresolved checks. Each
+retained check is bound to the proposal digest, points to its original attempt,
+and is revalidated before reuse. Changed proposals start fresh reviews. Unknown
+or duplicate check IDs and invalid auxiliary citations disable new retention;
+any substantive objection immediately routes proposal repair. Completed repairs
+still pass the original full-batch and aggregate gates. No citation is silently
+removed and no verdict is rewritten to pass. Calls and repairs use the existing
+limits; interruption recovery reuses saved responses rather than repeating them.
+
+New prompts also distinguish current feature scope, actual customer requirements,
+omission rationale and future decision rules. These are model instructions and
+regression targets, not deterministic proof that a model understood the evidence.
+
 An optional `GEMINI_REVIEW_REASONING_EFFORT` override is pinned for review alone;
 generation and source-only assessment keep their configured effort. It is an
 explicit experiment, not an automatic timeout fallback. The recorded low-effort

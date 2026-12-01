@@ -6,10 +6,12 @@ RELEASE ?= data/releases/$(RELEASE_ID).json
 DEMO_OUT ?= evidence/local-stage-v2
 LABELS ?= config/rag_evaluation.yaml
 RAG_EVAL_OUT ?= evidence/ms3-rag-evaluation
+PNPM ?= pnpm
+MS4_PORT ?= 8002
 # Local development commands always use this checkout, even before editable install.
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 
-.PHONY: setup demo demo-semantic demo-pinned question-map api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo rag-evaluate corpus-checks contrast-demo local-stage
+.PHONY: setup demo demo-semantic demo-pinned question-map api test lint collect ingest evidence containers handoff freeze-release verify-release rag-demo rag-evaluate corpus-checks contrast-demo local-stage ms4 ms4-demo ms4-stop test-coverage browser-setup test-browser test-ui-state
 setup:
 	$(UV) sync --frozen
 demo:
@@ -24,6 +26,20 @@ question-map:
 	INTERVIEW_MODE=live INTERVIEWER_LLM_PROVIDER=google_vertex GEMINI_MODEL=$${GEMINI_MODEL:-gemini-3.5-flash} EMBEDDING_BACKEND=sentence_transformers SENTENCE_TRANSFORMERS_HOME=data/cache/embeddings HF_HOME=data/cache/huggingface $(UV) run --frozen --extra google --extra embeddings uvicorn interviewer.api:app --host 127.0.0.1 --port $(PORT)
 test:
 	$(UV) run --frozen pytest -q
+test-coverage:
+	$(UV) run --frozen pytest -q --cov=interviewer --cov-branch --cov-report=term --cov-report=xml --cov-report=html --cov-fail-under=50
+browser-setup:
+	cd tests/browser && $(PNPM) install --frozen-lockfile && $(PNPM) exec playwright install chromium
+test-browser:
+	cd tests/browser && $(PNPM) test
+test-ui-state:
+	node --test tests/session_state.test.cjs tests/reviewer_summary.test.cjs
+ms4-demo:
+	MS4_PORT=$(MS4_PORT) docker compose -f compose.ms4.yaml up --build --wait
+ms4:
+	MS4_PORT=$(if $(filter command line,$(origin PORT)),$(PORT),$(MS4_PORT)) docker compose -f compose.ms4.yaml up --build --wait
+ms4-stop:
+	docker compose -f compose.ms4.yaml down
 lint:
 	$(UV) run --frozen ruff check src tests scripts
 collect:

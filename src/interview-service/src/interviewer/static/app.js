@@ -4,7 +4,9 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const state = { profiles: [], session: null, sessionGeneration: 0, health: null, busy: false, view: 'interview', poll: null, pollRequest: null, pollError: '', transcriptSignature: '', pendingAnswer: null, draftQuestion: null, recoveredDrafts: [] };
+  const sessionRules = window.ApertureSessionState;
+  const reviewerSummary = window.ApertureReviewer.create({ container: $('reviewer-summary'), request: (path) => api(path) });
+  const state = { profiles: [], session: null, sessionGeneration: 0, health: null, busy: false, view: sessionRules.requestedView(window.location.search), poll: null, pollRequest: null, pollError: '', transcriptSignature: '', pendingAnswer: null, draftQuestion: null, recoveredDrafts: [] };
   const explanation = { cache: new Map(), request: 0, trigger: null, pageScroll: null, conversationScroll: 0 };
   const evaluationUi = { phase: 'pre_interview', request: 0, loading: false, error: '', cache: new Map(), pendingKey: null };
   const storage = {
@@ -429,7 +431,9 @@
     }
   }
   function switchView(view) {
-    state.view = view;
+    state.view = view = view === 'reviewer' ? 'reviewer' : 'interview';
+    history.replaceState({}, '', sessionRules.withView(window.location.href, state.view));
+    reviewerSummary.update(state.session, state.view === 'reviewer');
     $('interview-view').hidden = view !== 'interview'; $('reviewer-view').hidden = view !== 'reviewer';
     ['interview', 'reviewer'].forEach((name) => { const node = $(`${name}-tab`); node.classList.toggle('active', name === view); if (name === view) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current'); });
     if (view === 'reviewer') { renderReviewer(); loadEvaluations(); }
@@ -477,12 +481,11 @@
     const pending = state.pendingAnswer;
     const currentQuestion = session.pending_question?.question_id;
     if (pending) {
-      const acknowledged = Object.prototype.hasOwnProperty.call(session.processed_messages || {}, pending.client_message_id)
-        || asArray(session.transcript).some((turn) => turn.role === 'founder' && turn.client_message_id === pending.client_message_id);
+      const acknowledged = sessionRules.hasReceipt(session, pending);
       if (acknowledged) {
         // Receipt is durable before model processing finishes. Never resubmit
         // this text under a new ID when the next question arrives.
-        if ($('answer').value.trim() === pending.answer && (!state.draftQuestion || state.draftQuestion === pending.question)) clearAnswerDraft(sid);
+        if ($('answer').value === pending.answer && (!state.draftQuestion || state.draftQuestion === pending.question)) clearAnswerDraft(sid);
         else if ($('answer').value && (!state.draftQuestion || state.draftQuestion === pending.question)) recoverDraft(sid, pending.question, 'This unsent draft belonged to a question whose answer was already saved.');
         clearPendingAnswer(sid, pending);
       } else if (currentQuestion !== pending.question || session.status === 'finished') {
@@ -592,7 +595,13 @@
         const result = await api(path);
         if (stillCurrent() && (result.session || result).session_id === sid) {
           acceptSession(result); announceSession();
-          if (error.status === 409) showError('The session changed in another request or browser tab. The latest saved state is shown; any unsent draft has been kept.');
+          if (error.status === 409) {
+            if (action === '/answers' && state.pendingAnswer?.client_message_id === payload.client_message_id) {
+              state.pendingAnswer = sessionRules.rebaseAfterConflict(state.session, state.pendingAnswer);
+              storage.set(`pending:${sid}`, JSON.stringify(state.pendingAnswer));
+            }
+            showError('The session changed in another request or browser tab. The latest saved state is shown; any unsent draft has been kept.');
+          }
         }
       } catch { /* Keep the original request error visible. */ }
       return false;
@@ -1071,7 +1080,7 @@
     $('evaluation-workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function renderReviewer() {
-    const s = state.session; $('reviewer-empty').hidden = !!s; $('reviewer-content').hidden = !s; $('download-trace-button').disabled = !s;
+    const s = state.session; reviewerSummary.update(s, state.view === 'reviewer'); $('reviewer-empty').hidden = !!s; $('reviewer-content').hidden = !s; $('download-trace-button').disabled = !s;
     if (!s) return;
     const stats = clean($('reviewer-stats'));
     [[asArray(s.venture?.claims).length, 'Attributed claims'], [asArray(s.plan?.targets).length, 'Inquiry targets'], [asArray(s.lookups).length, 'Context lookups'], [s.revision ?? 0, 'State revision']].forEach(([number, label]) => { const item = el('div', 'stat-card'); item.append(el('strong', '', number), el('span', '', label)); stats.append(item); });
@@ -1079,14 +1088,25 @@
   }
 
   async function submitAnswer(skip = false) {
-    const answer = skip ? 'I cannot answer this question with the information available to me.' : $('answer').value.trim();
-    if (!answer || state.busy || !state.session?.pending_question) { $('answer').focus(); return; }
-    if (!state.pendingAnswer || state.pendingAnswer.answer !== answer || state.pendingAnswer.skip !== skip || state.pendingAnswer.question !== state.session.pending_question.question_id) {
-      state.pendingAnswer = { client_message_id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`, answer, skip, question: state.session.pending_question.question_id };
+    if (state.busy || !state.session) return;
+    const prepared = sessionRules.answerRequest({
+      session: state.session, draft: $('answer').value, draftQuestion: state.draftQuestion,
+      pending: state.pendingAnswer, skip,
+      newId: () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    });
+    if (prepared.error) {
+      if (prepared.error === 'different_question') {
+        recoverDraft(state.session.session_id, state.draftQuestion, 'This draft belongs to an earlier question and was not submitted.');
+        renderRecoveredDrafts(); showError('The question changed. Your earlier draft is saved separately; answer the current question when ready.');
+      } else if (prepared.error === 'already_saved') {
+        reconcileAnswerDraft(state.session, false); renderSession(); announce('That answer is already saved. Check the current question before continuing.');
+      } else if (prepared.error === 'blank') $('answer').focus();
+      return;
     }
-    const pending = state.pendingAnswer;
-    storage.set(`pending:${state.session.session_id}`, JSON.stringify(pending));
-    const ok = await mutate('/answers', { client_message_id: pending.client_message_id, answer, skip }, 'Reading your answer and choosing the next useful question…');
+    saveAnswerDraft();
+    state.pendingAnswer = prepared.submission;
+    storage.set(`pending:${state.session.session_id}`, JSON.stringify(prepared.submission));
+    const ok = await mutate('/answers', prepared.payload, 'Reading your answer and choosing the next useful question…');
     if (ok) {
       announceSession();
       if (state.session.status === 'active') $('answer').focus();
@@ -1141,8 +1161,8 @@
   $('setup-form').addEventListener('submit', async (event) => {
     event.preventDefault(); if (state.busy) return;
     if (!$('setup-form').reportValidity()) return;
-    const data = Object.fromEntries(new FormData($('setup-form'))); data.application = data.application.trim();
-    if (data.application.length < 30) { showError('Please share at least 30 characters about your venture.'); return; }
+    const data = Object.fromEntries(new FormData($('setup-form')));
+    if (data.application.trim().length < 30) { showError('Please share at least 30 characters about your venture.'); return; }
     // Starting a new setup also invalidates a slow initial restore request.
     state.sessionGeneration += 1;
     let generation = state.sessionGeneration; let sid = state.session?.session_id || null;
@@ -1195,6 +1215,7 @@
   setInterval(renderTimer, 1000);
 
   async function initialize() {
+    switchView(state.view);
     const results = await Promise.allSettled([api('/health'), api('/profiles')]);
     if (results[0].status === 'fulfilled') {
       const health = results[0].value; state.health = health;

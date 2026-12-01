@@ -1,5 +1,11 @@
 # Accelerator Interviewer
 
+**MS4:** [design and user flow](docs/ms4-design.md) ·
+[tests and CI](docs/ms4-testing.md) · [actual verification](docs/ms4-verification.md).
+`make ms4-demo` starts the standalone container at **http://localhost:8002**.
+The reviewer summary, exact evidence, graph and saved replay share the existing API.
+The default demo is scripted; live Vertex Gemini remains an explicit separate mode.
+
 [Contribution record](CONTRIBUTIONS.md) · [MS2 demo and integration checklist](docs/ms2-demo-checklist.md)
 
 For MS3, see the [application API connection and recovery contract](docs/ms3-interview-integration.md)
@@ -8,7 +14,7 @@ See also the [container, cloud and live follow-up evidence](docs/ms3-cloud-verif
 The application service calls this component over HTTP; reservation, preparation,
 answering and read-only reports have separate endpoints.
 
-The latest offline suites pass **88 API tests and 800 component tests**. An isolated
+The MS3 offline suites passed **88 API tests and 800 component tests**. An isolated
 VM run also passed the real HTTP lifecycle, PostgreSQL/pgvector storage and
 restart checks. Its 50 ranked RAG results matched the earlier SQLite development
 run. The private Cloud Run application/interview lifecycle and redeployment

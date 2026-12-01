@@ -66,6 +66,15 @@ class InterviewController:
         history = [] if complete else self.store.history(session_id)
         return read_evaluations(history, current)
 
+    def reviewer(self, session_id):
+        """Read the reviewer projection from one saved revision; no inference or writes."""
+        from .reviewer_view import build_reviewer_view
+
+        current = self.store.get(session_id)
+        if current is None:
+            raise KeyError("Session not found")
+        return build_reviewer_view(self.store.history(session_id), current)
+
     def get_report(self, session_id):
         """Read a completed report and evaluations at one saved revision; no inference."""
         current = self.store.get(session_id)

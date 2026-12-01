@@ -18,6 +18,7 @@ from interviewer.investigation import InvestigationEngine
 from interviewer.investigation_models import EvidenceReview
 from interviewer.models import CreateSession
 from interviewer.ports import ProviderError
+from interviewer.state import InvalidProposal
 
 
 class BatchReasoner(Reasoner):
@@ -231,9 +232,11 @@ def test_incomplete_batch_repair_reuses_valid_batches_and_keeps_raw_rejection(co
     assert ready["status"] == "ready", ready["error"]
     inputs = initial_inputs(provider)
     ids = [obligation_ids(row) for row in inputs]
-    assert ids[1] == ids[2], "Only the incomplete second batch needs review repair"
+    assert ids[2] == (ids[1][-1],), "Only the missing check needs review repair"
     assert ids.count(ids[0]) == 1
-    assert len(ids) == len(set(ids)) + 1
+    assert len(ids) == len(set(ids))
+    assert inputs[2]["review_scope"]["retained_obligation_ids"] == list(ids[1][:-1])
+    assert inputs[2]["review_scope"]["batch_obligation_ids"] == list(ids[1])
     assert provider.calls.count("initialize") == 1
     assert ready["model_calls"][2]["proposal_status"] == "rejected"
     assert ready["model_calls"][3]["proposal_status"] == "accepted"
@@ -244,6 +247,138 @@ def test_incomplete_batch_repair_reuses_valid_batches_and_keeps_raw_rejection(co
                for pending in snapshots
                for attempt in pending.get("review_batches", {}).get("attempts", []))
     assert ready["investigation"]["budget"]["calls"] == len(ready["model_calls"])
+
+
+def bad_first_check(number, review, proposal):
+    if number == 1:
+        review["checks"][0]["evidence_ids"] = ["invented-evidence-id"]
+
+
+def test_partial_repair_never_regenerates_or_rewrites_already_valid_checks(controller):
+    def regression_if_reasked(number, review, proposal):
+        bad_first_check(number, review, proposal)
+        if number == 2:
+            # A broad retry used to expose all checks to fresh model errors.
+            # Only the bad check may now be regenerated.
+            assert len(review["checks"]) == 1
+
+    c, provider, engine, state = pending_review(controller, BatchReasoner(regression_if_reasked))
+    engine.review(state)
+    original = deepcopy(provider.review_outputs[0])
+    engine.validate_review(state)
+    pending = state["investigation"]["pending"]
+    first = pending["review_batches"]["attempts"][0]
+    kept = [row["obligation_id"] for row in original["checks"][1:]]
+    assert first["retained_check_ids"] == kept
+    assert first["review"] == original
+    assert first["proposal_digest"] == pending["review_batches"]["proposal_digest"]
+    engine.review(state)
+    engine.validate_review(state)
+    merged = pending["review_batches"]["results"][0]["review"]
+    assert [row for row in merged["checks"] if row["obligation_id"] in kept] == original["checks"][1:]
+    assert first["review"] == original
+    assert state["investigation"]["review_repairs"] == 1
+    assert state["investigation"]["budget"]["calls"] == 3
+    assert_quarantined(state)
+
+
+@pytest.mark.parametrize("checkpoint_response", [False, True])
+def test_partial_repair_resumes_from_saved_checks_without_repeating_paid_results(controller, checkpoint_response):
+    c, provider, engine, state = pending_review(controller, BatchReasoner(bad_first_check))
+    engine.review(state)
+    engine.validate_review(state)
+    original = deepcopy(provider.review_outputs[0])
+    expected = [original["checks"][0]["obligation_id"]]
+    if checkpoint_response:
+        engine.review(state)
+    saved = c.get(state["session_id"])
+    before = deepcopy(c.store.history(state["session_id"]))
+    resumed = BatchReasoner()
+    c.provider_factory = lambda *args: resumed
+    ready = c.retry(saved["session_id"], saved["revision"])
+    assert ready["status"] == "ready", ready["error"]
+    if checkpoint_response:
+        assert list(obligation_ids(initial_inputs(resumed)[0])) != expected
+    else:
+        assert list(obligation_ids(initial_inputs(resumed)[0])) == expected
+        assert initial_inputs(resumed)[0]["review_scope"]["retained_obligation_ids"] == [
+            row["obligation_id"] for row in original["checks"][1:]]
+    assert ready["investigation"]["budget"]["calls"] == len(ready["model_calls"])
+    assert_history_prefix(c, state["session_id"], before)
+    complete = next(event["data"] for event in ready["investigation"]["events"]
+                    if event["kind"] == "review" and event["data"].get("review_batches", {}).get("complete")
+                    and event["data"]["proposal_kind"] == "initialize")
+    lookup = {row["obligation_id"]: row for row in complete["checks"]}
+    assert all(lookup[row["obligation_id"]] == row for row in original["checks"][1:])
+
+
+@pytest.mark.parametrize("corrupt", ["proposal", "retained_evidence", "retained_verdict", "digest"])
+def test_partial_repair_rejects_changed_proposal_or_corrupt_retained_rows_before_call(controller, corrupt):
+    _, provider, engine, state = pending_review(controller, BatchReasoner(bad_first_check))
+    engine.review(state)
+    engine.validate_review(state)
+    pending = state["investigation"]["pending"]
+    attempt = pending["review_batches"]["attempts"][0]
+    if corrupt == "proposal":
+        pending["preview"]["unexpected_change"] = True
+    elif corrupt == "retained_evidence":
+        attempt["review"]["checks"][1]["evidence_ids"] = ["invented-new-citation"]
+    elif corrupt == "retained_verdict":
+        attempt["review"]["checks"][1]["verdict"] = "uncertain"
+    else:
+        attempt["proposal_digest"] = "different-proposal"
+    calls = deepcopy(provider.calls)
+    with pytest.raises(InvalidProposal, match="inconsistent"):
+        engine.review(state)
+    assert provider.calls == calls
+    assert_quarantined(state)
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "foreign", "support"])
+def test_ambiguous_scope_or_bad_supports_do_not_retain_new_checks(controller, fault):
+    def invalid(number, review, proposal):
+        if number != 1:
+            return
+        if fault == "duplicate":
+            review["checks"].append(deepcopy(review["checks"][0]))
+        elif fault == "foreign":
+            review["checks"][0]["obligation_id"] = "review:foreign"
+        else:
+            review["supports"] = [{"record_id": "invented-record", "evidence_ids": [],
+                                   "explanation": "Bad auxiliary reference must remain blocking."}]
+
+    _, provider, engine, state = pending_review(controller, BatchReasoner(invalid))
+    engine.review(state)
+    engine.validate_review(state)
+    assert not state["investigation"]["pending"]["review_batches"]["attempts"][0].get("retained_check_ids")
+    engine.review(state)
+    assert obligation_ids(provider.review_inputs[1]) == obligation_ids(provider.review_inputs[0])
+    assert provider.review_inputs[1]["review_scope"]["retained_obligation_ids"] == []
+
+
+@pytest.mark.parametrize("foreign", [False, True])
+def test_substantive_objection_during_partial_repair_aborts_even_with_bad_scope(controller, foreign):
+    def objection(number, review, proposal):
+        bad_first_check(number, review, proposal)
+        if number == 2:
+            review["checks"][0].update(verdict="uncertain", explanation="New substantive contradiction.",
+                                       remaining_gap="Revise the proposed causal claim.")
+            if foreign:
+                review["checks"][0]["obligation_id"] = "review:foreign"
+
+    _, provider, engine, state = pending_review(controller, BatchReasoner(objection), repairs=2)
+    engine.review(state)
+    engine.validate_review(state)
+    engine.review(state)
+    engine.validate_review(state)
+    assert state["recovery_stage"] == "investigate_repair"
+    pending = state["investigation"]["pending"]
+    assert pending["review_batches"]["aborted"]
+    assert pending["review"]["verdict"] == "revise"
+    assert any(row["issue"] == "New substantive contradiction." for row in pending["review"]["issues"])
+    assert pending["review_batches"]["attempts"][-1]["review"] == provider.review_outputs[-1]
+    assert state["investigation"]["review_repairs"] == 1
+    assert_quarantined(state)
 
 
 def test_explicit_revise_with_missing_checks_repairs_proposal_without_opinion_retry(controller):

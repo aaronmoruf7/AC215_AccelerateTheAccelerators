@@ -23,6 +23,9 @@ from .review_batching import (
     batch_obligations,
     batch_scope,
     create_review_batches,
+    merge_batch_review,
+    requested_obligations,
+    retained_reviews,
 )
 from .state import InvalidProposal, apply_bundle, new_id, validate_candidate
 from .structural_diagnostics import StructuralPreflightError, diagnose_graph_structure
@@ -325,7 +328,8 @@ class InvestigationEngine:
                 if "review_batches" not in pending:
                     pending["review_batches"] = create_review_batches(pending, size)
                 plan = pending["review_batches"]
-                review_input["review_obligations"] = batch_obligations(pending, plan["active_index"])
+                self._validate_retained_checks(s, pending, plan["active_index"])
+                review_input["review_obligations"] = requested_obligations(pending, plan["active_index"])
                 review_input["review_scope"] = batch_scope(pending, plan["active_index"])
             except (KeyError, ValueError) as exc:
                 raise InvalidProposal("Saved review batch plan is inconsistent; no model request was made") from exc
@@ -335,6 +339,8 @@ class InvestigationEngine:
         if batched:
             plan["attempts"].append({"batch_index": plan["active_index"], "review": deepcopy(value),
                                      "call_index": pending["review_call_index"],
+                                     "proposal_digest": plan["proposal_digest"],
+                                     "scope": deepcopy(review_input["review_scope"]),
                                      "status": "awaiting_validation", "validation_issues": []})
         self.save(s, "investigate_review_validate")
 
@@ -367,32 +373,85 @@ class InvestigationEngine:
             check_errors.extend(compare_requirement_assessment(obligations, pending["requirement_assessment"]))
         return bad, check_errors
 
+    def _validate_retained_checks(self, s, pending, index):
+        """Re-run existing gates on every exact retained fragment before reuse."""
+        registry = {row["obligation_id"]: row for row in batch_obligations(pending, index)}
+        for value in retained_reviews(pending, index):
+            obligations = [registry[row["obligation_id"]] for row in value["checks"]]
+            bad, errors = self._review_findings(s, pending, value, obligations)
+            if bad or errors:
+                raise ValueError("Retained review checks no longer pass their original gates")
+
+    def _retain_valid_batch_checks(self, s, pending, attempt, obligations, bad):
+        """Remember only exact independently valid checks from a contract retry.
+
+        Scope ambiguity, auxiliary citation defects or any substantive objection
+        disable new retention. They never get normalized into a passing review.
+        """
+        value = attempt["review"]
+        checks = value.get("checks", [])
+        ids = [row["obligation_id"] for row in checks]
+        expected = {row["obligation_id"] for row in obligations}
+        if (bad or value["verdict"] != "accept" or value.get("issues")
+                or any(row["verdict"] != "pass" for row in checks)
+                or len(ids) != len(set(ids)) or not set(ids) <= expected):
+            return
+        registry = {row["obligation_id"]: row for row in obligations}
+        retained = []
+        for check in checks:
+            one = {**value, "checks": [check]}
+            invalid, errors = self._review_findings(s, pending, one, [registry[check["obligation_id"]]])
+            if not invalid and not errors:
+                retained.append(check["obligation_id"])
+        attempt["retained_check_ids"] = retained
+
     def _validate_review_batch(self, s):
         """Return True when another batch/repair checkpoint owns the next step."""
         inv, pending = s["investigation"], s["investigation"]["pending"]
         plan = pending["review_batches"]
         try:
             obligations = batch_obligations(pending, plan["active_index"])
+            requested = requested_obligations(pending, plan["active_index"])
+            scope = batch_scope(pending, plan["active_index"])
+            self._validate_retained_checks(s, pending, plan["active_index"])
             attempt = plan["attempts"][-1]
             if (attempt["batch_index"] != plan["active_index"]
                     or attempt["call_index"] != pending["review_call_index"]
                     or attempt["review"] != pending["review"]
                     or attempt["status"] != "awaiting_validation"
+                    or attempt.get("proposal_digest", plan["proposal_digest"]) != plan["proposal_digest"]
+                    or ("scope" in attempt and attempt["scope"] != scope)
                     or len(plan["results"]) != plan["active_index"]):
                 raise ValueError("Inconsistent saved batch response")
+            value = merge_batch_review(pending, plan["active_index"], attempt["review"])
         except (KeyError, IndexError, ValueError) as exc:
             raise InvalidProposal("Saved review batch response is inconsistent; accepted state preserved") from exc
-        value = deepcopy(attempt["review"])
+        # Check all raw supports before merge caps auxiliary arrays. Never hide
+        # an invalid citation merely because an older fragment filled the cap.
+        raw_bad, _ = self._review_findings(s, pending, attempt["review"], requested)
         bad, errors = self._review_findings(s, pending, value, obligations)
+        bad = [*raw_bad, *[row for row in bad if row not in raw_bad]]
         contracts = [x for x in errors if x.get("kind", "contract") == "contract"]
         judgments = [x for x in errors if x.get("kind") == "judgment"]
+        # Even an out-of-scope failed check carries a substantive objection;
+        # do not solicit a more favorable opinion as a mere scope repair.
+        for check in attempt["review"].get("checks", []):
+            if check["verdict"] != "pass" and not any(
+                    row["issue"] == check["explanation"] for row in judgments):
+                judgments.append({"kind": "judgment", "record_id": None,
+                                  "issue": check["explanation"],
+                                  "required_change": check["remaining_gap"] or
+                                  "Resolve this reviewer concern before accepting the proposal."})
+        errors.extend(row for row in judgments if row not in errors)
         attempt["validation_issues"] = deepcopy(errors)
         attempt["invalid_supports"] = deepcopy(bad)
-        if bad or contracts:
+        if bad or contracts or judgments or value["verdict"] == "revise":
             attempt["status"] = "rejected"
             s["model_calls"][attempt["call_index"]]["proposal_status"] = "rejected"
+            if not judgments and value["verdict"] != "revise":
+                self._retain_valid_batch_checks(s, pending, attempt, requested, raw_bad)
             self.event(s, "review_batch", {"proposal_kind": pending["kind"],
-                                          "scope": batch_scope(pending, plan["active_index"]),
+                                          "scope": deepcopy(attempt.get("scope", scope)),
                                           **deepcopy(attempt)})
             if judgments or value["verdict"] == "revise":
                 # Preserve a substantive objection even when the response is
@@ -419,9 +478,10 @@ class InvestigationEngine:
         attempt["status"] = "validated"
         s["model_calls"][attempt["call_index"]]["proposal_status"] = "accepted"
         plan["results"].append({"batch_index": plan["active_index"], "review": value,
-                                "call_index": attempt["call_index"]})
+                                "call_index": attempt["call_index"],
+                                "retained_obligation_ids": scope["retained_obligation_ids"]})
         self.event(s, "review_batch", {"proposal_kind": pending["kind"],
-                                      "scope": batch_scope(pending, plan["active_index"]), **deepcopy(attempt)})
+                                      "scope": deepcopy(attempt.get("scope", scope)), **deepcopy(attempt)})
         plan["active_index"] += 1
         inv["review_feedback"] = None
         if plan["active_index"] < len(plan["obligation_groups"]):
