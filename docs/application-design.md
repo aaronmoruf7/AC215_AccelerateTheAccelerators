@@ -447,7 +447,7 @@ API loads a model file and does not know how it was made.
 | `frontend-app` | — (1,000 lines of JS) | 1 | 11 tests | yes | yes |
 | `model-training` | 2 | 0 | — | yes | yes |
 | `data-collector` | 1 | 0 | — | yes | yes |
-| `ml-workflow` | 1 | 0 | — | no — it submits a job rather than running one | yes |
+| `ml-workflow` | 1 | 2 | 73% | no — it submits a job rather than running one | yes |
 
 **Every component has a README.** Combined coverage across the tested components is **91.2%**
 (7,645 of 8,380 statements), against Milestone 4's requirement of 50%. CI fails any component that
