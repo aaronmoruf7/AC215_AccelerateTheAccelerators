@@ -18,6 +18,14 @@
 #      pulled in from src/interview-service/compose.yaml rather than copied here,
 #      so that component stays the owner of its own configuration.
 #
+#   4. The front end — the only thing a person opens. It serves the pages and
+#      proxies both APIs, so the browser talks to one origin and neither
+#      backend needs CORS.
+#
+#        http://localhost:3000   the app         (founder: /apply, reviewer: /review)
+#        http://localhost:9000   the application API
+#        http://localhost:8000   the interview service
+#
 # ./data is in .gitignore. Nothing the pipeline writes is ever committed.
 
 name: accelerate-the-accelerators
@@ -101,3 +109,19 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_healthy
+
+  # --- the front end ------------------------------------------------------
+  # Static files behind nginx: no build step, no node_modules, no bundler.
+  # It also proxies /api/ and /interview-api/ to the two services, which is
+  # why the browser never makes a cross-origin request.
+  frontend-app:
+    build: ./src/frontend-app
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      API_UPSTREAM: http://api-service:8080
+      INTERVIEW_UPSTREAM: http://app:8000
+    depends_on:
+      api-service:
+        condition: service_started

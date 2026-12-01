@@ -9,3 +9,9 @@ dependencies = [
     "pyarrow>=16.0",
     "google-cloud-storage>=2.18",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=7.1.0",
+]
