@@ -116,7 +116,22 @@ The application image build also needs a trusted trained `form` model in its bui
 docker compose up --build
 ```
 
-That runs everything. Three batch stages in order, then three long-running services:
+That runs everything.
+
+**For a demo, or on a machine with no Google Cloud access, use this instead:**
+
+```bash
+./scripts/demo-up.sh                               # start the three services, no GCP
+python scripts/seed-demo-applications.py           # eight synthetic applications, so the
+                                                   # queue has an ordering worth reading
+```
+
+`docker compose up --build` begins with `data-collector`, which asks the bucket how large the GALI
+file is before deciding whether to download it — so it needs credentials even when the file is
+already in `./data`. `demo-up.sh` skips the three pipeline stages and starts only the long-running
+services against the data and model already on disk. It waits until the API answers *through the
+front end's proxy*, which is the path a browser takes, and prints the three addresses.
+`./scripts/demo-up.sh down` stops it; `reset` also wipes the database. Three batch stages in order, then three long-running services:
 
 | | what it does | where it ends up |
 |---|---|---|

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Submit a spread of synthetic applications, so the reviewer queue shows a ranking.
 
-    python scripts/seed-demo-applications.py                     # against the deployed API
-    python scripts/seed-demo-applications.py --api http://localhost:9000
+    python scripts/seed-demo-applications.py                     # against the local stack
+    python scripts/seed-demo-applications.py --api https://...   # against a deployed API
     python scripts/seed-demo-applications.py --dry-run           # print, submit nothing
 
 Why this exists. `GET /applications` is the reviewer's queue -- the product's main
@@ -27,7 +27,10 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_API = "https://api-service-117015234674.us-east1.run.app"
+# Local by default. It used to be the deployed URL, which is now returning 500
+# with billing off -- and defaulting to a public address meant a careless run
+# wrote synthetic rows into the real queue.
+DEFAULT_API = "http://localhost:9000"
 
 # One shape for all eight, so a reader can diff them. Only the interesting fields
 # vary; the accelerator-benefit ranking is held constant because it is one survey
