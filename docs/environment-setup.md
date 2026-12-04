@@ -16,8 +16,12 @@ docker run --rm python:3.12-slim python -c "import sys; print(sys.version)"
 ## Google Cloud
 
 **Project:** `ac215-aaron` (project number 117015234674)
-**Billing:** Google Cloud Education credits, account `01722D-4477F6-BEB884`
-**Budget alert:** $50, notifying at 50% / 80% / 100%, scoped to this project
+**Billing:** account `0128FB-D21AB4-6A4821`, a Google Cloud free trial ($300, expires 3 March 2027).
+Until 2 December 2026 this was the course's education credit, account `01722D-4477F6-BEB884`, which
+ran out and closed.
+**Budget alert:** $100/month, notifying at 25% / 50% / 90% / 100%. It measures **gross** spend —
+promotional credits are deliberately excluded from the scope, because a budget that subtracts the
+credit reads $0 until the credit is gone and so never warns you.
 
 ### Install and authenticate
 
