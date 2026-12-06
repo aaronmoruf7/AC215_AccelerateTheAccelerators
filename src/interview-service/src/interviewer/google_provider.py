@@ -8,6 +8,7 @@ thoughts are requested, persisted, or used as interview explanations.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from collections.abc import Mapping
@@ -223,11 +224,40 @@ class GoogleVertexProvider:
 
     @staticmethod
     def _new_client(runtime: dict):
-        if not runtime.get("google_project_id"):
+        """Build a Gemini client against Vertex AI, or the Developer API.
+
+        Two endpoints serve the same models and this port does not care which,
+        so the choice is made by what credentials exist:
+
+        * GEMINI_API_KEY set -> the Gemini Developer API (generativelanguage),
+          which has a free tier and does not require a paid Cloud billing
+          account.
+        * otherwise -> Vertex AI with Application Default Credentials, which is
+          the right answer on GCP and needs no key at all.
+
+        The key path exists because Vertex refuses this project outright:
+
+            403 PERMISSION_DENIED: Access requires an eligible paid billing
+            account in a supported region
+
+        The project runs on a $300 free trial, which Google does not count as
+        eligible, and gemini-3.5-flash on `global` is the only model/location
+        pair the project can see at all. Authentication was never the problem --
+        the request reached Gemini and ran. So on a trial account the Developer
+        API is the only way to run live, and demo mode is the only alternative.
+        """
+        # Credentials are checked before the import, deliberately. A missing
+        # project is a configuration mistake the person can fix; a missing SDK
+        # is an install problem. Reporting the import error first hides the
+        # real one, and a test pins this order.
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key and not runtime.get("google_project_id"):
             raise ProviderError(
-                "Google live mode requires GOOGLE_CLOUD_PROJECT when configuration is loaded. "
-                "Start a new session after setting it. No alternative provider was substituted."
+                "Google live mode requires GOOGLE_CLOUD_PROJECT when configuration is loaded, "
+                "or GEMINI_API_KEY to use the Developer API instead. "
+                "Start a new session after setting one. No alternative provider was substituted."
             )
+
         try:
             from google import genai
         except ImportError as exc:
@@ -235,17 +265,25 @@ class GoogleVertexProvider:
                 "Google live mode requires the optional google dependency extra: "
                 "uv sync --extra google. No live request was made."
             ) from exc
+
+        http_options = {
+            "timeout": int(runtime.get("timeout_seconds", 90) * 1000),
+            "retry_options": {"attempts": runtime.get("max_retries", 1) + 1},
+        }
+
+        if api_key:
+            # No api_version pin here: the Developer API serves v1beta and the
+            # v1 pin Vertex needs makes it reject the request.
+            return genai.Client(api_key=api_key, http_options=http_options)
+
         # Project/location come from the session runtime, not changing environment
         # defaults. ADC can use a local login or an attached GCP service account.
+        http_options["api_version"] = runtime.get("google_api_version", "v1")
         return genai.Client(
             vertexai=True,
             project=runtime["google_project_id"],
             location=runtime.get("google_location", "global"),
-            http_options={
-                "api_version": runtime.get("google_api_version", "v1"),
-                "timeout": int(runtime.get("timeout_seconds", 90) * 1000),
-                "retry_options": {"attempts": runtime.get("max_retries", 1) + 1},
-            },
+            http_options=http_options,
         )
 
     def _call(self, session: dict, operation: str, schema: type, extra: dict | None = None):

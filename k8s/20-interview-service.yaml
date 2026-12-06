@@ -22,9 +22,25 @@ spec:
       serviceAccountName: accelerator-app
       containers:
         - name: interview-service
-          # Pinned by digest, not by tag. This is the same image the Cloud Run
-          # service runs, and the same lesson as the pipeline: a tag can be
-          # moved under you, a digest cannot.
+          # Pinned by digest, not by tag -- the same lesson as the pipeline: a
+          # tag can be moved under you, a digest cannot.
+          #
+          # DO NOT rebuild this image from the repository expecting it to work.
+          # The container needs /app/data/releases/ms2-local-v2.json at
+          # start-up (CORPUS_RELEASE_MANIFEST below), and that file is in
+          # .gitignore (`/data/`) *and* in .dockerignore (`data/`). A rebuild
+          # from a clean checkout produces an image that crash-loops with
+          # "ReleaseError: Required local corpus file is missing". Verified on
+          # 5 December by doing exactly that.
+          #
+          # So this digest is the only interview-service image that runs, and
+          # nothing in the repository can reproduce it. Making the corpus
+          # release reproducible is tracked as its own issue; until then any
+          # change to this component cannot be deployed.
+          #
+          # A rebuild also needs --build-arg WITH_GOOGLE=true (see
+          # src/interview-service/cloudbuild.yaml), or the optional google
+          # extra is omitted and live mode fails only once a session starts.
           image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
           ports:
             - containerPort: 8000

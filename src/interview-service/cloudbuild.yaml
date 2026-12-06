@@ -1,0 +1,34 @@
+# Build the interview-service image on Cloud Build.
+#
+# `gcloud builds submit --tag` cannot pass a build argument, and this image
+# needs one: the Dockerfile defaults WITH_GOOGLE to false, which omits the
+# optional `google` dependency extra and leaves the container unable to run live
+# Gemini at all -- it raises "requires the optional google dependency extra"
+# only when a live session starts, long after the build looked fine.
+#
+#     gcloud builds submit src/interview-service \
+#       --project=ac215-aaron --config=src/interview-service/cloudbuild.yaml \
+#       --substitutions=_TAG=$(date -u +%Y%m%d-%H%M%S)
+#
+# Built here rather than locally because the nodes are amd64 and this is usually
+# built on an arm64 Mac, where the image pushes fine and then crash-loops with
+# "exec format error".
+substitutions:
+  _TAG: latest
+  _IMAGE: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview
+options:
+  # The default worker runs out of memory installing torch and
+  # sentence-transformers.
+  machineType: E2_HIGHCPU_8
+  diskSizeGb: 100
+timeout: 3600s
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg=WITH_GOOGLE=true
+      - -t
+      - ${_IMAGE}:${_TAG}
+      - .
+images:
+  - ${_IMAGE}:${_TAG}
