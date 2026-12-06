@@ -25,15 +25,16 @@ thing we do last.
 
 Nothing exists. No manifests, no Helm chart, no Terraform, no Pulumi. We are on Cloud Run.
 
-- [ ] Create a GKE cluster in `ac215-aaron` / `us-east1`
-- [ ] Write manifests for the three services: `api-service`, `interview-service`, `frontend-app`
-- [ ] Wire Cloud SQL — a Cloud SQL Auth Proxy sidecar, or Workload Identity. The current
-      Cloud Run deploy uses `--add-cloudsql-instances`, which has no Kubernetes equivalent
-- [ ] Move the two secrets (`api-database-url`, the Gemini key) to Kubernetes secrets or
-      External Secrets, not env vars in a committed file
-- [ ] Ingress / load balancer with a public URL
-- [ ] Keep the interview service private — it is 403-to-anonymous today and should stay that
-      way; inside the cluster this becomes a ClusterIP service, not an Ingress
+- [x] Create a GKE cluster — `accelerator`, us-east1-b, 2 × e2-standard-2
+- [x] Manifests for all three services — `k8s/10-`, `k8s/20-`, `k8s/30-`
+- [x] Cloud SQL — proxy sidecar on 127.0.0.1:5432 in both database-using pods, authorized by
+      Workload Identity. `setup.sh` rewrites the stored URLs from unix-socket to TCP form
+- [x] Secrets — piped from Secret Manager into Kubernetes secrets by `setup.sh`, never
+      written to disk or a committed file. (There is no Gemini key to move: the service runs
+      in demo mode)
+- [x] **Public URL — http://34.23.98.253** (`/apply`, `/review`). LoadBalancer service
+- [x] Interview service stays private — ClusterIP, `EXTERNAL-IP <none>`. So is api-service;
+      the front end's nginx proxy is the only way in
 - [ ] **Scaling demo** — **#43** *(Aaron Mc)*: scale replicas up and down, record the commands, capture
       screenshots or logs. This is explicitly required, not optional
 - [ ] Decide what happens to the Cloud Run services — leave them, or retire them
@@ -211,5 +212,16 @@ post — it needs no cluster access and it is 30% of the grade.
 ## Log
 
 - **5 Dec** — Read the MS5 page, built this tracker, split the work, filed #41–#46.
-  Opened PR #47 (`milestone4` → `main`). PR #40 is green and waiting on a merge.
-  Next: merge #40, then #47, then the GKE cluster.
+  Opened PR #47 (`milestone4` → `main`). Merged #40.
+- **5 Dec** — **Objective 1 is substantially done.** Cluster up, all three services running,
+  app live on a public URL at **http://34.23.98.253**. First time the front end has been
+  deployed anywhere — its image was not previously in the registry. Branch
+  `aaron/k8s-deployment`, commit `7d7a04c`, pushed.
+  Three things worth remembering, all written up in `k8s/README.md`: `e2-medium` cannot run
+  this (GKE system pods already request 736m of 940m allocatable CPU); nginx needs the
+  *fully qualified* service name because its resolver ignores `/etc/resolv.conf` search
+  domains, and the symptom is pages serving 200 while only `/api/` 502s; and the front-end
+  image builds on Cloud Build, which avoids both local Docker and arm64-to-amd64 mismatches.
+  Left to do on Obj 1: the scaling demo (#43, Aaron Mc) and deciding what happens to the
+  Cloud Run services.
+  Next: PR #47 needs merging, then CD on merge to main.
