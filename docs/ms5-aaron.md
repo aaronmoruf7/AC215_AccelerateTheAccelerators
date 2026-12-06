@@ -12,9 +12,21 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
 - [ ] **Nothing right now.** The cluster is up, so Aaron Mc is unblocked on the scaling
       demo (#43). Keep it that way: if the cluster goes down, he stops.
 
-## Do this one next — it blocks the API half of CD
+## Do this one next
 
-- [ ] **Retrain `form` with `WANDB_API_KEY` set, so the current model is actually in W&B.**
+- [ ] **Re-run `./scripts/setup-cicd.sh`.** It now grants two more roles —
+      `aiplatform.user` and `iam.serviceAccountUser` — which submitting a Vertex pipeline
+      needs. **The Retrain workflow will fail until you do.** I was blocked from running it:
+      it makes IAM changes and the permission classifier stopped me.
+
+- [x] ~~**Retrain `form` with `WANDB_API_KEY` set.**~~ **Done** — `model-form:v4` is in W&B at
+      test AUC 0.7138 and `latest` resolves to it, so building from the artifact now gives
+      the same model that is deployed. The root cause is fixed too (commit `48f9c76`):
+      `train.py` checked only the `WANDB_API_KEY` environment variable, so a machine logged
+      in with `wandb login` was told tracking was not configured and trained without logging.
+      That one printed line is why every artifact was stale. Original note below.
+
+<details><summary>why this mattered</summary>
       The model in the deployed image scores test AUC **0.7138**. The newest artifact in W&B
       is `model-form:v3` at **0.6952**, and all four versions date from 9 November.
       `docs/model-findings.md` records 0.695 → 0.714 as exactly the `build_label` regression
@@ -34,10 +46,13 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
       ```
 
       Until then, build with `MODEL_SOURCE=disk` and know the image names no version.
+</details>
 
 ## This week — the critical path
 
-- [ ] **Merge PR #48** (`aaron/k8s-deployment` → `main`) once CI is green
+- [ ] **Merge PR #48** (`aaron/k8s-deployment` → `main`) once CI is green. It now carries the
+      Kubernetes deployment, CD, the W&B pull, the `train.py` fix, automated retraining and
+      the validation document. Merging it gives CD its first real run
 - [x] **CD: deploy to the cluster on merge to main** — done, commit `3b8bf23`. A `deploy`
       job in `ci.yml`, gated by `needs` on all five test jobs, so a red test cannot reach the
       cluster. On PR #48 it correctly showed as *skipped*. It deploys the front end; the API
@@ -48,11 +63,13 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
 - [x] **W&B pull in `src/api-service/build.sh`** — done, commit `fc290ca`. Defaults to
       `MODEL_SOURCE=wandb`, records version and digest in the image as `model_source.json`,
       and refuses any model below the 0.65 AUC threshold. Blocked on the retrain above
-- [ ] **Automated retraining.** The pipeline is submitted by hand (`python pipeline.py --submit`).
-      MS5 wants it triggered by new data or by code changes
-- [ ] **Document the model threshold.** The gate exists in two places now — `evaluate()` in
-      `src/ml-workflow/pipeline.py:155` and `fetch_model.MINIMUM_AUC`, with a test asserting
-      they agree. Still needs writing up as a deliverable rather than a code comment
+- [x] **Automated retraining** — done, commit `f7dfca7`. `.github/workflows/retrain.yml`
+      fires on a change to data-processor, model-training or ml-workflow, weekly on Mondays
+      as a stand-in for new data, and by hand. Blocked on the `setup-cicd.sh` re-run above
+- [x] **Document the model threshold** — done, `docs/model-validation.md`. Test AUC ≥ 0.65,
+      why AUC and not accuracy for a ranking product, why 0.65 against the 0.695 → 0.714 the
+      `build_label` fix moved through, where it is enforced and why in two places, and the
+      honest gaps
 
 ## The grade — 95% of it, none of it started
 
@@ -92,6 +109,22 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
 - [ ] **Tell the team the shared `docker-compose.yml` changed** in #31
 - [ ] **Rotate the W&B API key.** It was pasted into a transcript
 - [ ] **PR #23** — Yicheng's, stale since 13 Nov, targets `milestone3`. Merge it or close it
+
+## Found while working, not yet decided
+
+- [ ] **The Vertex pipeline cannot log to W&B.** `kfp`'s `ContainerSpec` has no `env`
+      parameter, so the training step runs with no `WANDB_API_KEY` and its model is never
+      registered. A pipeline-trained model passes the gate but `fetch_model.py` cannot pull
+      it, so automated retraining does not yet produce a deployable artifact. Passing the key
+      through pipeline parameters would put a credential in Vertex's run metadata, so that is
+      not the answer. Written up in `docs/model-validation.md`
+- [ ] **Nothing automatically deploys a model that passes the gate.** The gate stops a bad
+      model; it does not promote a good one. Releasing the API image is still deliberate
+- [ ] **The gate has never actually rejected anything.** No model has failed it, so the check
+      is argued rather than demonstrated. A TF may well ask
+- [ ] **The deployed API image predates all of this.** It was built from local disk in
+      November. Rebuilding it from `model-form:v4` would make the image name its model — same
+      model, real provenance
 
 ## After the grade is in — 16 Dec
 
