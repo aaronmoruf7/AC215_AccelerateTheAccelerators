@@ -3,7 +3,7 @@
 Showcase **Mon 14 Dec**. Everything due **Tue 15 Dec, 10:00 pm ET**. No late submissions.
 Written 5 Dec 2026. Page: https://harvard-iacs.github.io/2026-AC215/milestone5/
 
-Owners are not filled in yet — Aaron reviews this list first.
+Aaron's own items are split out into [`ms5-aaron.md`](ms5-aaron.md).
 
 ## Where the grade actually is
 
