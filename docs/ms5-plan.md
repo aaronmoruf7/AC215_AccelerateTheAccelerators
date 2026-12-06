@@ -225,3 +225,43 @@ post — it needs no cluster access and it is 30% of the grade.
   Left to do on Obj 1: the scaling demo (#43, Aaron Mc) and deciding what happens to the
   Cloud Run services.
   Next: PR #47 needs merging, then CD on merge to main.
+
+---
+
+## After submission: turn it all off
+
+**Do this on 16 December, once the grade is in.** The $50 education credit ran out on
+1 December without warning and took both services down with it; the only reason that is not
+happening again is the gross-spend budget alert. Running cost now:
+
+| what | per day | notes |
+|---|---|---|
+| GKE nodes, 2 × e2-standard-2 | ~$3.20 | the big one |
+| GKE management fee | $0 | free tier covers one zonal cluster |
+| Cloud SQL `accelerator-db`, db-f1-micro | ~$0.25 | |
+| Cloud Run, 3 services | ~$0 | scale to zero; only pay per request |
+| Load balancer | ~$0.60 | |
+| **total** | **~$4** | about $120/month if left running |
+
+Teardown, most expensive first:
+
+```bash
+# 1. the cluster -- this is almost all of the cost
+kubectl delete namespace accelerator          # releases the load balancer
+gcloud container clusters delete accelerator --zone=us-east1-b --project=ac215-aaron
+
+# 2. the database. TAKE A BACKUP FIRST if the rows still matter
+gcloud sql instances delete accelerator-db --project=ac215-aaron
+
+# 3. the Cloud Run services, if they have not already been retired
+gcloud run services delete api-service            --region=us-east1 --project=ac215-aaron
+gcloud run services delete interview-ms3-preview  --region=us-east1 --project=ac215-aaron
+gcloud run services delete api-ms3-preview        --region=us-east1 --project=ac215-aaron
+```
+
+What is safe to leave: Artifact Registry images (pennies), Secret Manager secrets (free at
+this volume), the GCS bucket holding the GALI release. Delete the cluster and the database and
+the bill effectively stops.
+
+**Do not delete anything before 15 December.** The showcase is on the 14th and the submission
+is graded from a live URL.
