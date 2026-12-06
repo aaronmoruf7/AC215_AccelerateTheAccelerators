@@ -20,10 +20,15 @@ spec:
       serviceAccountName: accelerator-app
       containers:
         - name: api-service
-          # The model is baked into this image (see src/api-service/build.sh), so
-          # the tag identifies the model as much as the code. Rolling back the
-          # image rolls back the model with it.
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:20261112-014727
+          # The model is baked into this image, so the tag identifies the model
+          # as much as the code: rolling back the image rolls back the model.
+          #
+          # This one was built from the W&B artifact model-form:v4 rather than
+          # from a laptop, so /models/form/model_source.json inside the
+          # container names the version and digest it holds. The image it
+          # replaced was built from local disk in November and could not say
+          # which model it was serving.
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:20261206-021136
           ports:
             - containerPort: 8080
           env:
