@@ -1,0 +1,73 @@
+# The front end, and the only thing with a public address. nginx serves the
+# pages and proxies /api/ to the API service, so the browser makes one
+# same-origin request for everything and there is no CORS anywhere.
+#
+# This is also the deployment to use for the scaling demonstration: each replica
+# is a few tens of megabytes, so it can go to five and back without the cluster
+# running out of room. Scaling the interview service would not fit.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-app
+  namespace: accelerator
+  labels: { app: frontend-app }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: frontend-app }
+  template:
+    metadata:
+      labels: { app: frontend-app }
+    spec:
+      containers:
+        - name: frontend-app
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app:20261206-012519
+          ports:
+            - containerPort: 8080
+          env:
+            # The *fully qualified* service name, and it has to be. nginx's
+            # resolver does not read the search domains in
+            # /etc/resolv.conf, so where every other client in this pod can
+            # reach `api-service`, nginx asks kube-dns for that bare name and
+            # gets "Host not found" -- a 502 on /api/ while the pages
+            # themselves serve fine. Under Compose the short name works
+            # because Docker's DNS answers it directly.
+            - name: API_UPSTREAM
+              value: http://api-service.accelerator.svc.cluster.local:8080
+            - name: API_BASE
+              value: /api
+            # nginx resolves a literal upstream name once at start-up and
+            # refuses to boot if it is not up yet, so the config holds it in a
+            # variable and needs a resolver to look it up at request time.
+            # Under Compose that is Docker's embedded DNS at 127.0.0.11; here it
+            # is kube-dns, whose address is assigned when the cluster is built.
+            # setup.sh discovers it and writes this ConfigMap.
+            - name: RESOLVER
+              valueFrom:
+                configMapKeyRef:
+                  name: frontend-config
+                  key: RESOLVER
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits:   { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-app
+  namespace: accelerator
+spec:
+  # LoadBalancer, which gets a real public IP from Google's network. An Ingress
+  # with a managed certificate would give HTTPS, but it needs a domain name we
+  # do not own; the showcase QR code points at this IP over HTTP.
+  type: LoadBalancer
+  selector: { app: frontend-app }
+  ports:
+    - port: 80
+      targetPort: 8080
