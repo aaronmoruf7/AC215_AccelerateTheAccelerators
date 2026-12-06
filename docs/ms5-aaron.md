@@ -101,8 +101,20 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
       setting, so flipping `INTERVIEW_MODE: demo` → `live` in
       `k8s/20-interview-service.yaml` is the only change needed once billing is upgraded.
 
-      Options: upgrade billing from trial to paid (the $300 credit carries over; only you can
-      do this, it needs payment details), or present in demo mode and say so upfront.
+      **A second route is now written: the Gemini Developer API.** It has a free tier and
+      needs no paid billing account. `google_provider.py` picks its endpoint from the
+      credentials it has — `GEMINI_API_KEY` set means the Developer API, otherwise Vertex.
+      Merged and tested (855 pass, 92%), commit `9265332`.
+
+      **But it cannot be deployed, for an unrelated reason** — see #50. The
+      interview-service image cannot be rebuilt from the repo at all: the container needs
+      `/app/data/releases/ms2-local-v2.json` at start-up and that file is gitignored
+      (`/data/`), excluded by `.dockerignore` (`data/`), and not in the tree. A rebuilt image
+      crash-loops with *"Required local corpus file is missing"*. Verified by building one,
+      watching it fail, and rolling back. The pinned digest is the only image that runs.
+
+      So the order is: **#50 first, then live mode**. Either route then works —
+      a free Developer API key, or upgrading billing.
 - [ ] **`investigation_max_calls` → about 8** before any live Gemini demo. It defaults near the
       top of its range, and $37 of the $51 that ran the credit out was Gemini tokens
 - [x] **Authentication — done**, commit `977b21b`. nginx basic auth on `/review`,
@@ -132,6 +144,11 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
 - [ ] **PR #23** — Yicheng's, stale since 13 Nov, targets `milestone3`. Merge it or close it
 
 ## Found while working, not yet decided
+
+- [ ] **#50 — the interview-service image is not reproducible.** Assigned to Yicheng. It
+      blocks every change to that component, live mode included, and means the service
+      cannot be rebuilt if that one digest is ever deleted from Artifact Registry. Not urgent
+      for the showcase: demo mode runs fine on the pinned image
 
 - [ ] **The Vertex pipeline cannot log to W&B.** `kfp`'s `ContainerSpec` has no `env`
       parameter, so the training step runs with no `WANDB_API_KEY` and its model is never
@@ -169,5 +186,8 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
       Cloud Run services cost nothing because they scale to zero, so keep them as a fallback
       if the cluster misbehaves at the booth.
 
-      The budget alert is in place and measuring gross spend: *ac215 monthly spend*, $100,
-      four thresholds. Teardown commands are in [`ms5-plan.md`](ms5-plan.md). Cluster first
+      **Alerts are on and correct** — checked 5 Dec. *ac215 monthly spend*, $100/month,
+      thresholds at 25/50/90/100%, emailing billing admins (you). The credit-types list
+      excludes `PROMOTION`, so it measures spend **before** the $300 trial credit is applied
+      — it will warn while the credit is still paying, which is exactly what failed in
+      November. Teardown commands are in [`ms5-plan.md`](ms5-plan.md). Cluster first
