@@ -48,6 +48,11 @@ REGION = os.environ.get("GOOGLE_CLOUD_REGION", "us-east1")
 BUCKET = os.environ.get("GCS_BUCKET_DATA", "ac215-accelerator-data")
 
 REGISTRY = f"{REGION}-docker.pkg.dev/{PROJECT}/accelerator"
+# What "fit to deploy" means, in one place. src/api-service/fetch_model.py holds
+# the same number and refuses to put a weaker model in an image; a test there
+# reads this file and asserts the two still agree.
+MINIMUM_AUC = 0.65
+
 PROCESS_IMAGE = os.environ.get("PROCESS_IMAGE", f"{REGISTRY}/data-processor:latest")
 TRAIN_IMAGE = os.environ.get("TRAIN_IMAGE", f"{REGISTRY}/model-training:latest")
 
@@ -190,7 +195,7 @@ def build_pipeline(process_image: str, train_image: str):
         # bucket at /gcs, so this is the same object the data-collector writes.
         raw_uri: str = f"/gcs/{BUCKET}/raw/gali/GALI_External_DataRelease_2020.xlsx",
         variant: str = "form",
-        minimum_auc: float = 0.65,
+        minimum_auc: float = MINIMUM_AUC,
     ):
         processing = process(raw_uri=raw_uri)
 
@@ -208,6 +213,12 @@ def main() -> int:
     ap.add_argument("--out", default="pipeline.yaml", help="where to write the compiled pipeline")
     ap.add_argument("--submit", action="store_true", help="submit it after compiling")
     ap.add_argument("--variant", default="form")
+    # The gate, settable at submit time. It defaults to the pipeline's own
+    # default rather than repeating the number here, so there is one place that
+    # decides what "fit to deploy" means.
+    ap.add_argument("--minimum-auc", type=float, default=None,
+                    help="test AUC below which the model is not fit to deploy "
+                         f"(default {MINIMUM_AUC})")
     ap.add_argument("--no-cache", action="store_true",
                     help="re-run every step even if Vertex thinks it can reuse one")
     ap.add_argument("--allow-floating-tags", action="store_true",
@@ -256,7 +267,10 @@ def main() -> int:
         display_name="accelerator-ranker",
         template_path=args.out,
         pipeline_root=PIPELINE_ROOT,
-        parameter_values={"variant": args.variant},
+        parameter_values={
+            "variant": args.variant,
+            "minimum_auc": args.minimum_auc if args.minimum_auc is not None else MINIMUM_AUC,
+        },
         # Vertex reads and writes every step's artifacts here, so the service
         # account running the pipeline needs object access to this bucket.
         #

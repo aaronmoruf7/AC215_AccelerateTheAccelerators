@@ -87,8 +87,8 @@ def test_the_threshold_matches_the_pipelines(_=None):
     pipeline needs kfp.
     """
     src = (HERE / ".." / "ml-workflow" / "pipeline.py").resolve().read_text()
-    found = re.search(r"minimum_auc:\s*float\s*=\s*([0-9.]+)", src)
-    assert found, "could not find minimum_auc in pipeline.py"
+    found = re.search(r"^MINIMUM_AUC\s*=\s*([0-9.]+)", src, re.MULTILINE)
+    assert found, "could not find MINIMUM_AUC in pipeline.py"
     assert float(found.group(1)) == fetch_model.MINIMUM_AUC
 
 

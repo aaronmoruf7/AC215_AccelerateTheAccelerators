@@ -75,8 +75,15 @@ g iam service-accounts describe "$SA" >/dev/null 2>&1 \
 echo "== roles"
 # Deliberately narrow. container.developer can deploy workloads but cannot
 # create or delete clusters; artifactregistry.writer can push images but cannot
-# delete the repository. Neither can touch Cloud SQL, Secret Manager or IAM.
-for role in roles/container.developer roles/artifactregistry.writer; do
+# delete the repository; aiplatform.user can submit a pipeline run but cannot
+# change the project's ML configuration. None of them reaches Cloud SQL,
+# Secret Manager or IAM.
+#
+# serviceAccountUser is needed because submitting a Vertex pipeline means
+# saying "run these steps as that service account", and Google treats that as
+# using the account rather than merely naming it.
+for role in roles/container.developer roles/artifactregistry.writer \
+            roles/aiplatform.user roles/iam.serviceAccountUser; do
   g projects add-iam-policy-binding "$PROJECT" \
     --member="serviceAccount:$SA" --role="$role" --condition=None >/dev/null
   echo "   $role"
@@ -87,6 +94,18 @@ g iam service-accounts add-iam-policy-binding "$SA" \
   --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO_SLUG" \
   >/dev/null
+
+echo "== pipeline staging bucket"
+# The pipeline writes its intermediate datasets and models here, so the
+# retrain workflow has to be able to write to it.
+BUCKET="${GCS_BUCKET_DATA:-ac215-accelerator-data}"
+if gcloud storage buckets describe "gs://$BUCKET" --project="$PROJECT" >/dev/null 2>&1; then
+  g storage buckets add-iam-policy-binding "gs://$BUCKET" \
+    --member="serviceAccount:$SA" --role=roles/storage.objectAdmin >/dev/null
+  echo "   storage.objectAdmin on gs://$BUCKET"
+else
+  echo "   gs://$BUCKET does not exist -- skipping (the retrain workflow will need it)"
+fi
 
 cat <<OUT
 
