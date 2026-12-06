@@ -1,0 +1,7 @@
+# Everything the application needs lives in one namespace, so `kubectl delete
+# namespace accelerator` is a complete teardown and nothing of ours is mixed in
+# with the cluster's own system workloads.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: accelerator

@@ -1,0 +1,98 @@
+# The application API: scoring, the reviewer queue, and the interview bridge.
+#
+# Two replicas, because this is the component the scaling demonstration and the
+# showcase both lean on, and because one replica means every rollout is an
+# outage.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-service
+  namespace: accelerator
+  labels: { app: api-service }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: api-service }
+  template:
+    metadata:
+      labels: { app: api-service }
+    spec:
+      serviceAccountName: accelerator-app
+      containers:
+        - name: api-service
+          # The model is baked into this image (see src/api-service/build.sh), so
+          # the tag identifies the model as much as the code. Rolling back the
+          # image rolls back the model with it.
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:20261112-014727
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: MODEL_DIR
+              value: /models
+            - name: MODEL_VARIANT
+              value: form
+            - name: LOG_LEVEL
+              value: INFO
+            # Through the sidecar below, not over the network: 127.0.0.1 inside
+            # this pod. The URL in Secret Manager is the unix-socket form Cloud
+            # Run needs, so setup.sh rewrites it to TCP before creating this
+            # secret. The two are not interchangeable.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: api-database
+                  key: url
+            # The interview service is a ClusterIP service -- it has no address
+            # outside the cluster at all. INTERVIEW_AUTH_MODE stays at its
+            # default of "none" for the same reason it does under Compose: on a
+            # private network there is no identity to prove, and the gateway
+            # refuses to send a Google token over plain HTTP anyway.
+            - name: INTERVIEW_SERVICE_URL
+              value: http://interview-service:8000
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits:   { memory: 1Gi }
+          # /health reports model_loaded, so readiness genuinely means "can serve
+          # a score", not just "the process started".
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 30
+            periodSeconds: 30
+
+        # Cloud Run gets Cloud SQL from --add-cloudsql-instances, which has no
+        # Kubernetes equivalent. This sidecar is that equivalent: it opens a
+        # local port, authenticates with the pod's Workload Identity, and the
+        # application connects to 127.0.0.1 as if the database were local.
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.1
+          args:
+            - "--address=127.0.0.1"
+            - "--port=5432"
+            # Not --credentials-file: the whole point of Workload Identity.
+            - "ac215-aaron:us-east1:accelerator-db"
+          securityContext:
+            runAsNonRoot: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-service
+  namespace: accelerator
+spec:
+  # ClusterIP, not LoadBalancer. The browser reaches the API through the front
+  # end's nginx proxy, which is the only thing exposed publicly, so there is no
+  # second public address to secure and still no CORS to configure.
+  type: ClusterIP
+  selector: { app: api-service }
+  ports:
+    - port: 8080
+      targetPort: 8080

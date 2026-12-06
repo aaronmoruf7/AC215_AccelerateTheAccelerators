@@ -1,8 +1,18 @@
-name: CI
+name: CI/CD
 
 on:
   push:
   pull_request:
+  # So a deploy can be re-run without an empty commit, e.g. after fixing
+  # something in the cluster by hand.
+  workflow_dispatch:
+
+# Needed by the deploy job to mint a GitHub OIDC token. Declared here rather
+# than per-job because the default for the whole workflow would otherwise be
+# read-only and the auth step fails with a confusing "unable to get token".
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   lint:
@@ -115,3 +125,111 @@ jobs:
             src/${{ matrix.component }}/coverage.xml
             src/${{ matrix.component }}/junit.xml
           if-no-files-found: ignore
+
+  # --- deployment -----------------------------------------------------------
+  # MS5 objective 2: "Deploy updates to the Kubernetes cluster upon merging
+  # changes into the main branch."
+  #
+  # `needs` is the gate. This job cannot start until lint, both test suites and
+  # all six image builds have passed, so a red test can never reach the
+  # cluster. The `if` keeps it to pushes on main -- pull requests run everything
+  # above and stop there.
+  deploy:
+    name: Deploy to GKE
+    needs: [lint, images, frontend-tests, build, test]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PROJECT: ac215-aaron
+      ZONE: us-east1-b
+      CLUSTER: accelerator
+      NS: accelerator
+      REGISTRY: us-east1-docker.pkg.dev/ac215-aaron/accelerator
+    steps:
+      - uses: actions/checkout@v4
+
+      # No service account key. GitHub mints a short-lived OIDC token, Google
+      # verifies it against the provider configured by scripts/setup-cicd.sh,
+      # and returns an access token good for an hour. Neither value below is a
+      # secret -- they are identifiers, which is the point.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/117015234674/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: github-deploy@ac215-aaron.iam.gserviceaccount.com
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      # The runner is amd64 Linux and so are the nodes, so this needs no
+      # --platform flag -- unlike a build on an arm64 Mac, which produces an
+      # image whose pods crash-loop with "exec format error".
+      - name: Build and push the front end
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_SHA::12}"
+          gcloud auth configure-docker us-east1-docker.pkg.dev --quiet
+          docker build -t "$REGISTRY/frontend-app:$TAG" src/frontend-app
+          docker push "$REGISTRY/frontend-app:$TAG"
+          echo "FRONTEND_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Get cluster credentials
+        run: gcloud container clusters get-credentials "$CLUSTER" --zone="$ZONE" --project="$PROJECT"
+
+      - name: Apply the manifests
+        run: |
+          set -euo pipefail
+          kubectl apply -f k8s/00-namespace.yaml
+          kubectl apply -f k8s/01-serviceaccount.yaml
+          # api-service and interview-service keep the image their manifests
+          # name. The API image is NOT rebuilt here and must not be: it carries
+          # a trained model staged from local disk by src/api-service/build.sh,
+          # and the image this CI builds for the `images` job above has a
+          # placeholder model in it on purpose -- "never pushed and never run".
+          # Until build.sh pulls from the W&B artifact, the API image is
+          # released by hand with scripts/deploy-api.sh.
+          kubectl apply -f k8s/10-api-service.yaml
+          kubectl apply -f k8s/20-interview-service.yaml
+          kubectl apply -f k8s/30-frontend-app.yaml
+          # The front end, however, is built from this commit, so point it at
+          # the image just pushed rather than whatever the manifest says.
+          kubectl set image deployment/frontend-app -n "$NS" \
+            "frontend-app=$REGISTRY/frontend-app:$FRONTEND_TAG"
+
+      - name: Wait for the rollouts
+        run: |
+          set -euo pipefail
+          # The interview service loads an embedding model at start-up, so it is
+          # the slow one. A timeout here is a real failure, not impatience.
+          kubectl rollout status deployment/api-service       -n "$NS" --timeout=5m
+          kubectl rollout status deployment/interview-service -n "$NS" --timeout=5m
+          kubectl rollout status deployment/frontend-app      -n "$NS" --timeout=5m
+
+      # "Rolled out" is not "working". This checks the application answers
+      # through its own public address, on the path a browser takes.
+      - name: Verify it is serving
+        run: |
+          set -euo pipefail
+          IP="$(kubectl get svc frontend-app -n "$NS" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
+          [ -n "$IP" ] || { echo "no load balancer address"; exit 1; }
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 10 "http://$IP/api/health" | grep -q '"model_loaded":true'; then
+              echo "model_loaded:true via http://$IP/api/health"
+              {
+                echo "### Deployed"
+                echo ""
+                echo "- front end: http://$IP"
+                echo "- founder: http://$IP/apply"
+                echo "- reviewer: http://$IP/review"
+                echo "- front-end image: \`$FRONTEND_TAG\`"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "pages may be up at http://$IP but /api/health never reported model_loaded:true" >&2
+          kubectl logs -n "$NS" deployment/api-service -c api-service --tail=50 >&2 || true
+          exit 1

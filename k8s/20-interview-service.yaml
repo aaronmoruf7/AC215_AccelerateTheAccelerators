@@ -1,0 +1,102 @@
+# The interview service. Deliberately unreachable from outside the cluster: it
+# has no Ingress and its Service is ClusterIP, which is the Kubernetes version
+# of the 403-to-anonymous rule it already enforces on Cloud Run.
+#
+# One replica, matching the maxScale: 1 it runs with today. It loads
+# sentence-transformers at start-up, so it is the memory-heavy pod and a second
+# copy would not fit alongside everything else on a two-node e2-medium cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: interview-service
+  namespace: accelerator
+  labels: { app: interview-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: interview-service }
+  template:
+    metadata:
+      labels: { app: interview-service }
+    spec:
+      serviceAccountName: accelerator-app
+      containers:
+        - name: interview-service
+          # Pinned by digest, not by tag. This is the same image the Cloud Run
+          # service runs, and the same lesson as the pipeline: a tag can be
+          # moved under you, a digest cannot.
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
+          ports:
+            - containerPort: 8000
+          env:
+            - name: PORT
+              value: "8000"
+            # Scripted questions, no model calls, no API key, no cost. This is
+            # what the Cloud Run service runs today. Before the showcase this is
+            # the one line to revisit: a demo-mode question contains the word
+            # "illustrative" and a visitor will see it.
+            - name: INTERVIEW_MODE
+              value: demo
+            - name: INTERVIEWER_ORCHESTRATION
+              value: legacy
+            - name: EMBEDDING_BACKEND
+              value: sentence_transformers
+            - name: CORPUS_RELEASE_MANIFEST
+              value: /app/data/releases/ms2-local-v2.json
+            # The embedding model ships inside the image. Without this the
+            # library tries to reach Hugging Face at start-up and the pod waits
+            # on a network call it does not need to make.
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            # BLAS libraries default to one thread per core and then fight each
+            # other inside a container with a CPU limit.
+            - name: OMP_NUM_THREADS
+              value: "2"
+            - name: MKL_NUM_THREADS
+              value: "2"
+            - name: OPENBLAS_NUM_THREADS
+              value: "2"
+            - name: TOKENIZERS_PARALLELISM
+              value: "false"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: interview-database
+                  key: url
+          resources:
+            requests: { cpu: 300m, memory: 1536Mi }
+            limits:   { memory: 2Gi }
+          # Generous initial delay: loading the embedding model takes longer
+          # than a web framework's start-up, and a probe that fires too early
+          # restarts the pod in a loop that looks like a crash.
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            failureThreshold: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 10
+
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.1
+          args:
+            - "--address=127.0.0.1"
+            - "--port=5432"
+            - "ac215-aaron:us-east1:accelerator-db"
+          securityContext:
+            runAsNonRoot: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: interview-service
+  namespace: accelerator
+spec:
+  type: ClusterIP
+  selector: { app: interview-service }
+  ports:
+    - port: 8000
+      targetPort: 8000

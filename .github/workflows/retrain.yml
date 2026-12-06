@@ -1,0 +1,104 @@
+# Automated retraining.
+#
+# MS5 objective 3 asks for "automated retraining and deployment triggered by
+# new data or updates to the codebase", with "validation checks to ensure only
+# models meeting performance thresholds are deployed".
+#
+# The validation check is not here. It is inside the pipeline: evaluate() in
+# src/ml-workflow/pipeline.py returns pass/fail on test AUC >= minimum_auc, and
+# refuses to pass a model below it. Putting the gate in the pipeline rather than
+# in this workflow means it applies to a run submitted by hand too -- nobody can
+# get a weak model promoted by going around CI.
+#
+# What triggers a retrain, and why each one:
+#
+#   * a change to the code that decides what the model learns -- the
+#     processing, the training, or the pipeline itself. A change to the front
+#     end or the API cannot change a model, so those do not trigger it.
+#   * weekly, standing in for "new data". The GALI release is annual, so there
+#     is no real data feed to watch; a schedule is the honest approximation and
+#     it also proves the pipeline still runs.
+#   * by hand, which is how it gets run on purpose.
+name: Retrain
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/data-processor/**'
+      - 'src/model-training/**'
+      - 'src/ml-workflow/**'
+      - '.github/workflows/retrain.yml'
+  schedule:
+    # 07:00 UTC on Mondays. Any fixed time is arbitrary; this one is outside
+    # the hours anyone is likely to be demonstrating the app.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Which variant to train'
+        default: form
+        type: string
+      minimum_auc:
+        description: 'Test AUC below which the model is not fit to deploy'
+        default: '0.65'
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+# A second retrain while one is still running would race for the same output
+# paths in the bucket. Queue them instead, and do not cancel one that is
+# already training -- a half-finished pipeline run still costs money.
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    name: Submit the Vertex pipeline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/117015234674/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: github-deploy@ac215-aaron.iam.gserviceaccount.com
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - uses: astral-sh/setup-uv@v6
+
+      # --submit compiles and then submits. The compile step resolves both
+      # component images to a digest before it writes the YAML, so the run is
+      # pinned to exact images rather than to :latest -- which is the MS3
+      # feedback this pipeline already closed. Without that, Vertex compares
+      # the step definition to last time, sees the same ":latest" string, and
+      # skips the step: a green pipeline that ran nothing.
+      # Passed as flags, not environment variables: pipeline.py reads the
+      # variant and the threshold from argparse, and an env var it does not
+      # read would be silently ignored while appearing to configure the run.
+      - name: Compile and submit
+        working-directory: src/ml-workflow
+        run: |
+          uv run --quiet python pipeline.py --submit \
+            --variant "${{ inputs.variant || 'form' }}" \
+            --minimum-auc "${{ inputs.minimum_auc || '0.65' }}"
+
+      - name: Say what happened
+        if: always()
+        run: |
+          {
+            echo "### Retrain submitted"
+            echo ""
+            echo "- variant: \`${{ inputs.variant || 'form' }}\`"
+            echo "- gate: test AUC >= ${{ inputs.minimum_auc || '0.65' }}, enforced by evaluate() in the pipeline"
+            echo "- trigger: \`${{ github.event_name }}\`"
+            echo ""
+            echo "The run itself is in Vertex AI Pipelines. A model that fails the gate"
+            echo "stops there and is not promoted."
+          } >> "$GITHUB_STEP_SUMMARY"
