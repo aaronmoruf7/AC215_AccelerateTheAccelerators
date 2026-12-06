@@ -312,6 +312,19 @@ def provenance() -> dict:
     }
 
 
+def _can_authenticate(wandb) -> bool:
+    """True if wandb has a usable key, from anywhere it looks for one.
+
+    Deliberately asks the library instead of inspecting the environment:
+    WANDB_API_KEY, `wandb login`'s stored credentials and netrc all count, and
+    only wandb knows how it resolves them.
+    """
+    try:
+        return bool(wandb.api.api_key)
+    except Exception:
+        return False
+
+
 def tracker(variant: Variant, params: dict, n_train: int, n_test: int, n_features: int):
     """Open a Weights & Biases run, or return None if tracking is not configured.
 
@@ -320,13 +333,25 @@ def tracker(variant: Variant, params: dict, n_train: int, n_test: int, n_feature
     is set. One run is open at a time: logging follows whichever run is open and
     never replays earlier events into a run opened later.
     """
-    if not os.environ.get("WANDB_API_KEY") and os.environ.get("WANDB_MODE") != "offline":
-        print("  (no WANDB_API_KEY -- tracking skipped, training continues)")
-        return None
     try:
         import wandb
     except ImportError:
         print("  (wandb not installed -- tracking skipped, training continues)")
+        return None
+
+    # Ask wandb whether it can authenticate, rather than reading WANDB_API_KEY
+    # ourselves. This used to check only the environment variable, which meant
+    # a machine logged in with `wandb login` -- which sets no variable -- was
+    # told tracking was not configured and trained without logging anything.
+    #
+    # That is not a hypothetical. Every model-form artifact in the store is
+    # from 9 November and tops out at test AUC 0.6952, while the model actually
+    # shipped scores 0.7138: the build_label fix was trained on a logged-in
+    # laptop with no WANDB_API_KEY set, so the best model the project has was
+    # never recorded. One printed line of "tracking skipped" is easy to miss.
+    if os.environ.get("WANDB_MODE") != "offline" and not _can_authenticate(wandb):
+        print("  (no W&B credentials -- tracking skipped, training continues)")
+        print("  (set WANDB_API_KEY or run `wandb login` if this model should be recorded)")
         return None
 
     return wandb.init(
