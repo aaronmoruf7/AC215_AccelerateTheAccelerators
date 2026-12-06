@@ -273,14 +273,21 @@ Milestone 4 asks for — the front end at a documented local URL, with deploymen
 5. It is the same container image either way: `API_UPSTREAM` is set at start-up, so pointing it at
 a deployed API is a deployment step, not a change to the application.
 
-**The two deployed services are currently offline.** The course's $50 education credit ran out on
-1 December 2026, so the billing account closed: `api-service` and `interview-ms3-preview` return
-500, and `accelerator-db` is suspended. The diagram above still draws them because that is the
-architecture — nothing about the services changed, and they answer again when billing is restored.
+**The two deployed services went down and are back.** The course's $50 education credit ran out on
+1 December 2026 and the billing account closed, so `api-service` and `interview-ms3-preview`
+returned 500 and `accelerator-db` was suspended. On 2 December the project was moved to a new
+billing account and both recovered without redeploying anything: `GET /health` answers
+`model_loaded: true` and the reviewer queue returns its rows. Nothing about the services changed —
+only what paid for them.
 
-Nothing was lost with them. The applications in that database were seeded demo rows that
+Nothing was lost in the outage either. The applications in that database were seeded demo rows that
 `scripts/seed-demo-applications.py` regenerates, the GALI data is in the bucket under DVC, and the
-models are both in the bucket and baked into the images in Artifact Registry.
+models are both in the bucket and baked into the images in Artifact Registry. The rows written
+before 1 December were still there afterwards.
+
+A budget alert now measures **gross** spend rather than spend after credits are applied. That
+distinction is the reason the first outage arrived without warning: a budget that subtracts the
+credit reads $0 until the credit is gone, so it cannot warn you that it is going.
 
 What this does mean for anyone reading today: **run it locally.** `docker compose up --build`
 brings up the whole application, and section 2's screenshots are from exactly that.
