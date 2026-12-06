@@ -1,0 +1,574 @@
+corpus_version: ms2-public-v2
+review_date: '2026-10-19'
+notes: Curated original-source corpus. Fundamentals, public investor frameworks, historical
+  cases, program guidance and domain evidence standards have distinct interpretation
+  limits. Collection and extraction are verified separately; public access does not
+  establish redistribution rights. Cases are analogies, never evidence about an applicant.
+sources:
+- source_id: YC01
+  title: How to Apply to Y Combinator
+  url: https://www.ycombinator.com/howtoapply
+  publisher: Y Combinator
+  author: Paul Graham
+  publication_date: null
+  scope: program_guidance
+  profile_id: yc_public_guidance
+  program: Y Combinator
+  source_role: public_application_guidance
+  sectors:
+  - general
+  stages:
+  - general
+  interpretation_limit: Public application advice, not an internal weighted admissions
+    rubric.
+  rights_status: unassessed
+  max_chunks: 8
+- source_id: YC02
+  title: Frequently Asked Questions
+  url: https://www.ycombinator.com/faq
+  publisher: Y Combinator
+  author: null
+  publication_date: null
+  scope: program_guidance
+  profile_id: yc_public_guidance
+  program: Y Combinator
+  source_role: public_program_context
+  sectors:
+  - general
+  stages:
+  - general
+  interpretation_limit: Dated public program context; early-stage openness is not
+    admission assurance.
+  rights_status: unassessed
+  max_chunks: 12
+  selection_sections:
+  - too early
+  - already been working
+  - types of companies
+  - fields
+  - technical
+  - cofounder
+  - solo
+  - scientific
+  - biotech
+  - full-time
+  - part-time
+- source_id: YC04
+  title: YC's Essential Startup Advice
+  url: https://www.ycombinator.com/blog/ycs-essential-startup-advice/
+  publisher: Y Combinator
+  author: Geoff Ralston
+  publication_date: '2017-09-25'
+  scope: shared_knowledge
+  program: null
+  source_role: business_mechanism
+  sectors:
+  - general
+  stages:
+  - early
+  interpretation_limit: Company-building guidance; not an admissions criterion or
+    proof of applicant scalability.
+  rights_status: unassessed
+  max_chunks: 6
+  selection_sections:
+  - Essential Startup Advice
+  - Pocket Guide
+- source_id: YC05
+  title: YC Interview Guide
+  url: https://www.ycombinator.com/interviews
+  publisher: Y Combinator
+  author: null
+  publication_date: null
+  scope: program_guidance
+  profile_id: yc_public_guidance
+  program: Y Combinator
+  source_role: current_interview_guidance
+  extractor: yc_embedded_json
+  sectors:
+  - general
+  stages:
+  - general
+  interpretation_limit: No internal scorecard; text-chat timing, grace and turn caps
+    are team software choices.
+  rights_status: unassessed
+  max_chunks: 12
+  selection_sections:
+  - The Basics
+  - Instead of rehearsing
+  - Be ready to describe
+  - Understand your users
+  - honest about challenges
+  - Have a demo
+  - all founders
+- source_id: YC07
+  title: 'Startup School Week 1 Recap: Kevin Hale and Eric Migicovsky'
+  url: https://www.ycombinator.com/blog/startup-school-week-1-recap-kevin-hale-and-eric-migicovsky/
+  publisher: Y Combinator
+  author: null
+  publication_date: '2019-09-03'
+  scope: shared_knowledge
+  program: null
+  source_role: business_reasoning_and_interview_method
+  sectors:
+  - general
+  stages:
+  - early
+  interpretation_limit: Teaching guidance; derived founder probes are team operationalizations.
+  rights_status: unassessed
+  selection_keywords:
+  - hypothesis
+  - talk to users
+  - customer
+  - experience
+  - specifics
+  max_chunks: 6
+  selection_sections:
+  - Transcript
+- source_id: GEN01
+  title: Writing a Business Plan
+  url: https://sequoiacap.com/article/writing-a-business-plan
+  publisher: Sequoia Capital
+  author: null
+  publication_date: null
+  scope: shared_knowledge
+  program: null
+  source_role: general_business_framework
+  sectors:
+  - general
+  stages:
+  - general
+  interpretation_limit: Broad framework, not YC policy or stage-specific proof thresholds.
+  rights_status: unassessed
+  max_chunks: 5
+- source_id: BIO01
+  title: 'Step 2: Preclinical Research'
+  url: https://www.fda.gov/patients/drug-development-process/step-2-preclinical-research
+  publisher: US Food and Drug Administration
+  author: null
+  publication_date: null
+  geography: United States
+  jurisdiction: United States
+  scope: shared_knowledge
+  program: null
+  source_role: evidence_standard
+  sectors:
+  - biotech
+  - life_sciences
+  - healthcare
+  stages:
+  - preclinical
+  interpretation_limit: Introductory drug-development overview, not a complete regulatory
+    or modality-specific assessment.
+  rights_status: unassessed
+  max_chunks: 5
+- source_id: BIO02
+  title: 'Step 3: Clinical Research'
+  url: https://www.fda.gov/patients/drug-development-process/step-3-clinical-research
+  publisher: US Food and Drug Administration
+  author: null
+  publication_date: null
+  geography: United States
+  jurisdiction: United States
+  scope: shared_knowledge
+  program: null
+  source_role: evidence_standard
+  sectors:
+  - biotech
+  - life_sciences
+  - healthcare
+  stages:
+  - clinical
+  interpretation_limit: General US drug framing; aggregate phase outcomes are not
+    this applicant's success probability.
+  rights_status: unassessed
+  selection_keywords:
+  - human
+  - study
+  - studies
+  - patient
+  - safety
+  - efficacy
+  - control
+  - phase
+  max_chunks: 6
+- source_id: HW01
+  title: 'How to Launch a Product on Kickstarter, Part 1: Creating Your Prototype
+    and Manufacturing Plan'
+  url: https://updates.kickstarter.com/how-to-launch-a-product-on-kickstarter-part-1-creating-your-prototype-and-manufacturing-plan/
+  publisher: Kickstarter
+  author: null
+  publication_date: '2020-04-12'
+  scope: shared_knowledge
+  program: null
+  source_role: hardware_execution_concepts
+  sectors:
+  - hardware
+  - manufacturing
+  - consumer_hardware
+  stages:
+  - prototype
+  - production
+  interpretation_limit: Creator guidance, not engineering certification or evidence
+    of applicant supplier commitments.
+  rights_status: unassessed
+  max_chunks: 6
+- source_id: HW02
+  title: What are the rules for hardware and product design projects?
+  url: https://help.kickstarter.com/en-us/articles/16236428-what-are-the-rules-for-hardware-and-product-design-projects
+  publisher: Kickstarter Help Center
+  author: null
+  publication_date: null
+  as_of_date: '2026-08-06'
+  scope: shared_knowledge
+  program: null
+  source_role: prototype_evidence_concepts
+  sectors:
+  - hardware
+  - manufacturing
+  - consumer_hardware
+  stages:
+  - prototype
+  - production
+  interpretation_limit: Kickstarter platform rules are not accelerator eligibility;
+    preorders do not establish fulfilled sales.
+  rights_status: unassessed
+  max_chunks: 5
+- source_id: AI01
+  title: Rules of Machine Learning
+  url: https://developers.google.com/machine-learning/guides/rules-of-ml
+  publisher: Google for Developers
+  author: Martin Zinkevich
+  publication_date: null
+  as_of_date: '2025-08-25'
+  scope: shared_knowledge
+  program: null
+  source_role: software_ml_evidence_concepts
+  sectors:
+  - ai
+  - software
+  - machine_learning
+  stages:
+  - general
+  interpretation_limit: Engineering guidance, not proof of applicant unit economics
+    or defensibility.
+  rights_status: CC BY 4.0 except noted exceptions; verify current source notice
+  max_chunks: 12
+  selection_sections:
+  - 'Rule #1:'
+  - 'Rule #2:'
+  - 'Rule #4:'
+  - 'Rule #5:'
+  - 'Rule #14:'
+  - 'Rule #15:'
+  - 'Rule #29:'
+  - 'Rule #37:'
+- source_id: AI02
+  title: 'Artificial Intelligence Risk Management Framework: Generative Artificial
+    Intelligence Profile (NIST AI 600-1)'
+  url: https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
+  download_url: https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=958388
+  publisher: National Institute of Standards and Technology
+  author: null
+  publication_date: 2024-07
+  geography: United States
+  jurisdiction: United States
+  scope: shared_knowledge
+  program: null
+  source_role: evidence_standard
+  extractor: pdf
+  sectors:
+  - ai
+  - software
+  - machine_learning
+  stages:
+  - general
+  interpretation_limit: Voluntary risk-management guidance, not an investment scorecard.
+    Extracted tables need manual checking before numerical use.
+  rights_status: US government publication; inspect notices for third-party material
+  max_chunks: 10
+  selection_pages:
+  - 27
+  - 34
+  - 35
+  - 53
+- source_id: FUND01
+  title: 16 Startup Metrics
+  url: https://a16z.com/16-startup-metrics/
+  publisher: Andreessen Horowitz
+  author: Jeff Jordan, Anu Hariharan, Frank Chen and Preethi Kasireddy
+  publication_date: '2015-08-21'
+  scope: shared_knowledge
+  program: null
+  source_role: metric_definitions
+  knowledge_type: fundamental
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - revenue
+  - bookings
+  - gross_margin
+  - retention
+  - cash_runway
+  - customer_acquisition
+  interpretation_limit: Public 2015 investor definitions, not accounting advice or
+    universal benchmarks. Verify each venture metric definition, cohort, period and
+    business-model applicability.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 24
+  selection_sections:
+  - 1. Bookings
+  - 2. Recurring
+  - 3. Gross
+  - 4. Total
+  - 5. LTV
+  - 6. Gross
+  - 7. Unearned
+  - 8. CAC
+  - 9. Active
+  - 10. Month
+  - 11. Churn
+  - differentiate between gross churn
+  - 12. Burn
+  - 13. Downloads
+  - 14. Cumulative
+  - 15. Chart
+  - 16. Order
+- source_id: FUND02
+  title: 'Roadmap: 10 laws of cloud'
+  url: https://www.bvp.com/atlas/10-laws-of-cloud
+  publisher: Bessemer Venture Partners
+  author: Byron Deeter, Elliott Robinson and Mary D'Onofrio
+  publication_date: '2019-06-19'
+  scope: shared_knowledge
+  program: null
+  source_role: saas_unit_economics
+  knowledge_type: fundamental
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - cac_payback
+  - retention
+  - sales_repeatability
+  - runway
+  - financing_milestones
+  interpretation_limit: 2019 cloud/SaaS investor guidance. Numerical ranges and scaling
+    advice are historical and model-specific; not requirements for pre-revenue, biotech,
+    hardware or all startups.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 16
+  selection_sections:
+  - 'Law 2:'
+  - 'Law 3:'
+  - 'Law 5:'
+  - 'Law 6:'
+  - 'Law 7:'
+  - 'Law 8:'
+  - 'Law 10:'
+  business_models:
+  - subscription_software
+- source_id: INV01
+  title: The Arc PMF Terrifying Questions Framework
+  url: https://sequoiacap.com/article/pmf-framework-2
+  publisher: Sequoia Capital
+  author: Team Sequoia
+  publication_date: '2025-02-12'
+  scope: shared_knowledge
+  program: null
+  source_role: public_investor_question_framework
+  knowledge_type: investor_framework
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - differentiation
+  - customer_problem
+  - behavior_change
+  - willingness_to_pay
+  interpretation_limit: Public company-building framework, not a released internal
+    interview scorecard or YC policy. Example market ambitions and conversation counts
+    are not universal gates. Apply to the venture stage and business model.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 24
+  selection_sections:
+  - Answer the Four
+  - The Arc PMF
+  - Revisiting
+  deduplicate_paragraphs: true
+  min_section_words: 30
+- source_id: FUND03
+  title: Growth Frameworks For Your Marketplace
+  url: https://www.nfx.com/post/marketplace-expansion-framework
+  publisher: NFX
+  author: Pete Flint
+  publication_date: 2021-05
+  scope: shared_knowledge
+  program: null
+  source_role: marketplace_mechanisms
+  knowledge_type: fundamental
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - liquidity
+  - supply_demand
+  - network_effects
+  - geographic_expansion
+  interpretation_limit: Investor framework for two-sided marketplaces. Network effects
+    and examples are hypotheses to investigate, not proof that the applicant has a
+    moat or a reason to copy another company.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 16
+  business_models:
+  - marketplace
+- source_id: CASE01
+  title: How Superhuman Built an Engine to Find Product Market Fit
+  url: https://review.firstround.com/how-superhuman-built-an-engine-to-find-product-market-fit/
+  publisher: First Round Review
+  author: Rahul Vohra
+  publication_date: '2018-11-12'
+  scope: shared_knowledge
+  program: null
+  source_role: firsthand_founder_case
+  knowledge_type: case_study
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - customer_segmentation
+  - pmf
+  - survey_bias
+  - product_learning
+  interpretation_limit: Founder-reported historical Superhuman case, with selection
+    and retrospective bias. The survey percentage and sample-size suggestions are
+    not universal PMF tests; segmentation can change the denominator. No applicant
+    condition follows from this analogy.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 20
+  selection_sections:
+  - ANCHORING
+  - 1) Segment
+  - 2) Analyze
+  - 3) Build
+  - 4) Repeat
+  case_company: Superhuman
+  case_outcome_context: Reported product-market-fit learning; not independent causal
+    proof
+  business_models:
+  - subscription_software
+- source_id: CASE02
+  title: Shopify Series A investment memo with later annotations
+  url: https://www.bvp.com/memos/shopify
+  publisher: Bessemer Venture Partners
+  author: Alex Ferrara and Trevor Oelschig
+  publication_date: '2010-10-12'
+  scope: shared_knowledge
+  program: null
+  source_role: public_original_investment_memo
+  knowledge_type: case_study
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - investment_hypotheses
+  - market_opportunity
+  - competition
+  - retention
+  - investment_risks
+  interpretation_limit: Original 2010-10-12 memo interleaved with later retrospective
+    annotations, whose publication dates are not consistently specified. Do not treat
+    later annotations as knowledge available in 2010 or historic metrics as current
+    facts. A selected successful investment is not an unbiased rubric or applicant
+    evidence.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 20
+  selection_sections:
+  - Shopify Series A
+  - Market Opportunity
+  - Customers & Pricing
+  - Product
+  - Customer Acquisition & Retention
+  - Competition
+  - Summary Financials
+  - Conclusion
+  case_company: Shopify
+  case_outcome_context: Selected historical investment with later hindsight annotations
+  business_models:
+  - subscription_software
+  - commerce_enablement
+- source_id: CASE03
+  title: 'What Shutting Down Your Startup Feels Like: Poppy founder interview'
+  url: https://www.ycombinator.com/blog/what-shutting-down-your-startup-feels-like-avni-patel-thompson-of-poppy-with-kat-manalac
+  publisher: Y Combinator
+  author: Avni Patel Thompson with Kat Manalac
+  publication_date: '2019-01-30'
+  scope: shared_knowledge
+  program: null
+  source_role: firsthand_shutdown_case
+  knowledge_type: case_study
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - shutdown
+  - unit_economics
+  - operational_constraints
+  - scaling
+  - capital
+  interpretation_limit: Poppy founder retrospective, not YC admissions guidance or
+    independent causal attribution. Strong customer appreciation can coexist with
+    difficult economics; this shutdown does not predict any other venture outcome.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 22
+  selection_sections:
+  - Transcript
+  case_company: Poppy
+  case_outcome_context: Founder describes shutdown and scaling limitations
+  business_models:
+  - local_services_marketplace
+  transcript_window_seconds:
+  - 105
+  - 1180
+- source_id: CASE04
+  title: Peter Reinhardt on Finding Product Market Fit at Segment
+  url: https://www.ycombinator.com/blog/peter-reinhardt-on-finding-product-market-fit-at-segment
+  publisher: Y Combinator
+  author: Peter Reinhardt interviewed by Craig Cannon
+  publication_date: '2018-09-06'
+  scope: shared_knowledge
+  program: null
+  source_role: firsthand_pivot_case
+  knowledge_type: case_study
+  sectors:
+  - general
+  stages:
+  - early
+  topics:
+  - customer_discovery
+  - false_positive_feedback
+  - pivot
+  - observed_behavior
+  interpretation_limit: Retrospective founder interview including failed initial ideas
+    and a later pivot. Do not infer statistical base rates, universal growth thresholds,
+    or an applicant success probability from one survivor story.
+  rights_status: unassessed; local research snapshot, no redistribution license established
+  max_chunks: 22
+  selection_sections:
+  - Transcript
+  case_company: Segment
+  case_outcome_context: Failed initial products and subsequent product-market-fit
+    account
+  business_models:
+  - developer_tools
+  - data_infrastructure
+  transcript_window_seconds:
+  - 180
+  - 1560

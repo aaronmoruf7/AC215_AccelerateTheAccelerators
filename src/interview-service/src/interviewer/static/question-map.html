@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>Aperture — Question Map</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/question-map.css?v=3">
+  <script src="/static/question-map.js?v=2" defer></script>
+</head>
+<body class="question-map-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Aperture interview lab"><span class="brand-icon" aria-hidden="true">a</span><span>aperture<span class="brand-sub">INTERVIEW LAB</span></span></a>
+    <a class="map-back-link" href="/">Full interview workspace <span aria-hidden="true">↗</span></a>
+  </header>
+  <main id="main" class="map-main" tabindex="-1">
+    <section class="map-intro" aria-labelledby="map-title">
+      <p class="eyebrow">FROM A PROPOSAL TO BETTER QUESTIONS</p>
+      <h1 id="map-title">See what needs<br>a closer look<span class="accent">.</span></h1>
+      <p>Turn a venture brief into a question list and a linked map of reported evidence, provisional hypotheses, and questions worth asking.</p>
+      <div class="map-scope"><span class="pill">PROPOSAL-BASED DRAFT</span><p>Founder reports are unverified. This focused view uses one Gemini request, without online research or an independent review.</p></div>
+    </section>
+
+    <form id="map-form" class="card map-form">
+      <div class="map-section-heading"><div><p class="eyebrow">01 · YOUR STARTING POINT</p><h2>Bring the proposal</h2></div><button id="map-sample" type="button" class="button secondary">Try fictional ShiftLedger</button></div>
+      <div class="form-field"><label for="map-application">Venture proposal</label><textarea id="map-application" name="application" rows="8" minlength="30" maxlength="30000" required placeholder="What are you building, for whom, and what have you learned? Include concrete observations and what is still uncertain."></textarea><p class="field-hint">Use a fictional example or information you are authorized to share with the configured model.</p></div>
+      <details class="map-optional"><summary>Team and interview context <span>optional</span></summary><div class="map-context-fields"><div class="form-field"><label for="map-team-context">Team context</label><textarea id="map-team-context" name="team_context" rows="3" maxlength="10000" placeholder="Roles, relevant experience, or constraints."></textarea></div><div class="form-field"><label for="map-profile-name">Interview context</label><input id="map-profile-name" name="profile_name" maxlength="200" placeholder="e.g. early-stage accelerator discussion"><p class="field-hint">A contextual label, not an official admissions rubric.</p></div></div></details>
+      <div class="map-form-footer"><p id="map-input-status" class="field-hint" aria-live="polite"></p><button id="map-generate" class="button primary" type="submit">Generate questions &amp; graph <span aria-hidden="true">↗</span></button></div>
+    </form>
+
+    <section id="map-progress" class="map-progress" role="status" aria-live="polite" hidden><span class="map-progress-dot" aria-hidden="true"></span><div><h2 id="map-progress-title">Reading your proposal</h2><p id="map-progress-text"></p><p id="map-elapsed" class="field-hint"></p></div></section>
+    <div id="map-error" class="notice error map-error" role="alert" hidden></div>
+
+    <section id="map-results" class="map-results" aria-labelledby="map-result-title" hidden>
+      <div class="map-result-heading"><div><p class="eyebrow">02 · A STARTING POINT FOR HUMAN JUDGMENT</p><h2 id="map-result-title"></h2><p id="map-result-summary"></p></div><button id="map-download" class="button secondary" type="button">Download JSON <span aria-hidden="true">↓</span></button></div>
+      <p id="map-result-meta" class="map-meta"></p>
+      <div class="map-section-heading"><h3>Questions to explore</h3><span id="map-question-count" class="quiet-tag"></span></div>
+      <div id="map-questions" class="map-question-list"></div>
+
+      <section id="map-graph-section" class="card map-graph-section" aria-labelledby="map-graph-title">
+        <div class="map-graph-heading"><div><p class="eyebrow">03 · FOLLOW THE CONNECTIONS</p><h3 id="map-graph-title">Evidence → hypotheses → questions</h3><p>Links show the model’s proposed reasoning, not proof of a business outcome. Select a node or connection to inspect its basis.</p></div><div class="map-graph-controls"><button id="map-fit" class="button secondary" type="button" aria-pressed="false">Fit all columns</button><button id="map-download-svg" class="button secondary" type="button">Download graph SVG ↓</button><span class="map-graph-hint">Scroll to explore · Tab / Enter to select</span></div></div>
+        <div class="map-graph-workspace"><div id="map-graph-scroll" class="map-graph-scroll" tabindex="0" aria-label="Scrollable question map"><svg id="map-graph" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Reported evidence, provisional hypotheses, and proposed questions"></svg></div><aside id="map-inspector" class="map-inspector" aria-label="Selected map detail" aria-live="polite"></aside></div>
+      </section>
+      <p class="map-footnote">This draft does not assess admission, investment suitability, or verified company performance. Missing information is an invitation to ask, not a negative finding.</p>
+    </section>
+  </main>
+  <footer class="map-footer"><a href="/">Return to the full interview workspace</a><span>Aperture · Questions before conclusions.</span></footer>
+</body>
+</html>

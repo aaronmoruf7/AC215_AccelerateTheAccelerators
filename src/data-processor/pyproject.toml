@@ -1,0 +1,17 @@
+[project]
+name = "data-processor"
+version = "0.1.0"
+description = "Turn the raw GALI spreadsheet into labelled training and test sets"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+    "openpyxl>=3.1",
+    "pyarrow>=16.0",
+    "google-cloud-storage>=2.18",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=7.1.0",
+]

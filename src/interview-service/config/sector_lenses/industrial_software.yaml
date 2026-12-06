@@ -1,0 +1,13 @@
+lens_id: industrial_software
+version: 1.0.0
+sector_tags: [industrial_software, software, b2b]
+evidence_expectations:
+  - Identify the actual user, workflow, payer, deployment scope and comparable period.
+  - Distinguish calendar duration, nominal staffing and logged effort.
+  - Ask which concrete asset or learning transferred between comparable deployments.
+  - Treat manual early delivery as potentially useful learning, persistent labor dependence, or both.
+interpretation_limits:
+  - Headcount multiplied by elapsed weeks is not measured total labor.
+  - Faster delivery does not alone establish repeatability, margin or scale.
+  - General startup guidance does not verify the company's reuse claims.
+source_ids: [YC04, YC07, GEN01]

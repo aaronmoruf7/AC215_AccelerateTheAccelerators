@@ -1,0 +1,108 @@
+# System tests for the interview component: real browsers, a real container, and
+# state surviving a restart. Lint, unit tests and the 50% coverage gate are NOT
+# here -- ci.yml already runs those across every component, including this one.
+# Keeping them in both places meant the same checks ran twice per push.
+name: Interview system tests
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - 'src/interview-service/**'
+      - 'src/api-service/**'
+      - '.github/workflows/interviewer.yml'
+  push:
+    paths:
+      - 'src/interview-service/**'
+      - 'src/api-service/**'
+      - '.github/workflows/interviewer.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interviewer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  system-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INTERVIEW_MODE: demo
+      EMBEDDING_BACKEND: hash
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      DATABASE_URL: sqlite:////tmp/interviewer-api-ci.sqlite
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.1'
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          check-latest: true
+      # Install with the selected Node >=22.13, not an action's Node20 runtime.
+      - name: Install pinned browser package manager
+        run: npm install --global pnpm@11.25.0 --ignore-scripts
+      - name: Frozen component environment
+        working-directory: src/interview-service
+        run: uv sync --frozen
+      - name: Optional Google SDK contracts (mocked, no credentials or model calls)
+        working-directory: src/interview-service
+        run: |
+          uv run --frozen --extra google python -c "import google.genai"
+          uv run --frozen --extra google pytest -q \
+            tests/test_google_provider.py::test_google_request_schema_is_accepted_by_locked_optional_sdk \
+            tests/test_google_provider.py::test_real_sdk_error_extracts_only_bounded_allowlisted_diagnostics \
+            tests/test_web_research.py::test_sdk_accepts_search_only_request_and_grounding_response \
+            tests/test_web_research.py::test_vertex_client_uses_adc_project_timeout_and_retry_settings \
+            --junitxml=evidence/ms4-google-sdk.xml
+      - name: Pure browser state tests
+        working-directory: src/interview-service
+        run: make test-ui-state
+      - name: Install locked browser tools
+        working-directory: src/interview-service/tests/browser
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Real FastAPI browser lifecycle and recovery
+        working-directory: src/interview-service/tests/browser
+        env:
+          BROWSER_RUN_LABEL: process
+        run: pnpm test
+      - name: Build standalone scripted container
+        working-directory: src/interview-service
+        run: docker compose -f compose.ms4.yaml up --build --wait
+      - name: Browser verification through container HTTP
+        working-directory: src/interview-service/tests/browser
+        env:
+          INTERVIEWER_E2E_URL: http://127.0.0.1:8002
+          BROWSER_RUN_LABEL: container
+        run: pnpm test
+      - name: Persist a synthetic interview across container restart
+        working-directory: src/interview-service
+        run: |
+          uv run --frozen python scripts/ms4_persistence.py --record evidence/ms4-persistence.json
+          docker compose -f compose.ms4.yaml restart interviewer
+          docker compose -f compose.ms4.yaml up --wait --no-build
+          uv run --frozen python scripts/ms4_persistence.py --verify evidence/ms4-persistence.json
+      - name: Preserve browser and persistence diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interview-system-tests-${{ github.run_id }}
+          path: |
+            src/interview-service/tests/browser/playwright-report/
+            src/interview-service/tests/browser/test-results/
+            src/interview-service/evidence/ms4-persistence.json
+            src/interview-service/evidence/ms4-google-sdk.xml
+          if-no-files-found: warn
+      - name: Stop isolated demo
+        if: always()
+        working-directory: src/interview-service
+        run: docker compose -f compose.ms4.yaml down

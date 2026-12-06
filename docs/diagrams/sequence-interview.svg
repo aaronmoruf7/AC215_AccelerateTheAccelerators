@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 870" width="1300" height="870"
+     role="img" aria-label="Sequence diagram of one interview. Five columns: reviewer, founder, api-service, interview service, Gemini. Time runs downward. The reviewer invites a founder; the api-service sets up an interview on the interview service with the founder's six written answers and returns a link to send. The founder opens the link and starts, through the api-service. Then a loop, until twelve questions, twenty minutes, or the founder stops: the interview service asks Gemini what to ask next, Gemini returns the question, the question comes back through the api-service to the founder, and the founder's answer goes forward the same way. The founder finishes, the reviewer asks for the report, and the api-service reads it from the interview service and returns it.">
+  <title>Sequence: one interview</title>
+  <defs>
+    <marker id="q" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#8a8a8a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1300" height="870" fill="#ffffff"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+
+    <text x="30" y="32" font-size="20" fill="#1a1a1a">One interview, start to finish</text>
+    <text x="30" y="54" font-size="11" fill="#999">Time runs downward. Nobody reaches the interview service directly — every call goes through the api-service.</text>
+
+    <!-- columns -->
+    <g stroke="#9a9a9a" stroke-width="1.2">
+      <rect x="40"   y="76" width="140" height="44" rx="6" fill="#f7d2d2"/>
+      <rect x="250"  y="76" width="140" height="44" rx="6" fill="#f7d2d2"/>
+      <rect x="470"  y="76" width="150" height="44" rx="6" fill="#cfe4e4"/>
+      <rect x="720"  y="76" width="180" height="44" rx="6" fill="#ddd6f0"/>
+      <rect x="1050" y="76" width="140" height="44" rx="6" fill="#d6ecd6"/>
+    </g>
+    <g font-size="13" fill="#1a1a1a" text-anchor="middle">
+      <text x="110"  y="104">Reviewer</text>
+      <text x="320"  y="104">Founder</text>
+      <text x="545"  y="104">api-service</text>
+      <text x="810"  y="104">Interview service</text>
+      <text x="1120" y="104">Gemini</text>
+    </g>
+
+    <g stroke="#bbb" stroke-width="1.2" stroke-dasharray="5 5">
+      <line x1="110"  y1="120" x2="110"  y2="820"/>
+      <line x1="320"  y1="120" x2="320"  y2="820"/>
+      <line x1="545"  y1="120" x2="545"  y2="820"/>
+      <line x1="810"  y1="120" x2="810"  y2="820"/>
+      <line x1="1120" y1="120" x2="1120" y2="820"/>
+    </g>
+
+    <!-- loop frame -->
+    <rect x="290" y="372" width="880" height="248" rx="6" fill="none" stroke="#86b386" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <rect x="290" y="372" width="70" height="22" rx="4" fill="#86b386"/>
+    <text x="325" y="388" font-size="11" fill="#ffffff" text-anchor="middle">repeat</text>
+    <text x="370" y="388" font-size="11" fill="#53755d">until 12 questions, 20 minutes, or the founder stops</text>
+
+    <!-- divider -->
+    <line x1="40" y1="276" x2="1260" y2="276" stroke="#ddd" stroke-width="1" stroke-dasharray="4 4"/>
+    <rect x="520" y="266" width="270" height="20" fill="#ffffff"/>
+    <text x="655" y="281" font-size="11" fill="#999" text-anchor="middle">the founder opens the link</text>
+
+    <!-- arrows -->
+    <g stroke="#8a8a8a" stroke-width="2" marker-end="url(#q)">
+      <line x1="110" y1="170" x2="539"  y2="170"/>
+      <line x1="545" y1="208" x2="804"  y2="208"/>
+      <line x1="545" y1="246" x2="116"  y2="246" stroke-dasharray="6 4"/>
+
+      <line x1="320" y1="306" x2="539"  y2="306"/>
+      <line x1="545" y1="344" x2="804"  y2="344"/>
+
+      <line x1="810" y1="410" x2="1114" y2="410"/>
+      <line x1="1120" y1="448" x2="816" y2="448" stroke-dasharray="6 4"/>
+      <line x1="810" y1="486" x2="551"  y2="486" stroke-dasharray="6 4"/>
+      <line x1="545" y1="524" x2="326"  y2="524" stroke-dasharray="6 4"/>
+      <line x1="320" y1="562" x2="539"  y2="562"/>
+      <line x1="545" y1="600" x2="804"  y2="600"/>
+
+      <line x1="320" y1="650" x2="539"  y2="650"/>
+      <line x1="545" y1="688" x2="804"  y2="688"/>
+      <line x1="110" y1="726" x2="539"  y2="726"/>
+      <line x1="545" y1="764" x2="804"  y2="764"/>
+      <line x1="545" y1="802" x2="116"  y2="802" stroke-dasharray="6 4"/>
+    </g>
+
+    <!-- labels -->
+    <g font-size="12" fill="#333">
+      <text x="122" y="164">invite this founder</text>
+      <text x="557" y="202">set up an interview — their six written answers</text>
+      <text x="533" y="240" text-anchor="end">a link to send them</text>
+
+      <text x="332" y="300">start</text>
+      <text x="557" y="338">start</text>
+
+      <text x="822" y="404">what should I ask next?</text>
+      <text x="1108" y="442" text-anchor="end">the question</text>
+      <text x="798" y="480" text-anchor="end">the question</text>
+      <text x="533" y="518" text-anchor="end">the question</text>
+      <text x="332" y="556">the answer</text>
+      <text x="557" y="594">the answer</text>
+
+      <text x="332" y="644">finished</text>
+      <text x="557" y="682">finished</text>
+      <text x="122" y="720">show me the report</text>
+      <text x="557" y="758">read it</text>
+      <text x="533" y="796" text-anchor="end">claims in the founder's own words · concerns · what is still open</text>
+    </g>
+
+  </g>
+</svg>

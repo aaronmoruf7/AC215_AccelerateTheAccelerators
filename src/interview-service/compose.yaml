@@ -1,0 +1,68 @@
+name: accelerator-interviewer
+x-app: &app
+  build:
+    context: .
+    args:
+      WITH_GOOGLE: ${WITH_GOOGLE:-false}
+  environment: &environment
+    DATABASE_URL: postgresql://interviewer:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/interviewer
+    INTERVIEW_MODE: ${INTERVIEW_MODE:-demo}
+    INTERVIEWER_LLM_PROVIDER: ${INTERVIEWER_LLM_PROVIDER:-openai}
+    INTERVIEWER_ORCHESTRATION: ${INTERVIEWER_ORCHESTRATION:-legacy}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.1-sol}
+    GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+    GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-global}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+    EMBEDDING_BACKEND: sentence_transformers
+    EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+    EMBEDDING_REVISION: ${EMBEDDING_REVISION:-c9745ed1d9f207416be6d2e6f8de32d1f16199bf}
+    SENTENCE_TRANSFORMERS_HOME: /cache/embeddings
+    HF_HOME: /cache/huggingface
+  volumes:
+    - source_raw:/app/data/raw
+    - source_normalized:/app/data/normalized
+    - embedding_cache:/cache
+services:
+  db:
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_USER: interviewer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-password}
+      POSTGRES_DB: interviewer
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U interviewer -d interviewer"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  ingest:
+    <<: *app
+    # --tolerate-source-failures: these are live third-party pages. One of them
+    # changing its markup should not stop the application from starting, and on
+    # 30 November one did. The failure is still printed and still recorded in
+    # manifest.json, and that source is left out of the index rather than served
+    # from a stale copy. Collection runs outside startup leave the flag off.
+    command: [python, -m, interviewer.ingest, --collect, --tolerate-source-failures]
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+      ingest:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  database:
+  source_raw:
+  source_normalized:
+  embedding_cache:

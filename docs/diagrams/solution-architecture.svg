@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 770" width="1280" height="770"
+     role="img" aria-label="Solution architecture in three bands. Process: developers build the app, data scientists run AI and ML tasks, founders apply and answer interview questions, reviewers read the ranking and decide. Execution: an ML pipeline of data collector, data processor, model training and ML workflow; a frontend application UI; Gemini as the frontier LLM; and a backend of API service and interview service. State: source control, artifact registry, data store, model store and database.">
+  <title>Solution architecture</title>
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto-start-reverse">
+      <path d="M0,0 L10,4 L0,8 z" fill="#8a8a8a"/>
+    </marker>
+    <g id="cloud">
+      <ellipse cx="-14" cy="4" rx="14" ry="11"/>
+      <ellipse cx="6" cy="-2" rx="18" ry="14"/>
+      <ellipse cx="22" cy="5" rx="12" ry="10"/>
+      <rect x="-28" y="4" width="52" height="11" rx="5"/>
+    </g>
+    <g id="db">
+      <ellipse cx="0" cy="-12" rx="20" ry="7"/>
+      <ellipse cx="0" cy="0" rx="20" ry="7"/>
+      <ellipse cx="0" cy="12" rx="20" ry="7"/>
+    </g>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="770" fill="#ffffff"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+
+    <text x="30" y="32" font-size="22" fill="#1a1a1a">Solution Architecture</text>
+
+    <!-- ============ PROCESS ============ -->
+    <text x="36" y="58" font-size="12" font-weight="700" fill="#777">Process</text>
+    <rect x="30" y="64" width="1220" height="126" rx="18"
+          fill="#f7d2d2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+    <g fill="#6b6b6b">
+      <circle cx="78" cy="118" r="10"/><circle cx="100" cy="112" r="12"/><circle cx="121" cy="120" r="9"/>
+      <rect x="66" y="132" width="24" height="15" rx="6"/>
+      <rect x="85" y="128" width="30" height="19" rx="7"/>
+      <rect x="111" y="134" width="20" height="13" rx="5"/>
+    </g>
+
+    <g fill="#ffffff" stroke="#9a9a9a" stroke-width="1.2">
+      <rect x="150" y="106" width="240" height="42" rx="6"/>
+      <rect x="410" y="106" width="240" height="42" rx="6"/>
+      <rect x="920" y="89" width="320" height="34" rx="6"/>
+      <rect x="920" y="131" width="320" height="34" rx="6"/>
+    </g>
+    <g font-size="15" fill="#1a1a1a" text-anchor="middle">
+      <text x="270" y="133">Develop App</text>
+      <text x="530" y="133">AI / ML Tasks</text>
+    </g>
+    <g font-size="14" fill="#1a1a1a" text-anchor="middle">
+      <text x="1080" y="111">Founder: apply, answer questions</text>
+      <text x="1080" y="153">Reviewer: read ranking, invite, decide</text>
+    </g>
+
+    <!-- ============ EXECUTION ============ -->
+    <text x="36" y="212" font-size="12" font-weight="700" fill="#777">Execution</text>
+    <rect x="30" y="218" width="1220" height="368"
+          fill="none" stroke="#777" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+    <!-- ML Pipeline -->
+    <text x="336" y="262" font-size="12" font-weight="700" fill="#555">ML Pipeline</text>
+    <rect x="330" y="268" width="340" height="124" rx="10" fill="#cfe0f7" stroke="#7fa6d9" stroke-width="1.2"/>
+    <g fill="#ffffff" stroke="#7fa6d9" stroke-width="1.1">
+      <rect x="346" y="284" width="150" height="36" rx="5"/>
+      <rect x="506" y="284" width="150" height="36" rx="5"/>
+      <rect x="346" y="332" width="150" height="36" rx="5"/>
+      <rect x="506" y="332" width="150" height="36" rx="5"/>
+    </g>
+    <g font-size="13" fill="#1a1a1a" text-anchor="middle">
+      <text x="421" y="307">Data Collector</text>
+      <text x="581" y="307">Data Processor</text>
+      <text x="421" y="355">Model Training</text>
+      <text x="581" y="355">ML Workflow</text>
+    </g>
+
+    <!-- Frontend -->
+    <text x="946" y="262" font-size="12" font-weight="700" fill="#555">Frontend</text>
+    <rect x="940" y="268" width="300" height="92" rx="10" fill="#cfe4e4" stroke="#7aa8a8" stroke-width="1.2"/>
+    <rect x="960" y="296" width="260" height="38" rx="5" fill="#ffffff" stroke="#7aa8a8" stroke-width="1.1"/>
+    <text x="1090" y="320" font-size="13" fill="#1a1a1a" text-anchor="middle">Application UI</text>
+
+    <!-- LLMs -->
+    <text x="646" y="434" font-size="12" font-weight="700" fill="#555">LLMs</text>
+    <rect x="640" y="440" width="250" height="92" rx="10" fill="#d6ecd6" stroke="#86b386" stroke-width="1.2"/>
+    <rect x="658" y="468" width="214" height="38" rx="5" fill="#ffffff" stroke="#86b386" stroke-width="1.1"/>
+    <text x="765" y="492" font-size="13" fill="#1a1a1a" text-anchor="middle">Gemini (frontier LLM)</text>
+
+    <!-- Backend -->
+    <text x="1006" y="434" font-size="12" font-weight="700" fill="#555">Backend</text>
+    <rect x="1000" y="440" width="240" height="92" rx="10" fill="#ddd6f0" stroke="#9b8ec9" stroke-width="1.2"/>
+    <g fill="#ffffff" stroke="#9b8ec9" stroke-width="1.1">
+      <rect x="1016" y="454" width="208" height="32" rx="5"/>
+      <rect x="1016" y="492" width="208" height="32" rx="5"/>
+    </g>
+    <g font-size="13" fill="#1a1a1a" text-anchor="middle">
+      <text x="1120" y="475">API Service</text>
+      <text x="1120" y="513">Interview Service</text>
+    </g>
+
+    <!-- ============ STATE ============ -->
+    <text x="36" y="610" font-size="12" font-weight="700" fill="#777">State</text>
+    <rect x="30" y="616" width="1220" height="130" rx="18"
+          fill="#ececec" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+    <text x="160" y="678" font-size="30" font-weight="700" fill="#555" text-anchor="middle">&#60;/&#62;</text>
+    <g fill="#555">
+      <use href="#cloud" x="395" y="665"/>
+      <use href="#cloud" x="630" y="665"/>
+      <use href="#cloud" x="865" y="665"/>
+      <use href="#db" x="1100" y="665"/>
+    </g>
+    <g font-size="14" fill="#1a1a1a" text-anchor="middle">
+      <text x="160" y="710">Source Control</text>
+      <text x="395" y="710">Artifact Registry</text>
+      <text x="630" y="710">Data Store</text>
+      <text x="865" y="710">Model Store</text>
+      <text x="1100" y="710">Database</text>
+    </g>
+
+    <!-- ============ ARROWS ============ -->
+    <g stroke="#8a8a8a" stroke-width="3" marker-end="url(#ar)">
+      <line x1="160" y1="190" x2="160" y2="612" marker-start="url(#ar)"/>
+      <line x1="500" y1="190" x2="500" y2="264"/>
+      <line x1="1080" y1="190" x2="1080" y2="264"/>
+      <line x1="1080" y1="362" x2="1080" y2="436" marker-start="url(#ar)"/>
+      <line x1="894" y1="486" x2="996" y2="486" marker-start="url(#ar)"/>
+      <line x1="500" y1="394" x2="500" y2="612" marker-start="url(#ar)"/>
+      <line x1="1180" y1="534" x2="1180" y2="612" marker-start="url(#ar)"/>
+    </g>
+
+    <g font-size="12" fill="#555">
+      <text x="512" y="234">(CLI + Automation)</text>
+      <text x="1092" y="234">(Human Interactions)</text>
+      <text x="1092" y="404">(HTTP / HTTPS)</text>
+      <text x="945" y="472" text-anchor="middle">(HTTPS)</text>
+      <text x="512" y="512">(Protocol specific)</text>
+      <text x="1172" y="580" text-anchor="end">(Protocol specific)</text>
+    </g>
+
+  </g>
+</svg>

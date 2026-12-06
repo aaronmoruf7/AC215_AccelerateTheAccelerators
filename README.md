@@ -1,5 +1,496 @@
-# AC215 Project Setup Template
+# Accelerate the Accelerators
 
-The project template is on the [`milestone2`](https://github.com/dlops-io/project-setup-template/tree/milestone2) branch.
+**Ranking accelerator applications on outcomes, so reviewers know who to read first — and
+interviewing the ones worth an interview.**
 
-When you click **Use this template**, select **Include all branches**. Otherwise your new repository contains only this README.
+**Milestone 4 starts here:** [the application design document](docs/application-design.md) —
+screens, solution and technical architecture, data flow, one sequence, the API contract and the
+code layout. One command runs everything:
+
+```sh
+docker compose up --build
+```
+
+Then open **http://localhost:3000** (the app), with the application API on
+**http://localhost:9000** and the interview service on **http://localhost:8000**.
+How the tests run and how to run them by hand: [`docs/testing.md`](docs/testing.md).
+
+An accelerator receives far more applications than anyone can read carefully. 1,284 in a round is
+normal, and they are read in the order they arrived. Attention runs out before the pile does.
+
+This project does two things about that:
+
+1. **Ranks applications** by a model trained on what actually happened to 9,567 ventures that
+   applied to real accelerators between 2013 and 2019. The rank is a reading order — it says where
+   a reviewer's attention is worth spending. It is not an admission decision and it gates nothing.
+2. **Interviews the ones a reviewer picks**, with an LLM that chooses each question from what that
+   application left unresolved, and hands back the founder's own words as evidence against a
+   rubric.
+
+Both halves and the flow between them are specified in [`docs/user-flows.md`](docs/user-flows.md).
+
+**AC215 / APCOMP 215, Harvard SEAS, Fall 2026.** Aaron Moruf, Yicheng He, Aaron McDonald.
+
+---
+
+## What Milestone 4 added
+
+| | |
+|---|---|
+| **A front end** | `src/frontend-app/` — one nginx container, two separate experiences. A founder applies and answers interview questions; a reviewer reads the ranked queue, invites, reads the interview and decides. No shared navigation: nothing on a founder's page links to a reviewer's. Plain HTML, CSS and JavaScript — no bundler, no `node_modules`, nothing to build before it runs. |
+| **The design document** | [`docs/application-design.md`](docs/application-design.md) — the screens and flows with real screenshots, the solution and technical architectures, the data flow, one interview end to end as a sequence, the API contract and the code layout. Four hand-drawn SVG diagrams in [`docs/diagrams/`](docs/diagrams). |
+| **One origin, one backend** | nginx serves the pages and proxies `/api/`, so the browser talks to a single address and there is no CORS configuration anywhere. Nothing reaches the interview service directly — the API service forwards to it server-side, with a Google-signed IAM token when deployed. |
+| **The interview a reviewer can audit** | `GET /interviews/{id}/reviewer` returns the interpretations, concerns and information gaps, each one linked back to the exact words the founder said. A judgement can always be traced to its source. |
+| **Continuous integration** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — ruff, a build of every Python component, and pytest with coverage on every push and pull request. The job fails under 50%. |
+| **System tests** | [`.github/workflows/interviewer.yml`](.github/workflows/interviewer.yml) — Playwright against a real process *and* against the built container, plus saved state surviving a restart, so a packaging mistake cannot pass. |
+| **Tests for the label** | `src/data-processor/tests/` — 15 tests on `build_label`, including the regression a reviewer asked for by name: revenue is measured in dollars gained, not multiples. |
+| **Test documentation** | [`docs/testing.md`](docs/testing.md) — which tools, what each workflow does, how to run everything by hand, and the measured numbers. |
+
+Current coverage: `api-service` 93 tests at 93%, `interview-service` 850 at 92%,
+`data-processor` 14 at 60%. `data-collector` has none yet.
+
+**Not yet deployed: the front end.** It runs locally against the deployed API, which is what the
+screenshots in the design document show, and it works end to end. Deploying it is a deployment
+step rather than an application change — the same image, with `API_UPSTREAM` pointed at the API's
+URL at start-up. That is Milestone 5, along with Kubernetes.
+
+### Earlier milestones, briefly
+
+Milestone 3 built the API and the interview service, trained on Vertex AI, added a Vertex
+pipeline with a deployment gate on test AUC, and deployed the API to Cloud Run backed by Cloud
+SQL. The verification records are kept where they were written:
+[interview integration](src/interview-service/docs/ms3-interview-integration.md),
+[RAG evaluation](src/interview-service/docs/ms3-rag-evaluation.md) and
+[cloud verification](src/interview-service/docs/ms3-cloud-verification.md).
+Milestone 2 built the three pipeline containers and the application schema
+([`docs/application-schema.md`](docs/application-schema.md) — 20 structured fields and six
+free-text questions, every name taken from the model's own columns and the GALI data dictionary).
+
+**Five findings worth reading before anything else**, all in
+[`docs/model-findings.md`](docs/model-findings.md):
+
+- **The label was rebuilt, and it is the most consequential thing in the repo.** It used to read
+  `grew AND sustained`, where "grew" meant revenue at least *doubled*. A multiple is the problem:
+  doubling $1,200 is easy and doubling $320,000 is not, so the label quietly rewarded being small —
+  the positive rate ran 50.3% at $1–1k of revenue down to 34.7% above $200k. The served model
+  inherited it exactly, and `scripts/score-examples.py` showed a $1,200 hand-weaving business
+  scoring **70** against a $320k clinic-software venture with 41 paying customers scoring **49**.
+  The ranking was inverted at the top, which is the only part of a queue a reviewer reads.
+- **It now asks for a real bar on any one of three things, set inside the venture's own region.**
+  Outside capital raised, or revenue *gained in dollars*, each in the top quarter of its region — or
+  three new full-time jobs. A Nairobi venture needs to raise **$24k**; a US venture needs
+  **$200k**. The change moved test AUC **0.695 → 0.714**, lift at the top of the queue
+  **1.56× → 1.90×**, the gap by legal status **6.1 → 1.5 points**, the spread across five countries
+  **32.9 → 9.6 points**, and the worked examples now rank the $320k venture first.
+  ⚠️ It is a trade: the slope by revenue reversed *and steepened*, so the label now favours larger
+  ventures more than it used to favour small ones.
+- **Two outright bugs were found in the old label before it was replaced.** A nonprofit answering
+  "profit is not applicable to us" cleared the profitability test by construction — a 12-point
+  advantage that was entirely the waiver, since those ventures *grew less*. And 566 rows answering
+  "Unsure" on margin were scored as **failures**, 298 of which had grown. Missing evidence is not
+  evidence; those rows are dropped.
+- **A reviewer reading our top 20% finds 1.9× more good ventures** than reading in arbitrary order —
+  63.9% against a 33.7% base rate. AUC asks how often a random good venture outranks a random bad
+  one, which is not how anyone uses a queue, so `train.py` reports **precision@k** at 5/10/20/30%
+  alongside it. Note that raw precision *fell* with the new label while lift rose sharply: precision
+  tracks the base rate, so lift is the comparison that survives a change of label.
+- **Excluding all 19 protected founder characteristics** — gender, age, country of birth, country of
+  residence, previous job countries — costs **0.003** test AUC, and the `fair` variant has the
+  *highest lift of any variant* at 1.95×. Fairness is free on the measure that matches use.
+  Regularizing separately takes the train/test gap from **0.177 to 0.119** without moving test AUC.
+
+**The shipped model is no longer the most accurate one, on purpose.** `baseline` scores 0.742 and
+`form` scores 0.714. `form` trains on only the 25 fields the application form asks, and the others
+expect 160–180 columns — so serving one of them would mean scoring every live request with 135+
+values missing. The 0.028 buys a model whose inputs exist in production.
+
+---
+
+## Quick start
+
+Prerequisites: Docker with Compose v2, and `gcloud` if you want the pipeline to fetch real data.
+
+The application image build also needs a trusted trained `form` model in its build context; `src/api-service/build.sh` stages it from `data/models/form`. Runtime training dependencies do not supply files for an earlier Docker build. The isolated frozen-corpus verification additionally needs the external manifest/snapshot bundle and embedding weights described in the [API runbook](src/api-service/README.md#isolated-http-postgresql-and-frozen-rag-verification). These generated assets are intentionally absent from Git.
+
+```bash
+docker compose up --build
+```
+
+That runs everything.
+
+**For a demo, or on a machine with no Google Cloud access, use this instead:**
+
+```bash
+./scripts/demo-up.sh                               # start the three services, no GCP
+python scripts/seed-demo-applications.py           # eight synthetic applications, so the
+                                                   # queue has an ordering worth reading
+```
+
+`docker compose up --build` begins with `data-collector`, which asks the bucket how large the GALI
+file is before deciding whether to download it — so it needs credentials even when the file is
+already in `./data`. `demo-up.sh` skips the three pipeline stages and starts only the long-running
+services against the data and model already on disk. It waits until the API answers *through the
+front end's proxy*, which is the path a browser takes, and prints the three addresses.
+`./scripts/demo-up.sh down` stops it; `reset` also wipes the database. Three batch stages in order, then three long-running services:
+
+| | what it does | where it ends up |
+|---|---|---|
+| `data-collector` | fetches the GALI release from the bucket | `data/raw/` |
+| `data-processor` | labels it, selects features, splits by year | `data/processed/` |
+| `model-training` | trains the ranker, writes the model and its metrics | `data/models/` |
+| `interview-service` + `db` | the interview half and its Postgres | **http://localhost:8000** |
+| `api-service` | scores applications, serves the queue, fronts the interview | **http://localhost:9000** |
+| `frontend-app` | the only thing a person opens | **http://localhost:3000** |
+
+Open **http://localhost:3000** and you are on the founder's application form. The reviewer's
+queue is at `/review`. Check the services directly:
+
+```bash
+curl localhost:3000/healthz             # the front end
+curl localhost:9000/health              # the application API
+open http://localhost:9000/docs         # interactive API documentation
+```
+
+`./data` is gitignored. Nothing the pipeline writes is ever committed.
+
+**On a laptop**, `data-collector` needs one extra step, because a laptop has no metadata server to
+ask for credentials:
+
+```bash
+gcloud auth application-default login     # note: NOT just `gcloud auth login`
+cp docker-compose.override.yml.example docker-compose.override.yml
+```
+
+Compose picks the override up automatically and `.gitignore` keeps it out of the repo. The two
+`gcloud` commands are different things and only the second writes the file containers read — see
+[`docs/pipeline.md`](docs/pipeline.md).
+
+---
+
+## Reproducing this without access to our project
+
+Worth stating plainly, because most of this repo cannot be run by someone outside the team and it
+should not look as though it can.
+
+The GALI External Data Release is **licensed research data**. It is not in git, and the bucket it
+lives in is private, so access is granted per Google account. Everything that starts from the raw
+file therefore needs a grant first.
+
+| | needs access to `ac215-aaron`? | |
+|---|---|---|
+| **The deployed API** | **No** | Public. `curl` it, or open `/docs` — see [How to reach the API](#how-to-reach-the-api) |
+| **The evidence of every run** | **No** | [`docs/evidence/`](docs/evidence/) — the Vertex pipeline run, the W&B runs, the Cloud Run deploy, the logs, the end-to-end request |
+| **The committed pipeline** | **No** | `cd src/ml-workflow && python pipeline.py` compiles `pipeline.yaml` offline, with no credentials |
+| **The tests** | **No** | `uv run pytest` in `src/api-service` (84 pass, 2 skip) and `src/interview-service` (796 pass, 4 skip). CI runs them on every push; tools and manual steps in [`docs/testing.md`](docs/testing.md) |
+| Fetching the data, training, building the API image | **Yes** | needs `objectViewer` on `gs://ac215-accelerator-data` |
+
+So a reviewer can exercise the running system, read the proof of every run, compile the pipeline and
+run the tests without us granting anything. **For the training half, ask us for bucket access** —
+`data-collector` exits with a message telling you which of the two is missing, a login or a grant.
+
+### The data is pinned by hash
+
+`gali.dvc` at the repo root records the md5 and size of the exact file every run in this repo
+trained on, with `gs://ac215-accelerator-data/dvc-store` as the DVC remote. A commit hash therefore
+identifies the data as well as the code. With bucket access:
+
+```bash
+uv tool install "dvc[gs]"
+dvc pull                                  # -> data/raw/GALI_External_DataRelease_2020.xlsx
+```
+
+That is the alternative to letting `data-collector` fetch it, and it is the one to use when you need
+the *same bytes* rather than whatever is currently in the bucket. Details, and how to repin after a
+new release, are in [`src/data-collector/README.md`](src/data-collector/README.md#data-versioning-dvc).
+
+---
+
+## How to reproduce a training run
+
+Locally, all six variants with the comparison table at the end:
+
+```bash
+cd src/model-training
+DATA_DIR=../../data/processed OUTPUT_DIR=../../data/models python train.py --all
+```
+
+One variant: `python train.py --variant form`. The variants are `baseline`, `fair`, `tuned`,
+`noprofit`, `form` and `form_noprofit`; each is described in `train.py` and measured in
+[`docs/model-findings.md`](docs/model-findings.md).
+
+**With experiment tracking.** Log in once, then run as above:
+
+```bash
+wandb login                               # writes a credential to ~/.netrc
+export WANDB_PROJECT=accelerate-the-accelerators
+```
+
+Training does not depend on the tracker. With no key set it prints a note and carries on, so the
+Vertex job and the pipeline work whether or not tracking is configured. `WANDB_MODE=offline`
+records a run locally that `wandb sync` uploads later.
+
+**On Vertex AI**, which is where retraining belongs — it does not need anyone's laptop awake:
+
+```bash
+./scripts/push-images.sh                  # from the repo root: build both for linux/amd64, push
+cd src/model-training
+python submit_vertex.py --variant form    # returns once submitted; the job outlives it
+```
+
+`scripts/push-images.sh` creates the Artifact Registry repository if it is missing and builds
+`--platform linux/amd64` — Vertex runs amd64, and an image built on an Apple Silicon Mac without
+that flag pulls fine and then fails to start. `submit_vertex.py` takes the **custom container**
+route rather than the package route, so there is one definition of the training environment, and so
+we never hit the trap where installing dependencies does not bring your own modules.
+
+---
+
+## How to run the ML pipeline
+
+```bash
+cd src/ml-workflow
+python pipeline.py                        # compile to pipeline.yaml -- offline, no credentials
+python pipeline.py --submit               # compile, then submit it
+```
+
+Three steps: `process` → `train` → `evaluate`.
+
+**Nothing in `pipeline.py` states an order.** Each step takes the previous step's `.output` as an
+input, and that reference is simultaneously the data handoff and the dependency — the compiler
+works the sequence out from the wiring. `evaluate` is a gate, not a report: it compares test AUC
+against a threshold set in advance and returns whether the model is fit to deploy.
+
+Compiling is offline. Nothing runs until it is submitted.
+
+---
+
+## How to reach the API
+
+> **These were offline for a day and are answering again.** The course's $50 education credit ran
+> out on 1 December 2026 and the billing account closed, so Cloud Run returned 500 and
+> `accelerator-db` was suspended. The project moved to a new billing account on 2 December and both
+> came back with nothing redeployed. Nothing was lost — the rows written before the outage were
+> still there after it. The application also runs in full locally with `docker compose up --build`.
+
+Base URL is `http://localhost:9000` locally, or
+https://api-service-117015234674.us-east1.run.app on Cloud Run.
+
+| endpoint | who | what it does |
+|---|---|---|
+| `POST /applications` | founder | submits an application; scored immediately, stored, record returned |
+| `GET /applications?limit=X` | reviewer | the queue, ranked by score. `X` is the reviewer's own cutoff |
+| `GET /applications/{id}` | reviewer | one application in full, including the six written answers |
+| `GET /health` | ops | is the service up, and which model is loaded |
+
+Interactive documentation at `/docs`, OpenAPI definition at `/openapi.json`, both generated from the
+Pydantic models in `src/api-service/schema.py`.
+
+```bash
+curl localhost:9000/health
+
+curl -X POST localhost:9000/applications \
+  -H 'content-type: application/json' \
+  -d @docs/evidence/example-application.json
+
+curl "localhost:9000/applications?limit=20"
+```
+
+Captured runs: locally in [`docs/evidence/api-container-run.md`](docs/evidence/api-container-run.md),
+and against Cloud Run in [`docs/evidence/cloud-run-deploy.md`](docs/evidence/cloud-run-deploy.md).
+
+---
+
+## How the service is deployed
+
+Cloud Run, from an image in Artifact Registry, with its data in Cloud SQL. One script does all of it:
+
+```bash
+./scripts/deploy-api.sh            # first time: creates whatever is missing, then builds, pushes, deploys
+./scripts/deploy-api.sh deploy     # after a retrain: rebuild, push, redeploy
+```
+
+**Deployed to https://api-service-117015234674.us-east1.run.app.** It returned 500 for a day when
+the education credit ran out on 1 December and the billing account closed; moving the project to a
+new billing account brought `/health` and `/docs` back with no redeploy, because nothing about the
+service itself had changed. Locally, `/docs` is at http://localhost:9000/docs.
+
+| | |
+|---|---|
+| **Service** | Cloud Run `api-service`, region `us-east1`, project `ac215-aaron` |
+| **Image** | `us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:<UTC timestamp>`, also tagged `:latest`. Built for `linux/amd64`. |
+| **Database** | Cloud SQL `accelerator-db`: Postgres 17, `db-f1-micro`, `us-east1`. Database and user `interviewer`, shared with the interview service as it is locally. Reached through the unix socket Cloud Run mounts at `/cloudsql/ac215-aaron:us-east1:accelerator-db`, so there is no public IP allow-list to maintain. |
+| **Runs as** | `api-service@ac215-aaron.iam.gserviceaccount.com`, with `roles/cloudsql.client` and `secretmanager.secretAccessor` on one secret. Not the default compute account, not `roles/editor`, and nothing on the bucket: the model is inside the image. |
+| **`DATABASE_URL`** | Read from Secret Manager, secret `api-database-url`. The script generated the password and put it straight there; it has never been in a file or in this repo. It is also stored alone as `accelerator-db-password`, for when the interview service is deployed. |
+| **Access** | Public (`allUsers` has `roles/run.invoker`), so the teaching staff need no Google account. |
+| **Changed from Cloud Run's defaults** | `--memory=1Gi`, because scikit-learn, pandas and the model sit near the 512Mi default. `--max-instances=2`, because `db-f1-micro` allows about 25 connections, shared with the interview service. Everything else is default: 1 CPU, concurrency 80, minimum instances 0. |
+
+The deploy command the script runs:
+
+```bash
+gcloud run deploy api-service \
+  --image=us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:<tag> \
+  --region=us-east1 --project=ac215-aaron \
+  --service-account=api-service@ac215-aaron.iam.gserviceaccount.com \
+  --add-cloudsql-instances=ac215-aaron:us-east1:accelerator-db \
+  --set-secrets=DATABASE_URL=api-database-url:latest \
+  --memory=1Gi --max-instances=2
+```
+
+**Why Cloud SQL and not the SQLite default.** Cloud Run throws containers away and starts new ones
+whenever it likes. A SQLite file inside the container goes with it, and every submitted application
+disappears — it would demo fine and be broken. The check that catches this is to submit an
+application, restart the service, and list the queue again; it is in
+[`docs/evidence/cloud-run-deploy.md`](docs/evidence/cloud-run-deploy.md).
+
+**Redeploying after a retrain.** The model is baked into the image, so a new model means a new image
+and a new revision:
+
+```bash
+cd src/model-training
+DATA_DIR=$PWD/../../data/processed OUTPUT_DIR=$PWD/../../data/models uv run python train.py --variant form
+cd ../..
+./scripts/deploy-api.sh deploy
+```
+
+Every deploy is a new revision pinned to its own dated image, so rolling back the image rolls back the
+model with it:
+
+```bash
+gcloud run revisions list --service=api-service --region=us-east1 --project=ac215-aaron
+gcloud run services update-traffic api-service --to-revisions=<revision>=100 \
+  --region=us-east1 --project=ac215-aaron
+```
+
+**Who can run the script.** Anyone with `roles/editor` on the project can create everything it
+needs, but `roles/editor` cannot change IAM. The first time through, three grants — the service
+account's two roles and public access — need a project owner. The script checks which are already
+in place and prints the exact commands for whichever are not, rather than failing halfway.
+
+### Running the same image locally
+
+```bash
+cd src/api-service
+./build.sh                                # copies the trained model in, then builds
+docker run --rm -p 8080:8080 accelerator-api:local
+```
+
+`build.sh` fails loudly if there is no trained model, rather than producing an image that starts and
+then refuses every request. The model is **baked into the image**, so rolling back the image rolls
+back the model with it — and `models/` stays out of git, because a model binary belongs in an
+artifact store, not a source tree.
+
+| variable | default | what it does |
+|---|---|---|
+| `MODEL_VARIANT` | `form` | which trained variant to serve |
+| `MODEL_DIR` | `/models` | where the model bundles live |
+| `DATABASE_URL` | SQLite file | Postgres in deployment |
+| `LOG_LEVEL` | `INFO` | |
+| `PORT` | `8080` | **Cloud Run sets this. It is not ours to choose.** |
+
+Known trade-off: **cold start is about 20 seconds**, almost all of it importing scikit-learn and
+unpickling the model. On Cloud Run that is the wait on the first request after an idle period.
+Setting minimum instances to 1 removes it and starts billing idle time.
+
+---
+
+## Monitoring
+
+The service logs one line per request to **stdout** — route, status, duration, and the score
+produced. On Cloud Run stdout is collected by **Cloud Logging** with no client library.
+
+**No request body is logged.** The six free-text answers are a founder's own words.
+
+```bash
+docker compose logs -f api-service        # locally
+gcloud logging read 'resource.type=cloud_run_revision' --limit=50 --project=ac215-aaron
+```
+
+**If something has stopped working, check in this order:** `GET /health` first — it says whether the
+service is up and whether a model is loaded, which separates a deployment problem from a model
+problem. Then Cloud Logging for the failing route. Then whether the model file is in the image at
+all.
+
+---
+
+## Repository layout
+
+```
+docker-compose.yml              one command runs everything
+docs/
+  user-flows.md                 the two stakeholder flows, and the endpoints they imply
+  application-schema.md         what an application is: every field, type and option
+  model-findings.md             what the six training variants found
+  application-design.md         Milestone 4: screens, architecture, data flow, sequence, contract
+  diagrams/                     the four architecture diagrams, hand-authored SVG
+  screens/                      screenshots of the four screens
+  testing.md                    the tools, the two workflows, and how to run the tests by hand
+  ms4-interviewer.md            running and inspecting the interview component on its own
+  ms3-plan.md                   the 23 steps of Milestone 3, and who owns each
+  pipeline.md                   how the pipeline runs, and how each environment proves identity
+  environment-setup.md          how the environment was built
+  evidence/                     captured runs
+src/
+  data-collector/               fetch the GALI release from the bucket
+  data-processor/               label, select features, split by year
+  model-training/               six variants, tracking, and the Vertex AI job
+  ml-workflow/                  the Vertex AI pipeline
+  api-service/                  the application and ranking API
+  interview-service/            the interview half: RAG corpus, question selection, grading
+  frontend-app/                 the app itself: nginx, static files, no build step
+scripts/
+  deploy-api.sh                 deploy and redeploy the API on Cloud Run
+  push-images.sh                build and push the pipeline images
+  score-examples.py             score worked examples through the served bundle
+```
+
+Every component has its own `README.md`, and every component that runs Python has its own
+`pyproject.toml` managed with `uv` and a committed `uv.lock`. The two gaps are deliberate:
+
+| component | Dockerfile | tests |
+|---|---|---|
+| `api-service` | ✅ | ✅ 93 pass, 93% |
+| `interview-service` | ✅ | ✅ 850 pass, 4 skip, 92% |
+| `data-processor` | ✅ | ✅ 14 pass, 1 xfail, 60% |
+| `frontend-app` | ✅ | ✅ Playwright, via the interview component's browser suite |
+| `data-collector` | ✅ | — (an empty `tests/` placeholder) |
+| `model-training` | ✅ | — |
+| `ml-workflow` | — ships no image of its own | — |
+
+`ml-workflow` has no `Dockerfile` because it is a pipeline *definition*: it runs the
+`data-processor` and `model-training` images, so giving it a third image would only add something
+to keep in sync.
+
+Continuous integration (`.github/workflows/ci.yml`) lints with ruff, builds every Python component
+and runs the tests with coverage on every push and pull request, failing under 50%. Which tools we
+use and how to run the tests by hand: [`docs/testing.md`](docs/testing.md).
+
+Tests cover the three long-running services and the label. `build_label` was the gap worth closing,
+because the label definition is the one piece of this system a silent change would not show up
+anywhere else — it now has 15 tests, including the regression for revenue being counted in dollars
+gained rather than as a multiple. The two remaining batch steps are checked by their output: the
+pipeline's `evaluate` step is a gate, so a model that misses the AUC threshold is never deployed.
+
+## Configuration and secrets
+
+All configuration comes from environment variables. `.env.example` shows the shape; the real `.env`
+stays local and is never committed, and neither are service account keys.
+
+`.gitignore` blanket-ignores `*.json` because GCP key files have unpredictable names — so if a file
+you wanted is missing after `git add`, that is why. Add a `!` exception rather than deleting the
+rule, and check with `git check-ignore -v <file>`.
+
+Containers get credentials from the machine they run on, not from a key file. The committed
+`docker-compose.yml` names no credential path. See [`CLAUDE.md`](CLAUDE.md) for the full rules.
+
+## Contributing
+
+`milestone3` is the branch that gets graded and nobody commits to it directly. Branch, then open a
+pull request:
+
+```bash
+git checkout milestone3 && git pull
+git checkout -b yourname/what-youre-doing
+gh pr create --base milestone3
+```
+
+Never commit data, files over 10MB, or secrets of any kind.

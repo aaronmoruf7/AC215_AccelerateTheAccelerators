@@ -1,0 +1,5 @@
+# Shared coverage settings for CI and local runs: measure source, not the tests themselves.
+[run]
+omit =
+    */tests/*
+    */.venv/*

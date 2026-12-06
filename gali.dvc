@@ -1,0 +1,5 @@
+outs:
+- md5: 8c49917c3215e8bd953d55306fb28741
+  size: 27057442
+  hash: md5
+  path: data/raw/GALI_External_DataRelease_2020.xlsx

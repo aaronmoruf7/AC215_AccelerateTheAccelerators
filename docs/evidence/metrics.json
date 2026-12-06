@@ -1,0 +1,60 @@
+{
+  "train_auc": 0.8798,
+  "test_auc": 0.6786,
+  "n_train": 6410,
+  "n_test": 3157,
+  "n_features": 180,
+  "top_features": {
+    "fins_profit_m1": 0.05506,
+    "info_legal_status": 0.0073,
+    "fins_revenues_sincefound": 0.00681,
+    "found_name1_born": 0.00437,
+    "fins_revenues_m1": 0.00406,
+    "info_venture_country_hq": 0.00397,
+    "fins_pt_employees_m1": 0.00337,
+    "fins_ft_employees_m1": 0.00281,
+    "found_name1_resides": 0.00188,
+    "accel_ben_rank_business_skills": 0.00131,
+    "info_financial_goals": 0.00124,
+    "found_name1_job2_country": 0.0012,
+    "impact_demog_group": 0.00116,
+    "info_sector": 0.00108,
+    "inv_outequity_sincefound": 0.00103,
+    "inv_ownmoney_sincefound": 0.00101,
+    "found_name2_education": 0.00084,
+    "found_name2_age": 0.00062,
+    "inv_totaldebt_m1": 0.00058,
+    "found_name3_education": 0.00046,
+    "info_target_margin": 0.00046,
+    "found_additional_cnt": 0.00046,
+    "info_has_website": 0.00044,
+    "accel_ben_rank_direct_funding": 0.00042,
+    "found_name2_prior_np": 0.00038
+  },
+  "decay_curve": [
+    {
+      "year": 2016,
+      "years_after_training": 1,
+      "n": 1881,
+      "auc": 0.666
+    },
+    {
+      "year": 2017,
+      "years_after_training": 2,
+      "n": 2228,
+      "auc": 0.658
+    },
+    {
+      "year": 2018,
+      "years_after_training": 3,
+      "n": 2003,
+      "auc": 0.666
+    },
+    {
+      "year": 2019,
+      "years_after_training": 4,
+      "n": 1154,
+      "auc": 0.673
+    }
+  ]
+}

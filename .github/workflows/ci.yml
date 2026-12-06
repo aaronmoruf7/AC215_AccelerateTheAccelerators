@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Ruff across all Python components
+        run: uvx ruff@0.11.13 check --select E4,E7,E9,F --line-length 100 --target-version py310 src/
+      # The front end has no build step and no node_modules, so ESLint runs
+      # straight from npx against the flat config checked in beside the code.
+      - name: ESLint on the front end
+        working-directory: src/frontend-app
+        run: npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js
+
+  images:
+    name: Image ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api-service, interview-service, frontend-app, data-collector, data-processor, model-training]
+    steps:
+      - uses: actions/checkout@v4
+      # `uv sync` proves the dependencies resolve. It does not prove the image
+      # builds: on 30 November the api-service Dockerfile still copied a file
+      # that had been deleted, and every other job stayed green. This job is
+      # what would have caught that.
+      - name: Stand in for the trained model
+        if: matrix.component == 'api-service'
+        run: |
+          # models/ is not in git -- build.sh stages it from data/models/ before
+          # a real build. A placeholder is enough to prove the image assembles;
+          # it is never pushed and never run.
+          mkdir -p src/api-service/models/form
+          echo "placeholder: CI builds the image, it does not serve from it" \
+            > src/api-service/models/form/README.txt
+      - name: Build the image
+        run: docker build -t ${{ matrix.component }}:ci src/${{ matrix.component }}
+
+  frontend-tests:
+    name: Test frontend-app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Node's own test runner. The front end has no build step and no
+      # node_modules; the tests run app.js inside a `vm` with a DOM stub and
+      # exercise its pure helpers directly.
+      - name: Unit tests for the front end
+        working-directory: src/frontend-app
+        run: node --test tests/*.test.mjs
+
+  build:
+    name: Build ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api-service, interview-service, data-collector, data-processor, model-training, ml-workflow]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Resolve and install locked dependencies
+        working-directory: src/${{ matrix.component }}
+        run: uv sync --locked
+      - name: Byte-compile sources
+        working-directory: src/${{ matrix.component }}
+        run: uv run python -m compileall -q -x '/\.venv/' .
+
+  test:
+    name: Test ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api-service, interview-service, data-collector, data-processor, ml-workflow]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Run pytest with coverage (fails under 50%)
+        working-directory: src/${{ matrix.component }}
+        run: |
+          set +e
+          uv run --with pytest-cov pytest -q \
+            --cov=. --cov-config=../../.coveragerc \
+            --cov-report=term --cov-report=xml:coverage.xml \
+            --junitxml=junit.xml | tee pytest.out
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" -eq 5 ]; then
+            echo "### ${{ matrix.component }}: no tests yet" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          total=$(grep '^TOTAL' pytest.out | awk '{print $NF}')
+          {
+            echo "### ${{ matrix.component }}"
+            echo ""
+            echo "- Result: $(tail -1 pytest.out)"
+            echo "- Coverage: **${total}** (gate: 50%)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ] || exit "$code"
+          uv run --with coverage coverage report --rcfile=../../.coveragerc --fail-under=50 > /dev/null
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.component }}
+          path: |
+            src/${{ matrix.component }}/coverage.xml
+            src/${{ matrix.component }}/junit.xml
+          if-no-files-found: ignore

@@ -1,0 +1,12 @@
+[project]
+name = "ml-workflow"
+version = "0.1.0"
+description = "The training pipeline, as a Vertex AI pipeline"
+requires-python = ">=3.11"
+dependencies = [
+    "google-cloud-aiplatform>=1.70",
+    "kfp>=2.9",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3"]

@@ -1,0 +1,12 @@
+lens_id: hardware
+version: 1.0.0
+sector_tags: [hardware, manufacturing, consumer_hardware]
+evidence_expectations:
+  - Distinguish prototype, planned function, production design and fulfilled unit.
+  - Ask what reported sold or order counts mean, including shipment and refundability when relevant.
+  - Surface supplier, manufacturing, working-capital and delivery dependencies as unknown unless evidenced.
+interpretation_limits:
+  - A preorder is not a fulfilled sale, and a render is not a working prototype.
+  - Kickstarter's platform rules are not accelerator eligibility rules.
+  - Public manufacturing advice is not evidence of applicant supplier commitments.
+source_ids: [HW01, HW02]

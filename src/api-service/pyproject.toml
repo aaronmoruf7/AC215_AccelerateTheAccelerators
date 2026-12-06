@@ -1,0 +1,44 @@
+[project]
+name = "api-service"
+version = "0.1.0"
+description = "HTTP API for the accelerator ranking tool: applications in, scores out"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "joblib>=1.4",
+    "pandas>=2.2",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "scikit-learn>=1.5",
+    "sqlalchemy>=2.0",
+    "uvicorn[standard]>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6,<8",
+    "accelerator-interviewer",
+]
+
+# Only the dev group embeds the sibling component for credential-free bridge tests.
+# Production --no-dev installs retain the HTTP boundary.
+[tool.uv.sources]
+accelerator-interviewer = {path = "../interview-service", editable = true}
+
+[tool.coverage.run]
+branch = true
+source = ["api", "schema", "scoring", "store", "interview_gateway", "interview_routes", "interview_auth", "interview_context", "interview_ui_links"]
+
+[tool.coverage.report]
+fail_under = 50
+show_missing = true
+
+# Keep tests inside this checkout even when nested below another Python project.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../interview-service/src"]
+
+[project.optional-dependencies]
+cloud = ["google-auth[requests]>=2.35"]

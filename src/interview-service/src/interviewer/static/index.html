@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>Aperture — Accelerator Interview Lab</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/graph.css">
+  <link rel="stylesheet" href="/static/evolution.css">
+  <link rel="stylesheet" href="/static/contrast-demo.css">
+  <link rel="stylesheet" href="/static/workspace.css?v=progress-20261023-1">
+  <script src="/static/evolution.js" defer></script>
+  <script src="/static/graph.js" defer></script>
+  <link rel="stylesheet" href="/static/reviewer-summary.css?v=ms4-20261129-1">
+  <script src="/static/session-state.js?v=ms4-20261129-1" defer></script>
+  <script src="/static/reviewer-summary.js?v=ms4-20261129-1" defer></script>
+  <script src="/static/app.js?v=ms4-20261129-1" defer></script>
+  <script src="/static/contrast-demo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="brand" aria-label="Aperture interview lab"><span class="brand-icon" aria-hidden="true">a</span><span>aperture<span class="brand-sub">INTERVIEW LAB</span></span></div>
+    <nav class="view-tabs" aria-label="Workspace">
+      <button id="interview-tab" class="view-tab active" aria-current="page" type="button">Interview</button>
+      <button id="reviewer-tab" class="view-tab" type="button">Reviewer <span class="tab-dot" aria-hidden="true"></span></button>
+    </nav>
+    <div class="runtime-status"><span id="connection-dot" class="status-dot"></span><span id="runtime-label">Connecting</span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div id="mode-banner" class="mode-banner" hidden><strong>DEMO MODE</strong><span>Scripted local simulator. No live LLM calls or admissions predictions.</span></div>
+    <div id="global-error" class="notice error" role="alert" hidden></div>
+    <div id="global-status" class="sr-only" role="status" aria-live="polite"></div>
+
+    <section id="interview-view" aria-labelledby="interview-tab">
+      <div id="setup-view">
+        <div class="intro">
+          <p class="eyebrow">A BETTER LOOK AT WHAT YOU'RE BUILDING</p>
+          <h1>Every venture starts<br>with a good question<span class="accent">.</span></h1>
+          <p class="intro-copy">A focused conversation about your business, the evidence behind it,<br class="desktop-break"> and the possibilities worth investigating next.</p>
+          <p class="small-copy"><a href="/question-map">Need a quicker starting point? Build a question map ↗</a></p>
+          <span class="intro-index" aria-hidden="true">01—03</span>
+        </div>
+        <div class="setup-layout">
+          <form id="setup-form" class="card setup-card">
+            <div class="section-heading"><span class="step-label">01</span><h2>Brief your interviewer</h2><span class="quiet-tag">TEXT INTERVIEW</span></div>
+            <div class="form-field">
+              <label for="profile-select">Interview profile</label>
+              <select id="profile-select" name="profile_id" required disabled><option value="">Loading profiles…</option></select>
+              <p id="profile-source" class="field-hint">Program guidance shapes the conversation.</p>
+            </div>
+            <div class="form-field">
+              <div class="label-line"><label for="application">What are you building?</label><span id="application-count" class="field-hint">0 characters</span></div>
+              <textarea id="application" name="application" rows="8" minlength="30" maxlength="30000" required placeholder="Describe your product, who it is for, what you have learned, and your progress so far. It's fine to say what you don't know yet."></textarea>
+              <p class="field-hint">Paste an application or write a short brief. At least 30 characters.</p>
+            </div>
+            <details class="optional-context">
+              <summary>Add context <span>optional</span></summary>
+              <div class="form-field"><label for="team-context">Founder / team context</label><textarea id="team-context" name="team_context" rows="3" maxlength="10000" placeholder="Relevant experience, roles, or how the team came together."></textarea></div>
+              <div class="form-row">
+                <div class="form-field"><label for="sector">Sector</label><input id="sector" name="sector" maxlength="200" placeholder="e.g. industrial hardware"></div>
+                <div class="form-field"><label for="stage">Stage</label><input id="stage" name="stage" maxlength="200" placeholder="e.g. working prototype"></div>
+              </div>
+            </details>
+            <div class="setup-bottom">
+              <div class="clock-control"><label for="clock-mode">Interview clock</label><select id="clock-mode" name="clock_mode"><option value="elapsed_target">Timed interview</option><option value="untimed">Untimed exploration</option></select></div>
+              <button id="prepare-button" class="button primary" type="submit" disabled>Prepare interview <span aria-hidden="true">↗</span></button>
+            </div>
+            <p class="privacy-note">Local demo workspace. Use synthetic or authorized application data.</p>
+          </form>
+
+          <aside class="setup-aside">
+            <section class="how-it-works"><p class="eyebrow">ROOM TO THINK. SPACE TO BUILD.</p><h2>A conversation,<br>with a clear purpose.</h2><ol class="process-list"><li><span class="process-number">01</span><div><h3>Bring your idea</h3><p>Choose a profile and share your application. Preparation happens before the clock starts.</p></div></li><li><span class="process-number">02</span><div><h3>Follow the questions</h3><p>Answer in your own words. Specifics, corrections, and uncertainty are all useful.</p></div></li><li><span class="process-number">03</span><div><h3>Review the evidence</h3><p>Explore a separate reviewer workspace with sources, open questions, and next evidence requests.</p></div></li></ol></section>
+            <section class="sample-section"><div class="label-line"><h3>Just exploring?</h3><span class="field-hint">SYNTHETIC CASES</span></div><p class="small-copy">Start with a fictional brief.</p><div class="sample-buttons"><button type="button" class="sample-button" data-sample="industrial"><span class="sample-symbol" aria-hidden="true">⌁</span><span>Industrial software<small>Quotation workflow / early pilot</small></span><span aria-hidden="true">↗</span></button><button type="button" class="sample-button" data-sample="hardware"><span class="sample-symbol" aria-hidden="true">⊞</span><span>Hardware<small>Energy / prototype</small></span><span aria-hidden="true">↗</span></button><button type="button" class="sample-button" data-sample="science"><span class="sample-symbol" aria-hidden="true">⎔</span><span>Life sciences<small>Research / preclinical</small></span><span aria-hidden="true">↗</span></button></div></section>
+
+          </aside>
+        </div>
+        <section id="contrast-demo-panel" class="contrast-demo" hidden><p class="eyebrow">WATCH AN INVESTIGATION EVOLVE</p><h2>One brief. Different answers.</h2><p class="small-copy">Compare saved interview branches from a synthetic case. This demo uses its own fictional answers; it does not submit your application or draft.</p><button id="run-contrast-demo-button" class="button secondary" type="button">Compare answer branches</button><p id="contrast-demo-status" class="field-hint" aria-live="polite"></p><div id="contrast-demo-results" hidden></div></section>
+      </div>
+
+      <div id="session-view" hidden>
+        <div class="workspace-heading"><div><p class="eyebrow">YOUR INTERVIEW WORKSPACE</p><h1>Let's look closer<span class="accent">.</span></h1></div><div class="button-group"><button id="open-graph-button" class="button secondary" type="button" aria-haspopup="dialog">Explore evidence graph <span aria-hidden="true">↗</span></button><button id="new-session-button" class="button secondary" type="button">New interview <span aria-hidden="true">＋</span></button></div></div>
+        <div class="interview-layout">
+          <aside class="session-rail">
+            <section class="card profile-card"><span class="eyebrow">SELECTED PROFILE</span><h2 id="session-profile-name"></h2><p id="session-profile-source" class="small-copy"></p><span id="session-mode" class="pill"></span></section>
+            <section class="card clock-card"><div class="label-line"><span class="eyebrow">INTERVIEW CLOCK</span><span id="clock-status-dot" class="status-dot green"></span></div><div id="timer" class="timer">10:00</div><p id="timer-caption" class="field-hint">Starts when you're ready.</p><div class="turn-divider"><span>Questions asked</span><strong id="turn-count">0 / 0</strong></div><div class="progress-track"><div id="turn-progress"></div></div></section>
+            <p class="rail-note">Take a moment to think. A clear “we don't know yet” is useful information.</p>
+            <p class="session-id-line">SESSION <span id="session-short-id"></span><br><span id="save-status">Saved locally</span></p>
+          </aside>
+          <section class="card conversation-card" aria-label="Interview conversation">
+            <header class="conversation-header"><div class="label-line"><span class="status-dot green"></span><h2 id="conversation-title">Preparing your interview</h2></div><span id="session-status" class="quiet-tag">PREPARING</span></header>
+            <div id="conversation" class="conversation" role="log" aria-label="Conversation transcript" aria-live="polite" aria-relevant="additions"></div>
+            <div id="session-error" class="notice session-error" role="status" aria-atomic="true" hidden><p id="session-progress-stage" class="session-progress-stage"></p><p id="session-error-text"></p><p id="session-recovery-options" hidden></p><p id="session-progress-refresh" hidden></p><button id="retry-button" class="button secondary" type="button">Retry this step</button></div>
+            <div id="ready-actions" class="ready-actions" hidden><div><p>Your brief is ready. The clock begins when you start.</p><button id="view-pre-evaluation-button" class="explain-button" type="button">View pre-interview evaluation</button></div><button id="start-button" class="button primary" type="button">Start interview <span aria-hidden="true">→</span></button></div>
+            <form id="answer-form" class="answer-form" hidden><label for="answer" class="sr-only">Your answer</label><textarea id="answer" rows="4" maxlength="20000" placeholder="Your answer… Share specifics, or tell us what is still unknown."></textarea><div class="composer-bottom"><div><span id="answer-hint" class="field-hint">⌘ / Ctrl + Enter to send</span><button id="skip-button" class="text-button" type="button">I can't answer this</button></div><button id="send-button" class="button primary" type="submit">Send answer <span aria-hidden="true">↑</span></button></div></form>
+            <div id="completed-actions" class="completed-actions" hidden><span class="completion-mark" aria-hidden="true">✓</span><div><h3>Interview complete</h3><p id="completion-caption">Your conversation and evidence review have been saved.</p><button id="explain-finish-button" class="explain-button" type="button" aria-haspopup="dialog">Why did the interview finish?</button></div><button id="open-review-button" class="button secondary" type="button">View post-interview evaluation <span aria-hidden="true">↗</span></button></div>
+            <footer class="conversation-footer"><span id="processing-label">Your answers are attributed to you; they are not independently verified.</span><button id="finish-button" class="text-button" type="button" hidden>Finish interview</button></footer>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="reviewer-view" aria-labelledby="reviewer-tab" hidden>
+      <div class="workspace-heading"><div><p class="eyebrow">A LOOK BEHIND THE CONVERSATION</p><h1>From answers to evidence<span class="accent">.</span></h1></div><div class="button-group"><button id="reviewer-graph-button" class="button secondary" type="button" aria-haspopup="dialog" disabled>Evidence graph ↗</button><button id="download-report-button" class="button secondary" type="button" hidden>Download report ↓</button><button id="download-trace-button" class="button secondary" type="button" disabled>Export trace ↓</button></div></div>
+      <p class="reviewer-disclaimer">A source-linked review for human judgment. Founder statements remain reported information; public guidance is context, not proof about this venture. No admissions score or acceptance prediction.</p>
+      <div id="reviewer-empty" class="card empty-state"><span class="empty-glyph" aria-hidden="true">◎</span><h2>The reasoning will appear here.</h2><p>Prepare an interview to inspect its inquiry plan, evidence, and retrieved context.</p><button id="back-to-setup-button" class="button primary" type="button">Set up an interview <span aria-hidden="true">→</span></button></div>
+      <div id="reviewer-content" hidden>
+        <section id="reviewer-summary" class="card reviewer-summary" aria-label="Concise saved reviewer summary"></section>
+        <section id="evaluation-workspace" class="card evaluation-workspace" aria-labelledby="evaluation-heading">
+          <div class="evaluation-heading"><div><p class="eyebrow">THE VENTURE, AT TWO POINTS IN TIME</p><h2 id="evaluation-heading">Evaluation before and after</h2><p class="small-copy">A qualitative review of what is known, what is concerning, and what still needs an answer.</p></div><button id="download-evaluations-button" class="button secondary" type="button" disabled>Download evaluations ↓</button></div>
+          <div class="evaluation-toolbar"><div class="evaluation-tabs" role="tablist" aria-label="Evaluation snapshot"><button id="evaluation-pre-tab" role="tab" aria-selected="true" aria-controls="evaluation-panel" data-evaluation-phase="pre_interview" type="button">Before interview</button><button id="evaluation-post-tab" role="tab" aria-selected="false" aria-controls="evaluation-panel" data-evaluation-phase="post_interview" tabindex="-1" type="button">After interview</button><button id="evaluation-comparison-tab" role="tab" aria-selected="false" aria-controls="evaluation-panel" data-evaluation-phase="comparison" tabindex="-1" type="button">What changed</button></div><button id="evaluation-return-button" class="text-button" type="button">Back to interview</button></div>
+          <div id="evaluation-loading" class="evaluation-loading" role="status" hidden><span class="spinner" aria-hidden="true"></span>Loading saved evaluations…</div>
+          <div id="evaluation-panel" class="evaluation-panel" role="tabpanel" aria-labelledby="evaluation-pre-tab" tabindex="0"></div>
+          <p class="evaluation-footnote">Findings describe support for a recorded proposition. They are not admissions scores, recommendations, or independent verification. Viewing these snapshots does not run a new model assessment.</p>
+        </section>
+        <div id="reviewer-stats" class="reviewer-stats"></div>
+        <div class="reviewer-grid">
+          <section class="card review-card full-width"><div class="section-heading"><span class="step-label">A</span><h2>Inquiry plan</h2><span class="quiet-tag">INFORMATION, NOT FAVORABILITY</span></div><p class="card-description">Each target defines what would adequately characterize an uncertainty, including acceptable unknowns.</p><div id="inquiry-plan"></div></section>
+          <section class="card review-card"><div class="section-heading"><span class="step-label">B</span><h2>Reported evidence</h2></div><p class="card-description">Attributed claims, with corrections preserved.</p><div id="claims"></div></section>
+          <section class="card review-card"><div class="section-heading"><span class="step-label">C</span><h2>Program lens</h2></div><p class="card-description">The selected profile's mapping onto the same venture facts.</p><div id="criteria"></div></section>
+          <section class="card review-card"><div class="section-heading"><span class="step-label">D</span><h2>Latest answer assessment</h2></div><div id="assessment"></div></section>
+          <section class="card review-card"><div class="section-heading"><span class="step-label">E</span><h2>Question selection</h2></div><div id="decisions"></div></section>
+          <section class="card review-card full-width"><div class="section-heading"><span class="step-label">F</span><h2>Retrieved context</h2><span class="quiet-tag">ACTUAL PASSAGES</span></div><p class="card-description">Source passages inform investigation. They do not verify this applicant's claims.</p><div id="lookups"></div></section>
+          <section class="card review-card"><div class="section-heading"><span class="step-label">G</span><h2>Venture & opportunity</h2></div><div id="venture-model"></div></section>
+          <section class="card review-card"><div class="section-heading"><span class="step-label">H</span><h2>Traceable structure</h2></div><div id="graphs"></div></section>
+          <section id="report-card" class="card review-card full-width" hidden><div class="section-heading"><span class="step-label">I</span><h2>Completed review</h2><span class="quiet-tag">HUMAN REVIEW REQUIRED</span></div><div id="report"></div></section>
+          <section class="card review-card full-width"><div class="section-heading"><span class="step-label">↳</span><h2>Pinned configuration</h2></div><p class="card-description">This session retains its original profile and runtime snapshots. Configuration edits apply to new sessions.</p><div id="snapshots"></div></section>
+        </div>
+      </div>
+    </section>
+    <footer class="site-footer"><span>aperture <span class="footer-divider">/</span> AC215 · Interview service</span><span>Clarity before conclusions.</span><span id="health-detail">Local interview workspace</span></footer>
+  </main>
+  <dialog id="graph-dialog" class="graph-dialog" aria-labelledby="graph-title" aria-describedby="graph-description">
+    <header class="graph-header"><div><p class="eyebrow">FOLLOW THE EVIDENCE</p><h2 id="graph-title">How the investigation evolves</h2><p id="graph-description">Replay saved answers, see what changed, and inspect the recorded reason for the next question.</p></div><button id="close-graph-button" class="button secondary" type="button" aria-label="Close evidence graph" autofocus>Close ×</button></header>
+    <div class="graph-controls"><div class="graph-filter"><label for="graph-revision-select">Saved revision</label><select id="graph-revision-select"><option value="">Latest saved state</option></select></div><div class="graph-filter graph-target-filter"><label for="graph-target-select">Investigation focus</label><select id="graph-target-select"><option value="">Full graph</option></select></div><button id="refresh-graph-button" class="button secondary" type="button">Refresh</button><button id="download-graph-button" class="button secondary" type="button" disabled>Download graph ↓</button><button id="download-evolution-button" class="button secondary" type="button" disabled>Download investigation ↓</button></div>
+    <p id="graph-snapshot-status" class="graph-snapshot-status" role="status"></p>
+    <section class="graph-evolution-controls" aria-label="Investigation timeline"><div class="graph-playback"><label class="graph-follow-label"><input id="graph-follow-toggle" type="checkbox" checked> Follow latest saved state</label><div class="graph-replay-buttons"><button id="graph-replay-prev" type="button" aria-label="Previous saved milestone">←</button><button id="graph-replay-play" type="button" aria-pressed="false">Play replay</button><button id="graph-replay-next" type="button" aria-label="Next saved milestone">→</button></div><label class="graph-detailed-label"><input id="graph-detailed-toggle" type="checkbox"> Include processing stages</label></div><label for="graph-milestone-select" class="sr-only">Replay milestone</label><select id="graph-milestone-select"><option value="">Loading saved milestones…</option></select><p id="graph-evolution-status" class="field-hint" role="status">Replay reads saved revisions; it never generates answers.</p></section>
+    <div id="graph-error" class="notice error graph-error" role="alert" hidden></div>
+    <div id="graph-loading" class="graph-loading" role="status" hidden><span class="spinner" aria-hidden="true"></span>Loading the saved graph…</div>
+    <div class="graph-evolution-panels"><section id="graph-strategy" class="graph-strategy" aria-labelledby="graph-strategy-title"><div class="graph-panel-heading"><p class="eyebrow">RECORDED INTERVIEW STRATEGY</p><h3 id="graph-strategy-title">What the next question can resolve</h3></div><div id="graph-strategy-content"><p class="empty-copy">Load a saved state to inspect its selected question.</p></div></section>
+    <details id="graph-changes" class="graph-changes" open><summary id="graph-changes-summary">What changed in this answer cycle</summary><div id="graph-change-list"></div></details>
+    </div>
+    <div class="graph-toolbar"><div class="graph-legend" aria-label="Graph legend"><span><i class="legend-venture" aria-hidden="true"></i>Venture evidence</span><span><i class="legend-context" aria-hidden="true"></i>Source context</span><span><i class="legend-inactive" aria-hidden="true"></i>Superseded link</span></div><div class="graph-zoom"><button id="graph-zoom-out" type="button" aria-label="Zoom out">−</button><output id="graph-zoom-label" aria-live="polite">100%</output><button id="graph-zoom-in" type="button" aria-label="Zoom in">＋</button><button id="graph-zoom-fit" type="button">Fit width</button></div></div>
+    <div class="graph-evolution-legend" aria-label="Answer-cycle change legend"><span><i aria-hidden="true"></i>New</span><span><i class="changed" aria-hidden="true"></i>Changed</span><span><i class="superseded" aria-hidden="true"></i>Superseded</span><span>Highlights compare against the displayed baseline.</span></div>
+    <div id="graph-workspace" class="graph-workspace"><div class="graph-visual"><div id="graph-canvas" class="graph-canvas" tabindex="0" role="region" aria-label="Scrollable evidence graph" aria-describedby="graph-help"></div><div class="graph-canvas-footer"><p id="graph-help">Scroll to explore. Select a node to highlight its connections; use arrow keys between nodes and Enter to inspect. Record positions remain stable across saved revisions.</p><label class="graph-label-toggle"><input id="graph-labels-toggle" type="checkbox"> Show all edge labels</label></div></div><aside id="graph-inspector" class="graph-inspector" aria-label="Selected graph record" aria-live="polite"><p class="empty-copy">Select a graph record to see its evidence and qualifications.</p></aside></div>
+    <details id="graph-rag-trail" class="graph-rag-trail"><summary>Retrieval trail · queries, scope, and actual passages</summary><div id="graph-rag-content"></div></details>
+    <details class="graph-limits"><summary>How to interpret this graph</summary><div id="graph-limits-content"></div></details>
+    <footer class="graph-footer">This is a read-only view of saved records. Opening it makes no model call and does not change the interview. The interview clock continues. Context sources do not verify company claims.</footer>
+  </dialog>
+  <dialog id="new-session-dialog"><h2>Begin a new interview?</h2><p>The current session stays saved on the server. Export its trace or save its session link if you want to return to it.</p><div class="dialog-actions"><button id="cancel-new-session" class="button secondary" type="button">Keep working</button><button id="confirm-new-session" class="button primary" type="button">New interview</button></div></dialog>
+  <dialog id="explanation-dialog" class="explanation-dialog" aria-labelledby="explanation-title" aria-describedby="explanation-meta">
+    <header class="explanation-header"><div><p class="eyebrow">EVIDENCE BEHIND THE DECISION</p><h2 id="explanation-title">Recorded explanation</h2><p id="explanation-meta" class="field-hint">Reading saved interview evidence.</p></div><button id="close-explanation-button" class="button secondary explanation-close" type="button" aria-label="Close explanation" autofocus>Close <span aria-hidden="true">×</span></button></header>
+    <div id="explanation-loading" class="explanation-loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading the recorded explanation…</div>
+    <div id="explanation-error" class="notice error" role="alert" hidden></div>
+    <div id="explanation-content" class="explanation-content"></div>
+    <footer class="explanation-footer">This view reads saved evidence and decisions. It does not change the interview or run a new model assessment. The interview clock continues while it is open.</footer>
+  </dialog>
+</body>
+</html>

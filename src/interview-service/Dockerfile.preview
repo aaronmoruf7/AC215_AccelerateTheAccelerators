@@ -1,0 +1,14 @@
+# Build in a temporary context containing this file and the verified frozen
+# data/ release tree. This intentionally does not collect sources or copy ADC.
+# Supply an explicit locally built interview image or immutable registry digest.
+ARG INTERVIEW_BASE_IMAGE
+FROM ${INTERVIEW_BASE_IMAGE}
+COPY data/releases/ms2-local-v2.json /app/data/releases/ms2-local-v2.json
+COPY data/runtime/corpus-releases/ms2-local-v2/ /app/data/runtime/corpus-releases/ms2-local-v2/
+RUN python -c "from interviewer.corpus_release import verify_release; verify_release('/app/data/releases/ms2-local-v2.json', data_dir='/app/data')"
+ENV SENTENCE_TRANSFORMERS_HOME=/cache/embeddings HF_HOME=/cache/huggingface \
+    OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2', revision='c9745ed1d9f207416be6d2e6f8de32d1f16199bf', device='cpu', cache_folder='/cache/embeddings')"
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+    INTERVIEW_MODE=demo EMBEDDING_BACKEND=sentence_transformers \
+    CORPUS_RELEASE_MANIFEST=/app/data/releases/ms2-local-v2.json

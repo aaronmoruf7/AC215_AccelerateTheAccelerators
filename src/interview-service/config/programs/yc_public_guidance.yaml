@@ -1,0 +1,80 @@
+profile_id: yc_public_guidance
+version: 1.0.0
+name: YC public-guidance profile
+organization_type: accelerator
+use_case: applicant_interview_and_human_review
+source_basis: Derived from YC's public guidance; not YC's internal rubric or admissions model.
+source_refs: [YC01, YC02, YC04, YC05]
+reviewed_at: '2026-10-18'
+mandate_description: Understand the applicant's product, execution, insight, learning, conditional upside and material obstacles through a bounded evidence-linked conversation.
+eligibility_rules: []
+sector_applicability: [general, industrial_software, hardware, biotech, machine_learning]
+stage_applicability: [idea, prototype, preclinical, launched, growth, unknown]
+criteria:
+  - criterion_id: yc_problem_product
+    definition: Can the reviewer understand the product, user and need?
+    relevance_conditions: Relevant to every application; evidence can be qualitative and stage-appropriate.
+    example_evidence: [Specific user workflow, Reported pain, What the product changes]
+    example_gaps: [Unclear user or payer, Undescribed value mechanism]
+    core_conditions: [problem_value]
+    source_refs: [YC01, YC04]
+    mapping_origin: team_operationalization
+    public_basis: YC01 discusses concrete product explanations; YC04 discusses learning from customers.
+  - criterion_id: yc_founder_execution
+    definition: What has the team actually built or accomplished, and what capabilities are available?
+    relevance_conditions: Assess concrete execution at the venture's current stage; do not substitute pedigree or personality.
+    example_evidence: [Specific achievement, Ownership of a critical task, Prototype or experiment]
+    example_gaps: [Unclear execution ownership, Unsupported capability assertion]
+    core_conditions: [execution_capability]
+    source_refs: [YC01, YC02]
+    mapping_origin: team_operationalization
+    public_basis: YC01 discusses specific founder achievements; YC02 discusses ability to build.
+  - criterion_id: yc_insight
+    definition: What particular understanding distinguishes the approach?
+    relevance_conditions: Look for a concrete observation or mechanism; uniqueness need not be conclusively established.
+    example_evidence: [Customer observation, Informed alternative explanation, Identified obstacle]
+    example_gaps: [Undifferentiated assertion, Unexamined competing explanation]
+    core_conditions: [distinctive_insight]
+    source_refs: [YC01]
+    mapping_origin: team_operationalization
+    public_basis: YC01 discusses insight and obstacles.
+  - criterion_id: yc_progress_learning
+    definition: What has changed through building, testing and learning?
+    relevance_conditions: Use evidence appropriate to stage; lack of revenue is not automatic failure.
+    example_evidence: [Dated iteration and its evidence, Comparable experimental result, Concrete reused asset]
+    example_gaps: [Undefined comparison, Unmeasured effort, Unclear lesson]
+    core_conditions: [progress_learning, repeatable_delivery, evidence_validity]
+    source_refs: [YC02, YC04]
+    mapping_origin: team_operationalization
+    public_basis: YC02 discusses progress; YC04 discusses iteration.
+  - criterion_id: yc_upside_path
+    definition: How might a focused initial product become a much larger opportunity?
+    relevance_conditions: Keep the expansion mechanism conditional and distinguish possible demand from observed demand.
+    example_evidence: [Enabling change, Accumulated capability, Conditional adjacent use case]
+    example_gaps: [Missing expansion dependency, Unsupported forecast]
+    core_conditions: [opportunity_conditions]
+    source_refs: [YC01, YC04]
+    mapping_origin: team_operationalization
+    public_basis: YC01 and YC04 motivate ambitious possibilities; this condition schema is our interpretation.
+  - criterion_id: yc_obstacles_plan
+    definition: Which important obstacle is recognized and what action could resolve it?
+    relevance_conditions: Focus on a case-specific dependency, experiment or decision rule.
+    example_evidence: [Named dependency, Next discriminating experiment, Concrete decision rule]
+    example_gaps: [Generic risk list, No feasible next evidence request]
+    core_conditions: [critical_dependency, program_milestone, resource_fit]
+    source_refs: [YC01]
+    mapping_origin: team_operationalization
+    public_basis: YC01 discusses obstacles.
+interview_format:
+  time_target_seconds: 600
+  max_turns: 12
+  time_source_refs: [YC05]
+  time_basis: YC05 describes a ten-minute Zoom conversation. Text elapsed clock, pending-answer grace and turn cap are team implementation choices.
+  mapping_origin: team_operationalization
+question_priority_policy:
+  criterion_order: [yc_problem_product, yc_founder_execution, yc_progress_learning, yc_insight, yc_upside_path, yc_obstacles_plan]
+  mapping_origin: team_operationalization
+  explanation: Resolve a material blocking ambiguity first; otherwise use mandate relevance, discrimination, answerability and burden. Initial proposition/team priority does not force a checklist.
+allowed_source_ids: [YC01, YC02, YC04, YC05]
+allowed_retrieval_scopes: [program_guidance, shared_knowledge, venture_private]
+output_schema: evidence_linked_criterion_review_v1

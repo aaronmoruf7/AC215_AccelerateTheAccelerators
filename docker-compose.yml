@@ -1,0 +1,138 @@
+# One command runs the whole project:
+#
+#     docker compose up --build
+#
+# Three things start from this file. They are independent on purpose.
+#
+#   1. The ML pipeline — three batch containers that run in order and exit.
+#      Each one reads what the previous one wrote, through the shared ./data folder.
+#
+#        data-collector  →  data/raw/        fetch the raw GALI file from the bucket
+#        data-processor  →  data/processed/  label it, select features, split by year
+#        model-training  →  data/models/     train the ranker, write metrics
+#
+#   2. The application API — a long-running web service. It serves the model the
+#      pipeline just trained, so it starts after model-training exits.
+#
+#   3. The interview service — a long-running web app with its own database,
+#      pulled in from src/interview-service/compose.yaml rather than copied here,
+#      so that component stays the owner of its own configuration.
+#
+#   4. The front end — the only thing a person opens. It serves the pages and
+#      proxies /api/ to the application API, so the browser talks to one origin
+#      and one backend. Everything the interview does is reached through that
+#      API, which forwards to the interview service server-side.
+#
+#        http://localhost:3000   the app         (founder: /apply, reviewer: /review)
+#        http://localhost:9000   the application API
+#        http://localhost:8000   the interview service
+#
+# ./data is in .gitignore. Nothing the pipeline writes is ever committed.
+
+name: accelerate-the-accelerators
+
+include:
+  - src/interview-service/compose.yaml
+
+# Every pipeline stage mounts the same folder, which is how one stage hands
+# its output to the next.
+x-pipeline-stage: &pipeline-stage
+  volumes:
+    - ./data:/data
+  restart: "no"
+
+services:
+  # --- stage 1: ingestion -------------------------------------------------
+  data-collector:
+    build: ./src/data-collector
+    <<: *pipeline-stage
+    environment:
+      GCS_BUCKET: ${GCS_BUCKET_DATA:-ac215-accelerator-data}
+      OUTPUT_DIR: /data/raw
+      GOOGLE_CLOUD_PROJECT: ac215-aaron
+    # No credentials are named here, on purpose. With nothing set, the Google
+    # client library asks the machine it is running on: on a GCE VM that is the
+    # metadata server, which hands back a short-lived token for the VM's service
+    # account. Nothing is stored and nothing can be committed.
+    #
+    # A laptop has no metadata server, so it needs the one extra step in
+    # docker-compose.override.yml.example. That file is local only; Compose
+    # loads the override automatically when it exists, and .gitignore keeps it
+    # out of the repo. See docs/pipeline.md.
+
+  # --- stage 2: preprocessing ---------------------------------------------
+  data-processor:
+    build: ./src/data-processor
+    <<: *pipeline-stage
+    environment:
+      INPUT_PATH: /data/raw/GALI_External_DataRelease_2020.xlsx
+      OUTPUT_DIR: /data/processed
+    depends_on:
+      data-collector:
+        condition: service_completed_successfully
+
+  # --- stage 3: training --------------------------------------------------
+  model-training:
+    build: ./src/model-training
+    <<: *pipeline-stage
+    environment:
+      DATA_DIR: /data/processed
+      OUTPUT_DIR: /data/models
+      # Six variants exist; `form` is trained on exactly the fields the
+      # application form collects, and it is the one the API serves.
+      # See docs/model-findings.md.
+      VARIANT: ${VARIANT:-form}
+    depends_on:
+      data-processor:
+        condition: service_completed_successfully
+
+  # --- the application API ------------------------------------------------
+  # Unlike the three stages above, this one does not exit. It opens a port and
+  # waits. Training writes a file and stops; serving keeps a door open.
+  api-service:
+    build: ./src/api-service
+    restart: unless-stopped
+    ports:
+      - "9000:8080"
+    volumes:
+      # The model trained above, read-only. In the deployed image the model is
+      # baked in instead (see src/api-service/build.sh) -- here it is mounted so
+      # a retrain is picked up by restarting one container.
+      - ./data/models:/models:ro
+    environment:
+      MODEL_DIR: /models
+      MODEL_VARIANT: ${VARIANT:-form}
+      DATABASE_URL: postgresql+psycopg://interviewer:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/interviewer
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PORT: 8080
+      # Where the interview service is, on this Compose network. Without it the
+      # default is localhost:8002, which inside this container is nothing, and
+      # every interview fails with a connection error while applications still
+      # score fine -- a failure that is easy to miss.
+      #
+      # INTERVIEW_AUTH_MODE is left at its default of "none" on purpose: on this
+      # private network there is no identity to prove. Deployed, it is "iam" and
+      # the call carries a Google-signed token. See src/api-service/README.md.
+      INTERVIEW_SERVICE_URL: http://app:8000
+    depends_on:
+      model-training:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+
+  # --- the front end ------------------------------------------------------
+  # Static files behind nginx: no build step, no node_modules, no bundler.
+  # It also proxies /api/ and /interview-api/ to the two services, which is
+  # why the browser never makes a cross-origin request.
+  frontend-app:
+    build: ./src/frontend-app
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      API_UPSTREAM: http://api-service:8080
+    depends_on:
+      api-service:
+        condition: service_started

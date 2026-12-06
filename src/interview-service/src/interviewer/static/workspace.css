@@ -1,0 +1,187 @@
+/* Workspace reading scale and layout. Kept separate from record rendering. */
+:root {
+  --reading-size: 14px;
+  --supporting-size: 13px;
+  --metadata-size: 11px;
+  --reading-muted: #5f6962;
+}
+
+/* Keep display typography; give evidence and working controls room to read. */
+.detail-copy, .review-item p, .review-item h3, .target-title,
+.evaluation-finding, .evaluation-question > h4, .evaluation-change > h4,
+.evaluation-detail-item .detail-copy, .evaluation-change-preview .detail-copy,
+.explanation-content .detail-copy, .message-body, .message.founder .message-body {
+  font-size: var(--reading-size);
+  line-height: 1.75;
+}
+.small-copy, .card-description, .reviewer-disclaimer, .report-note,
+.evaluation-list, .evaluation-empty-copy, .evaluation-unavailable,
+.evaluation-summary-section h4, .evaluation-unassessed,
+.explanation-item h4, .explanation-section > .small-copy, .key-values {
+  font-size: var(--supporting-size);
+  line-height: 1.7;
+}
+.detail-label, .claim-source, .source-card .claim-source,
+.evaluation-snapshot-intro > .claim-source, .evaluation-detail-item .claim-source,
+.explanation-content .detail-label, .explanation-content .claim-source,
+.key-values dt, .field-hint, .evaluation-evidence-note, .evaluation-footnote,
+.explanation-footer, .evidence-reference, .target-id {
+  font-size: var(--metadata-size);
+  color: var(--reading-muted);
+}
+.detail-label { letter-spacing: .65px; }
+.claim-quote, .evaluation-detail-item .claim-quote,
+.explanation-content .claim-quote, .explanation-content .context-quote {
+  font-size: 15px;
+  line-height: 1.75;
+  color: #465349;
+}
+.tag, .evaluation-status .tag { font-size: 11px; letter-spacing: 0; }
+.button, .evaluation-tabs button, .evaluation-heading > .button,
+.evaluation-toolbar > .text-button, .explain-button,
+.message.founder .explain-button, .explanation-details > summary,
+.evaluation-evidence-details > summary { font-size: 12px; }
+.button-group { flex-wrap: wrap; }
+.evaluation-heading { padding-block: 22px 18px; }
+.evaluation-summary-section { padding: 16px 18px; }
+.evaluation-summary-section h4 { color: var(--ink); }
+.evaluation-change-pair { gap: 14px; padding: 12px; }
+.evaluation-tabs button { min-height: 40px; }
+
+/* A compact top area leaves the investigation visible at normal laptop sizes. */
+.graph-dialog { max-width: 1440px; width: calc(100vw - 40px); }
+.graph-header { padding: 14px 22px 12px; gap: 16px; }
+.graph-header h2 { font-size: 26px; margin: 3px 0 5px; }
+.graph-header .eyebrow { font-size: 10px; letter-spacing: 1.2px; }
+.graph-header p:not(.eyebrow) { font-size: 12px; line-height: 1.5; }
+.graph-header > .button { font-size: 12px; min-height: 36px; }
+.graph-controls { padding: 12px 22px 8px; gap: 10px; }
+.graph-filter label { font-size: 11px; margin-bottom: 4px; }
+.graph-filter select, .graph-controls > .button {
+  font-size: 12px;
+  min-height: 38px;
+  padding-block: 8px;
+}
+.graph-snapshot-status { font-size: 11px; line-height: 1.5; padding: 0 22px 10px; }
+.graph-evolution-controls { padding: 11px 22px 9px; }
+.graph-playback { gap: 14px; margin-bottom: 7px; }
+.graph-follow-label, .graph-detailed-label { font-size: 11px; line-height: 1.5; }
+.graph-replay-buttons button { font-size: 11px; min-height: 34px; }
+#graph-milestone-select { font-size: 12px; padding-block: 8px; min-height: 36px; }
+#graph-evolution-status { font-size: 11px; line-height: 1.5; margin-top: 5px; }
+.graph-strategy, .graph-changes { padding: 15px 22px; }
+.graph-panel-heading { gap: 6px 14px; margin-bottom: 10px; }
+.graph-panel-heading h3 { font-size: 22px; }
+.graph-panel-heading .eyebrow { font-size: 10px; letter-spacing: 1.2px; }
+.graph-evolution-panels #graph-strategy-content,
+.graph-evolution-panels #graph-change-list { max-height: 228px; }
+#graph-strategy-content, .graph-strategy .detail-copy,
+.evolution-list, .axis-value { font-size: 14px; line-height: 1.7; }
+.graph-strategy .detail-label { font-size: 11px; margin-top: 12px; }
+.evolution-strategy-note, .evolution-strategy-state, .evolution-rank-labels,
+.axis-note, .target-axis dt, .investigation-phase, .investigation-provenance,
+.investigation-grounding, .investigation-reference { font-size: 11px; line-height: 1.6; }
+.evolution-strategy-note { margin-top: 8px; }
+.evolution-strategy-state { margin-bottom: 6px; }
+.evolution-alternatives > summary, .evolution-raw > summary,
+.evolution-target-dimensions > summary, .investigation-obligations > summary,
+.investigation-event > summary, .investigation-pending > summary,
+.requirement-assessment > summary, .requirement-assessment-sources,
+.requirement-assessment-materials, .investigation-search-entrypoint > summary {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.investigation-check h5, .requirement-assessment-row h5,
+.evolution-target-dimensions h4, .investigation-warning,
+.investigation-source-link { font-size: 13px; line-height: 1.7; }
+.investigation-check .claim-quote, .requirement-assessment .claim-quote { font-size: 14px; }
+.investigation-event, .investigation-pending { padding: 10px 12px; margin-block: 10px; }
+.investigation-event[open] > summary { padding-bottom: 7px; font-weight: 600; }
+.evolution-raw pre { font-size: 11px; }
+.target-axis { grid-template-columns: minmax(112px, .35fr) minmax(0, 1fr); gap: 12px; }
+.graph-changes > summary { font-size: 12px; }
+.evolution-change-baseline, .evolution-change .detail-label { font-size: 11px; }
+.evolution-change > summary, .evolution-change .detail-copy,
+.evolution-change-group > summary { font-size: 13px; line-height: 1.6; }
+.evolution-diff-table { font-size: 12px; }
+.evolution-diff-table thead th { font-size: 11px; }
+
+/* Evidence inspection remains distinct from public research context. */
+.graph-toolbar { padding: 9px 22px; gap: 10px; }
+.graph-legend, .graph-evolution-legend { font-size: 11px; gap: 12px; }
+.graph-evolution-legend { padding: 7px 22px; }
+.graph-zoom button { font-size: 12px; min-height: 32px; min-width: 32px; }
+.graph-zoom output { font-size: 11px; }
+.graph-workspace { grid-template-columns: minmax(0, 1fr) 330px; }
+.graph-node-title { font-size: 13px; }
+.graph-node-kind { font-size: 10px; letter-spacing: .5px; }
+.graph-node-status { font-size: 10px; }
+.graph-band-label { font-size: 11px; letter-spacing: 1px; }
+.graph-lane-label { font-size: 12px; }
+.graph-inspector { padding: 18px 20px; }
+.graph-inspector-title { font-size: 14px !important; line-height: 1.7 !important; }
+.graph-inspector .detail-copy, .graph-inspector-list,
+.graph-reference-button, .graph-lookup .detail-copy { font-size: 13px; line-height: 1.7; }
+.graph-inspector .claim-quote, .graph-passage > .claim-quote { font-size: 15px; }
+.graph-inspector .detail-label, .graph-inspector > .claim-source,
+.graph-reference-id, .graph-relation-button, .graph-record-details > summary,
+.graph-passage > .claim-source, .graph-canvas-footer p, .graph-label-toggle,
+.graph-inspector a, .graph-passage a, .graph-footer { font-size: 11px; }
+.graph-inspector-note { font-size: 12px !important; }
+.graph-rag-trail > summary, .graph-limits > summary,
+.graph-passage > summary, .graph-lookup h4 { font-size: 13px; }
+.graph-canvas-footer { padding: 10px 16px; }
+
+/* Saved progress is informational. Only a recorded failure uses the error tone. */
+.session-error:not(.error) {
+  color: var(--ink);
+  background: #f1f3e9;
+  border-color: #d8ddcb;
+}
+.session-error .session-progress-stage { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.session-error #session-error-text { font-size: 13px; line-height: 1.6; }
+.session-error #session-progress-refresh { margin-top: 8px; font-size: 12px; line-height: 1.6; }
+
+@media (max-width: 1000px) {
+  .graph-workspace { grid-template-columns: minmax(0, 1fr) 300px; }
+  .graph-controls { gap: 8px; }
+  .graph-panel-heading { align-items: flex-start; flex-direction: column; }
+  .graph-panel-heading h3 { font-size: 21px; }
+}
+
+@media (max-width: 680px) {
+  .graph-dialog { width: calc(100vw - 16px); }
+  .graph-header { padding: 12px 14px; gap: 10px; }
+  .graph-header h2 { font-size: 23px; line-height: 1.15; }
+  .graph-header .eyebrow { font-size: 9px; }
+  .graph-header p:not(.eyebrow) { font-size: 11px; }
+  .graph-header > .button { padding-inline: 9px; min-height: 40px; }
+  .graph-controls { padding: 11px 14px 8px; gap: 8px; }
+  .graph-filter select, .graph-controls > .button { min-height: 42px; }
+  .graph-controls > .button { white-space: normal; line-height: 1.4; }
+  .graph-controls > #refresh-graph-button { grid-column: 1 / -1; }
+  .graph-snapshot-status { padding: 0 14px 9px; }
+  .graph-evolution-controls { padding: 10px 14px; }
+  .graph-playback { gap: 10px; }
+  .graph-detailed-label { margin: 0; width: 100%; }
+  .graph-replay-buttons { margin-left: 0; }
+  .graph-replay-buttons button { min-height: 40px; padding-inline: 10px; }
+  #graph-milestone-select { min-height: 42px; }
+  .graph-strategy, .graph-changes { padding: 14px; }
+  .graph-panel-heading { margin-bottom: 8px; }
+  .graph-evolution-panels #graph-strategy-content { max-height: 260px; }
+  .graph-evolution-panels #graph-change-list { max-height: 210px; }
+  .target-axis { grid-template-columns: 1fr; gap: 4px; }
+  .graph-toolbar, .graph-evolution-legend { padding-inline: 14px; }
+  .graph-workspace { grid-template-columns: 1fr; }
+  .graph-inspector { padding: 18px 14px; }
+  .graph-canvas-footer { padding: 10px 14px; }
+  .graph-label-toggle { white-space: normal; }
+  .graph-rag-trail, .graph-limits { margin-inline: 14px; }
+  .graph-footer { padding: 14px; }
+  .evaluation-tabs button { font-size: 11px; min-height: 44px; }
+  .evaluation-change-pair { grid-template-columns: 1fr; }
+  .explanation-header .field-hint { font-size: 11px; }
+  .explanation-summary { font-size: 14px !important; }
+  .explanation-question { font-size: 19px; }
+}

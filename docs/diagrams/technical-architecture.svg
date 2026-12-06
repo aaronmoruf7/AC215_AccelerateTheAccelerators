@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 850" width="1400" height="850"
+     role="img" aria-label="Technical architecture. Developers and data scientists push code to GitHub and images to Google Artifact Registry, and start Vertex AI Pipelines from the command line. Users open a browser against the frontend app, which runs locally under Docker Compose and is not yet deployed; nginx on port 8080 proxies slash api to the api-service on Cloud Run over HTTPS 443. Inside GCP project ac215-aaron in region us-east1: Artifact Registry holds the data-processor, model-training, api-service and interview-service images; Vertex AI Pipelines runs process, train and an evaluate gate; a GCS bucket holds the GALI data, pipeline root and models; Cloud Run runs api-service and interview-ms3-preview, both on port 8080 and both scaling to zero; the api-service calls the interview service over HTTPS 443 with an IAM token; both reach Cloud SQL PostgreSQL 17 through the Cloud SQL connector; and the interview service calls Gemini 3.5 Flash through Vertex AI.">
+  <title>Technical architecture</title>
+  <defs>
+    <marker id="t" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto-start-reverse">
+      <path d="M0,0 L10,4 L0,8 z" fill="#8a8a8a"/>
+    </marker>
+    <g id="c2">
+      <ellipse cx="-14" cy="4" rx="14" ry="11"/>
+      <ellipse cx="6" cy="-2" rx="18" ry="14"/>
+      <ellipse cx="22" cy="5" rx="12" ry="10"/>
+      <rect x="-28" y="4" width="52" height="11" rx="5"/>
+    </g>
+    <g id="d2">
+      <ellipse cx="0" cy="-11" rx="19" ry="6"/>
+      <ellipse cx="0" cy="0" rx="19" ry="6"/>
+      <ellipse cx="0" cy="11" rx="19" ry="6"/>
+    </g>
+  </defs>
+
+  <rect x="0" y="0" width="1400" height="850" fill="#ffffff"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+
+    <text x="30" y="32" font-size="22" fill="#1a1a1a">Technical Architecture</text>
+
+    <!-- ===== people ===== -->
+    <text x="46" y="46" font-size="12" font-weight="700" fill="#555">Developers / Data Scientists</text>
+    <rect x="40" y="52" width="620" height="98" fill="#f7d2d2"/>
+    <g fill="#ffffff" stroke="#9a9a9a" stroke-width="1.1">
+      <rect x="70" y="82" width="160" height="40" rx="5"/>
+      <rect x="250" y="82" width="190" height="40" rx="5"/>
+      <rect x="460" y="82" width="170" height="40" rx="5"/>
+    </g>
+    <g font-size="14" fill="#1a1a1a" text-anchor="middle">
+      <text x="150" y="107">IDE / CLI</text>
+      <text x="345" y="107">Docker Compose</text>
+      <text x="545" y="107">Browser</text>
+    </g>
+
+    <text x="706" y="46" font-size="12" font-weight="700" fill="#555">Users — founders and reviewers</text>
+    <rect x="700" y="52" width="440" height="98" fill="#f7d2d2"/>
+    <rect x="840" y="82" width="160" height="40" rx="5" fill="#ffffff" stroke="#9a9a9a" stroke-width="1.1"/>
+    <text x="920" y="107" font-size="14" fill="#1a1a1a" text-anchor="middle">Browser</text>
+
+    <!-- ===== source control ===== -->
+    <text x="46" y="212" font-size="12" font-weight="700" fill="#555">Source Control</text>
+    <rect x="40" y="218" width="240" height="86" fill="#ececec" stroke="#777" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <rect x="58" y="246" width="204" height="42" rx="5" fill="#ffffff" stroke="#9a9a9a" stroke-width="1.1"/>
+    <text x="160" y="272" font-size="14" fill="#1a1a1a" text-anchor="middle">GitHub</text>
+
+    <!-- ===== local ===== -->
+    <text x="706" y="212" font-size="12" font-weight="700" fill="#b05a3c">Local — Docker Compose (not yet deployed)</text>
+    <rect x="700" y="218" width="440" height="92" fill="none" stroke="#b05a3c" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <rect x="722" y="238" width="396" height="56" rx="6" fill="#cfe4e4" stroke="#7aa8a8" stroke-width="1.1"/>
+    <text x="920" y="261" font-size="13" fill="#1a1a1a" text-anchor="middle">frontend-app · nginx :8080</text>
+    <text x="920" y="280" font-size="10" fill="#666" text-anchor="middle">serves the pages, proxies /api/</text>
+
+    <!-- ===== GCP ===== -->
+    <text x="50" y="354" font-size="12" font-weight="700" fill="#555">GCP — project ac215-aaron · region us-east1</text>
+    <rect x="40" y="360" width="1320" height="450" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+    <!-- Artifact Registry -->
+    <text x="76" y="400" font-size="12" font-weight="700" fill="#555">Google Artifact Registry</text>
+    <rect x="70" y="406" width="266" height="190" rx="4" fill="#ddd6f0" stroke="#9b8ec9" stroke-width="1.2"/>
+    <g fill="#ffffff" stroke="#9b8ec9" stroke-width="1.1">
+      <rect x="86" y="424" width="234" height="30" rx="4"/>
+      <rect x="86" y="462" width="234" height="30" rx="4"/>
+      <rect x="86" y="500" width="234" height="30" rx="4"/>
+      <rect x="86" y="538" width="234" height="30" rx="4"/>
+    </g>
+    <g font-size="12" fill="#1a1a1a" text-anchor="middle">
+      <text x="203" y="444">data-processor image</text>
+      <text x="203" y="482">model-training image</text>
+      <text x="203" y="520">api-service image</text>
+      <text x="203" y="558">interview-service image</text>
+    </g>
+    <text x="203" y="585" font-size="9" fill="#666" text-anchor="middle">us-east1-docker.pkg.dev/ac215-aaron/accelerator</text>
+
+    <!-- Vertex AI Pipelines -->
+    <text x="402" y="400" font-size="12" font-weight="700" fill="#555">Vertex AI Pipelines</text>
+    <rect x="396" y="406" width="266" height="190" rx="4" fill="#cfe0f7" stroke="#7fa6d9" stroke-width="1.2"/>
+    <g fill="#ffffff" stroke="#7fa6d9" stroke-width="1.1">
+      <rect x="412" y="428" width="234" height="36" rx="4"/>
+      <rect x="412" y="480" width="234" height="36" rx="4"/>
+      <rect x="412" y="532" width="234" height="36" rx="4"/>
+    </g>
+    <g font-size="13" fill="#1a1a1a" text-anchor="middle">
+      <text x="529" y="451">process</text>
+      <text x="529" y="503">train</text>
+      <text x="529" y="555">evaluate (gate)</text>
+    </g>
+    <g stroke="#7fa6d9" stroke-width="2" marker-end="url(#t)">
+      <line x1="529" y1="466" x2="529" y2="477"/>
+      <line x1="529" y1="518" x2="529" y2="529"/>
+    </g>
+
+    <!-- GCS -->
+    <text x="76" y="640" font-size="12" font-weight="700" fill="#555">GCS Bucket</text>
+    <rect x="70" y="646" width="266" height="130" rx="4" fill="#ececec" stroke="#9a9a9a" stroke-width="1.2"/>
+    <g fill="#555"><use href="#c2" x="203" y="688"/></g>
+    <text x="203" y="729" font-size="13" fill="#1a1a1a" text-anchor="middle">ac215-accelerator-data</text>
+    <text x="203" y="748" font-size="10" fill="#666" text-anchor="middle">GALI data · pipeline-root · models</text>
+
+    <!-- Cloud Run -->
+    <text x="766" y="400" font-size="12" font-weight="700" fill="#555">Cloud Run — both services scale to zero</text>
+    <rect x="760" y="406" width="580" height="190" rx="4" fill="#cfe4e4" stroke="#7aa8a8" stroke-width="1.2"/>
+    <g fill="#ffffff" stroke="#7aa8a8" stroke-width="1.1">
+      <rect x="780" y="442" width="240" height="100" rx="5"/>
+      <rect x="1100" y="442" width="220" height="100" rx="5"/>
+    </g>
+    <g text-anchor="middle" fill="#1a1a1a">
+      <text x="900" y="472" font-size="14">api-service</text>
+      <text x="900" y="492" font-size="11" fill="#666">:8080</text>
+      <text x="900" y="516" font-size="9" fill="#666">model baked into the image</text>
+      <text x="1210" y="472" font-size="13">interview-ms3-preview</text>
+      <text x="1210" y="492" font-size="11" fill="#666">:8080</text>
+    </g>
+
+    <!-- Cloud SQL -->
+    <text x="766" y="640" font-size="12" font-weight="700" fill="#555">Cloud SQL</text>
+    <rect x="760" y="646" width="280" height="130" rx="4" fill="#ececec" stroke="#9a9a9a" stroke-width="1.2"/>
+    <g fill="#555"><use href="#d2" x="900" y="690"/></g>
+    <text x="900" y="729" font-size="13" fill="#1a1a1a" text-anchor="middle">accelerator-db</text>
+    <text x="900" y="748" font-size="10" fill="#666" text-anchor="middle">PostgreSQL 17</text>
+
+    <!-- Vertex AI / Gemini -->
+    <text x="1076" y="640" font-size="12" font-weight="700" fill="#555">Vertex AI</text>
+    <rect x="1070" y="646" width="270" height="130" rx="4" fill="#d6ecd6" stroke="#86b386" stroke-width="1.2"/>
+    <rect x="1090" y="684" width="230" height="46" rx="5" fill="#ffffff" stroke="#86b386" stroke-width="1.1"/>
+    <text x="1205" y="712" font-size="14" fill="#1a1a1a" text-anchor="middle">Gemini 3.5 Flash</text>
+
+    <!-- ===== arrows ===== -->
+    <g stroke="#8a8a8a" stroke-width="2.5" fill="none" marker-end="url(#t)">
+      <line x1="160" y1="152" x2="160" y2="214"/>
+      <line x1="300" y1="152" x2="300" y2="402"/>
+      <line x1="529" y1="152" x2="529" y2="402"/>
+      <line x1="920" y1="152" x2="920" y2="234"/>
+      <line x1="920" y1="312" x2="920" y2="438"/>
+      <polyline points="203,404 203,384 1210,384 1210,402"/>
+      <line x1="338" y1="482" x2="392" y2="482"/>
+      <polyline points="529,598 529,616 203,616 203,642"/>
+      <line x1="1024" y1="492" x2="1096" y2="492" marker-start="url(#t)"/>
+      <line x1="880" y1="598" x2="880" y2="642" marker-start="url(#t)"/>
+      <line x1="1210" y1="598" x2="1210" y2="642" marker-start="url(#t)"/>
+    </g>
+
+    <g font-size="11" fill="#555">
+      <text x="172" y="192">git push</text>
+      <text x="312" y="250">docker push · HTTPS 443</text>
+      <text x="541" y="330">CLI · HTTPS 443</text>
+      <text x="932" y="200">HTTP 3000 → 8080</text>
+      <text x="932" y="356">HTTPS 443 · /api/ proxy</text>
+      <text x="700" y="376" text-anchor="middle">image pull · HTTPS 443</text>
+      <text x="365" y="472" font-size="9" text-anchor="middle">image pull</text>
+      <text x="372" y="634" text-anchor="middle">read / write · HTTPS 443</text>
+      <text x="1060" y="566" text-anchor="middle">HTTPS 443 · IAM token</text>
+      <text x="892" y="628">Cloud SQL connector</text>
+      <text x="1222" y="628">HTTPS 443</text>
+    </g>
+
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+[project]
+name = "model-training"
+version = "0.2.0"
+description = "Train a ranker on labelled GALI applications"
+requires-python = ">=3.11"
+dependencies = [
+    "joblib>=1.4",
+    "pandas>=2.2",
+    "pyarrow>=16.0",
+    "scikit-learn>=1.5",
+    "wandb>=0.18",
+]
