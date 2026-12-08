@@ -26,6 +26,9 @@ node_modules/
 
 # Downloaded sources, model caches and applicant/session state.
 /data/
+# Assembled by build.sh: Dockerfile.preview plus the frozen release tree.
+# Same third-party snapshot as /data/, so it must never be committed either.
+/.preview-context/
 data/raw/
 data/normalized/
 data/runtime/

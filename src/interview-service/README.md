@@ -200,6 +200,74 @@ not need manually supplied inventory/cards; package installation, embedding
 weights and current source collection still need network access or prepared
 caches. Exact frozen-release replay is a separate provisioning choice.
 
+### Building the deployed image: the frozen release has to be staged
+
+That last sentence — *"exact frozen-release replay is a separate provisioning
+choice"* — described a gap that turned into a real problem. The image the
+cluster runs is pinned to a frozen release and sets
+
+```
+CORPUS_RELEASE_MANIFEST=/app/data/releases/ms2-local-v2.json
+```
+
+`corpus_release.verify_release` runs at start-up, before any database, model or
+network work, and raises rather than serving a corpus it cannot identify. But
+the snapshot lives under `data/`, which is gitignored — the inventory records
+the source material's redistribution rights as `unassessed`, so it is not ours
+to put in a public repository — and `.dockerignore` excludes it as well, and
+the Dockerfile never copied it. The image in the registry contained the files;
+nothing in the repository explained how. A clean build produced a container
+that started and then exited:
+
+```
+ReleaseError: Required local corpus file is missing: ms2-local-v2.json
+```
+
+That made every change to this component undeployable, and made that one image
+a single point of failure — if it were deleted from Artifact Registry the
+service could not be restored. It was [issue
+#50](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/50).
+
+**The release now lives in the bucket and the build pulls it.** This is the same
+shape of answer as `api-service/fetch_model.py`: keep the payload in an artifact
+store, name a version, fetch it at build time, verify it.
+
+```sh
+./build.sh                              # pull the default release, verify, build
+WITH_GOOGLE=true ./build.sh             # include the optional live-Gemini extra
+CORPUS_RELEASE=ms2-local-v3 ./build.sh  # a different release
+CORPUS_SOURCE=disk ./build.sh           # use the snapshot already under ./data
+```
+
+`fetch_corpus.py` stages `gs://ac215-accelerator-data/corpus-releases/<release>/data`
+into `corpus/`, which the Dockerfile copies to `/app/data`, and then verifies it
+with the service's own `verify_release` — every file's size and sha256 against
+the manifest, the file set matching exactly, the inventory version agreeing, and
+the chunk descriptors re-derived. A build that cannot reach the bucket, or that
+fetches something which does not verify, fails there rather than producing an
+image that starts and then exits. It also writes `corpus_source.json` beside the
+snapshot, so a running container can say which release it holds.
+
+Cloud Build does the same thing with `--shallow`, which checks the hashes using
+only the standard library: the full verifier imports the retrieval module, and
+installing torch and sentence-transformers to check file hashes would add
+minutes to every build. The container re-derives the full release identity when
+it boots regardless, so a bad release fails its own start-up check.
+
+**Publishing a new release.** Freeze it, then upload it before building an image
+from it — an image built with `CORPUS_SOURCE=disk` records that nothing
+identifies which published release it holds:
+
+```sh
+uv run python -m interviewer.corpus_release freeze --release-id ms2-local-v3
+gcloud storage rsync -r data \
+  gs://ac215-accelerator-data/corpus-releases/ms2-local-v3/data --project=ac215-aaron
+```
+
+The bucket is private and stays private. A frozen release is immutable bytes; if
+they are lost, no manifest can recreate them, which is the whole reason they are
+in an artifact store rather than only inside a container.
+
 Linux uses PyTorch's explicit CPU wheel index in the lockfile to avoid downloading unnecessary CUDA libraries. This follows the [uv PyTorch integration guidance](https://docs.astral.sh/uv/guides/integration/pytorch/).
 
 ```sh

@@ -43,7 +43,7 @@ spec:
           # A rebuild also needs --build-arg WITH_GOOGLE=true (see
           # src/interview-service/cloudbuild.yaml), or the optional google
           # extra is omitted and live mode fails only once a session starts.
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:6785fdee62159698d6dba3d78142525d0f098180d05b7a92007becd50300f74a
           ports:
             - containerPort: 8000
           env:

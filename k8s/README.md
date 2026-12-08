@@ -149,15 +149,39 @@ gcloud container clusters delete accelerator --zone=us-east1-b --project=ac215-a
 
 ## Known gaps
 
+**The interview-service image could not be rebuilt, and now can.** Until 7 December the only
+image that ran was one nobody could reproduce: it carried a frozen corpus release under
+`/app/data` that is gitignored and dockerignored, and the Dockerfile never copied it. A clean
+build started and then exited on `Required local corpus file is missing`. The release now lives
+in `gs://ac215-accelerator-data/corpus-releases/`, and `src/interview-service/build.sh` pulls
+and verifies it before building. See that component's README and issue #50.
+
+**The reviewer password used to exist only by hand.** `setup.sh` creates the `reviewer-auth`
+secret now, from the `reviewer-password` secret in Secret Manager. Before that, the front-end
+deployment mounted a secret nothing in the repository created, so rebuilding the cluster would
+have produced a pod that could not start — the volume is not optional. It is the same class of
+problem as the corpus: the cluster worked, and the recipe for it was incomplete.
+
 - **HTTP, not HTTPS.** The public address is a bare IP. A managed certificate
   needs a domain name, which we do not own.
-- **The interview service runs in demo mode** (`INTERVIEW_MODE: demo`), as it
-  does on Cloud Run today. Its questions are templates and one contains the word
-  "illustrative". Decide this before the showcase.
-- **No authentication.** `/apply` and `/review` are separated by route, not by a
-  role check. Nothing links a founder to the reviewer address, but nothing stops
-  someone who types it.
-- **The api-service image carries the model baked in**, staged from local disk
-  by `src/api-service/build.sh`. Until that becomes a pull from the W&B
-  artifact, the image tag identifies the model but does not prove which training
-  run produced it.
+- **The interview service runs in demo mode** (`INTERVIEW_MODE: demo`). Its
+  questions are templates and one contains the word "illustrative". Both routes
+  to a real model are written and tested -- Vertex AI, which needs a paid
+  billing account this project does not have, and the Gemini Developer API,
+  which has a free tier and needs a key. Switching also wants
+  `investigation_max_calls` cut to about 8 from its default of 24, since Gemini
+  tokens were $37 of the $51 that exhausted the first credit. This was blocked
+  on the image being unrebuildable; it no longer is.
+- **Authentication is a shared password, not accounts.** `/review` and the
+  reviewer API calls behind it sit behind HTTP basic auth, from the
+  `reviewer-auth` secret. That is enough to stop a stranger reading the queue;
+  it is not per-user identity, so it cannot say *which* reviewer decided
+  something. `/apply` stays open, because a founder has no account.
+- **The api-service image carries the model baked in**, which is deliberate --
+  rolling back the image rolls back the model. It is now staged from a named
+  W&B artifact by `src/api-service/build.sh`, and the container reports which
+  one at `/models/<variant>/model_source.json`, so the tag no longer merely
+  implies a model. The remaining gap is that CI cannot rebuild this image: it
+  builds one with a placeholder model to prove the Dockerfile assembles, and
+  deploying that would swap a real model for a stub, so api-service is excluded
+  from continuous deployment on purpose.

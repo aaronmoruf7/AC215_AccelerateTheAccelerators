@@ -1,14 +1,37 @@
 # Build in a temporary context containing this file and the verified frozen
 # data/ release tree. This intentionally does not collect sources or copy ADC.
 # Supply an explicit locally built interview image or immutable registry digest.
+#
+# build.sh and cloudbuild.yaml assemble that context: fetch_corpus.py stages the
+# release out of gs://ac215-accelerator-data/corpus-releases/ and verifies it
+# first. Doing it by hand is what left this image unrebuildable (issue #50) --
+# `data/` is gitignored and dockerignored, so nothing recorded where the bytes
+# came from.
 ARG INTERVIEW_BASE_IMAGE
 FROM ${INTERVIEW_BASE_IMAGE}
-COPY data/releases/ms2-local-v2.json /app/data/releases/ms2-local-v2.json
-COPY data/runtime/corpus-releases/ms2-local-v2/ /app/data/runtime/corpus-releases/ms2-local-v2/
-RUN python -c "from interviewer.corpus_release import verify_release; verify_release('/app/data/releases/ms2-local-v2.json', data_dir='/app/data')"
+# Which release goes in. Declared after FROM because an ARG before it belongs to
+# the build stage, not the image, and would expand to empty in the COPY below --
+# producing a build that copies nothing and an image that starts and then exits.
+ARG CORPUS_RELEASE=ms2-local-v2
+COPY data/releases/${CORPUS_RELEASE}.json /app/data/releases/${CORPUS_RELEASE}.json
+COPY data/runtime/corpus-releases/${CORPUS_RELEASE}/ /app/data/runtime/corpus-releases/${CORPUS_RELEASE}/
+# Provenance, written by fetch_corpus.py: which release, which digest, which
+# bucket, when. Copied separately because it sits beside the snapshot rather
+# than inside it -- inside, the verifier would count it as an unlisted extra
+# file and refuse the release.
+COPY data/corpus_source.json /app/data/corpus_source.json
+# The full verifier, run inside the image where the dependencies already are:
+# every file's size and sha256 against the manifest, the file set matching
+# exactly, the inventory version agreeing, and the chunk descriptors re-derived.
+# The build fails here rather than shipping a corpus the service would refuse.
+RUN python -c "from interviewer.corpus_release import verify_release; verify_release('/app/data/releases/${CORPUS_RELEASE}.json', data_dir='/app/data')"
 ENV SENTENCE_TRANSFORMERS_HOME=/cache/embeddings HF_HOME=/cache/huggingface \
     OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+# Warm the embedding cache at the revision the release pins, so the running
+# container never reaches Hugging Face. Without this the pod starts and dies on
+# "We couldn't connect to 'https://huggingface.co'" -- the cluster has no egress
+# to it and the offline flags below make the attempt fatal rather than slow.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2', revision='c9745ed1d9f207416be6d2e6f8de32d1f16199bf', device='cpu', cache_folder='/cache/embeddings')"
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
     INTERVIEW_MODE=demo EMBEDDING_BACKEND=sentence_transformers \
-    CORPUS_RELEASE_MANIFEST=/app/data/releases/ms2-local-v2.json
+    CORPUS_RELEASE_MANIFEST=/app/data/releases/${CORPUS_RELEASE}.json

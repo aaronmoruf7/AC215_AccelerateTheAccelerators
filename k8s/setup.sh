@@ -86,6 +86,60 @@ make_secret() {
 make_secret api-database       api-database-url
 make_secret interview-database interview-ms3-preview-database-url
 
+# The reviewer password, as an htpasswd file.
+#
+# This is not a plain copy like the two above: the front end mounts an htpasswd
+# file, and Secret Manager holds the password itself. Keeping the plaintext
+# there rather than the hash is deliberate -- a hash cannot be read back out and
+# given to a reviewer, and the whole point of this secret is that a person has
+# to type it.
+#
+# Without this block the front-end deployment mounts a secret nothing creates,
+# and the pod never starts: the manifest's volume is not optional. That is how
+# the reviewer password came to exist only as something made by hand, which
+# would have gone unnoticed until the next time the cluster was rebuilt.
+#
+# apr1 rather than bcrypt because every nginx build supports it and openssl can
+# produce it without apache2-utils, which is not installed on a stock Mac.
+make_reviewer_auth() {
+  local user="${REVIEWER_USER:-reviewer}" password hash
+  if ! password="$(g secrets versions access latest --secret=reviewer-password 2>/dev/null)"; then
+    echo "   reviewer-auth SKIPPED -- no 'reviewer-password' secret in Secret Manager."
+    echo "     The front end will start without a password on /review. To add one:"
+    echo "       openssl rand -base64 18 | tr -d '\n' \\"
+    echo "         | gcloud secrets create reviewer-password --data-file=- --project=$PROJECT"
+    echo "     then rerun this script."
+    return 0
+  fi
+  # Re-hashing with a fresh salt would change the secret on every run and force
+  # a pointless restart, so first check whether what is already there matches.
+  # apr1 carries its salt in the hash, between the second and third '$'.
+  local existing salt
+  existing="$(kubectl get secret reviewer-auth -n "$NS" \
+                -o jsonpath='{.data.reviewer\.htpasswd}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+  if [[ "$existing" == "$user:"* ]]; then
+    salt="$(printf '%s' "${existing#*:}" | cut -d'$' -f3)"
+    if [[ -n "$salt" ]] \
+       && [[ "$(printf '%s' "$password" | openssl passwd -apr1 -salt "$salt" -stdin)" == "${existing#*:}" ]]; then
+      echo "   reviewer-auth already matches reviewer-password; left alone"
+      return 0
+    fi
+  fi
+  hash="$(printf '%s' "$password" | openssl passwd -apr1 -stdin)"
+  printf '%s:%s\n' "$user" "$hash" \
+    | kubectl create secret generic reviewer-auth -n "$NS" \
+        --from-file=reviewer.htpasswd=/dev/stdin --dry-run=client -o yaml \
+    | kubectl apply -f - >/dev/null
+  echo "   reviewer-auth for user '$user' from reviewer-password"
+  # subPath mounts do not update in place, so an existing pod keeps the old
+  # file until it restarts. Only roll if the deployment is already there.
+  if kubectl get deploy frontend-app -n "$NS" >/dev/null 2>&1; then
+    kubectl rollout restart deploy/frontend-app -n "$NS" >/dev/null
+    echo "   restarted frontend-app so it picks the file up"
+  fi
+}
+make_reviewer_auth
+
 echo "== kube-dns address for the nginx resolver"
 DNS_IP="$(kubectl get svc kube-dns -n kube-system -o jsonpath='{.spec.clusterIP}')"
 [[ -n "$DNS_IP" ]] || { echo "could not find kube-dns" >&2; exit 1; }
