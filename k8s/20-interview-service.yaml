@@ -2,9 +2,11 @@
 # has no Ingress and its Service is ClusterIP, which is the Kubernetes version
 # of the 403-to-anonymous rule it already enforces on Cloud Run.
 #
-# One replica, matching the maxScale: 1 it runs with today. It loads
+# One replica, matching the maxScale: 1 it ran with on Cloud Run. It loads
 # sentence-transformers at start-up, so it is the memory-heavy pod and a second
-# copy would not fit alongside everything else on a two-node e2-medium cluster.
+# copy would crowd everything else off the two e2-standard-2 nodes. (The node
+# pool started as e2-medium, where nothing scheduled at all: GKE's own system
+# pods already request 736m of the 940m such a node makes allocatable.)
 apiVersion: apps/v1
 kind: Deployment
 metadata:

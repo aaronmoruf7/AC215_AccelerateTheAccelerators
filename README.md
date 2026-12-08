@@ -3,9 +3,16 @@
 **Ranking accelerator applications on outcomes, so reviewers know who to read first — and
 interviewing the ones worth an interview.**
 
-**Milestone 4 starts here:** [the application design document](docs/application-design.md) —
-screens, solution and technical architecture, data flow, one sequence, the API contract and the
-code layout. One command runs everything:
+**It is live. Open http://34.23.98.253** — [`/apply`](http://34.23.98.253/apply) is the
+founder's side and needs no account; [`/review`](http://34.23.98.253/review) is the reviewer's
+and asks for a password. Running on Google Kubernetes Engine, deployed by merging to `main`.
+How that works: [`k8s/README.md`](k8s/README.md).
+
+**Milestone 4's design document** is still the place to understand the system:
+[`docs/application-design.md`](docs/application-design.md) — screens, solution and technical
+architecture, data flow, one sequence, the API contract and the code layout.
+
+To run the whole thing on your own machine instead, one command does it:
 
 ```sh
 docker compose up --build
@@ -33,6 +40,24 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 
 ---
 
+## What Milestone 5 added
+
+| | |
+|---|---|
+| **The app is deployed, publicly** | **http://34.23.98.253** — [`/apply`](http://34.23.98.253/apply) and [`/review`](http://34.23.98.253/review). Three services on Google Kubernetes Engine: `frontend-app` and `api-service` at two replicas each, `interview-service` at one. Only the front end has an address; the other two are `ClusterIP` with `EXTERNAL-IP <none>`, so nginx's proxy is the only way in. Manifests and the reasoning: [`k8s/`](k8s/). |
+| **Kubernetes instead of Cloud Run** | Plain manifests, no Helm and no Terraform, because there is one environment and a reader can see exactly what is applied. Cloud SQL is reached through a `cloud-sql-proxy` sidecar on `127.0.0.1:5432` in both pods that need the database, authorized by Workload Identity rather than a key file. [`k8s/setup.sh`](k8s/setup.sh) pipes the secrets from Secret Manager into the cluster without them ever touching disk. |
+| **Continuous deployment** | Merging to `main` deploys. The `deploy` job in [`ci.yml`](.github/workflows/ci.yml) runs only after lint, tests and every image build pass, authenticates to Google Cloud with **Workload Identity Federation** — no service-account key anywhere in GitHub — applies the manifests, waits on all three rollouts and then verifies `/api/health` reports `model_loaded: true`. A red deploy is a failed check, not a silently broken site. |
+| **Automated retraining** | [`retrain.yml`](.github/workflows/retrain.yml) submits the Vertex pipeline on a push that touches the data processor, the training code or the pipeline itself, every Monday morning, and on request. The pipeline's own evaluate step is the gate. |
+| **The model has provenance** | `src/api-service/build.sh` now pulls a named, versioned **W&B artifact** instead of copying whatever was last trained on somebody's laptop, and [`fetch_model.py`](src/api-service/fetch_model.py) refuses to build an image around a model scoring below the threshold. The running container reports which artifact it came from at `/models/form/model_source.json`. |
+| **The validation threshold, written down** | [`docs/model-validation.md`](docs/model-validation.md) — test AUC ≥ 0.65, why AUC and not accuracy, why 0.65 against the 0.714 the `form` variant reaches, where it is enforced, and what is warned about but deliberately not gated. |
+| **A password on the reviewer side** | MS4's honest gap. `/review` and the reviewer API calls behind it are now behind HTTP basic auth, served from a Kubernetes secret; the founder side stays open, because it has to be. |
+
+**Still open, and visible in the repo:** the interview service runs in demo mode — its questions are
+templates, and one of them says so. The route to real Gemini is written and tested, but the service's
+image cannot currently be rebuilt from this repository, which is
+[issue #50](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/50). The coverage
+gate is still 50% rather than 70%. Both are tracked, not forgotten.
+
 ## What Milestone 4 added
 
 | | |
@@ -43,16 +68,17 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 | **The interview a reviewer can audit** | `GET /interviews/{id}/reviewer` returns the interpretations, concerns and information gaps, each one linked back to the exact words the founder said. A judgement can always be traced to its source. |
 | **Continuous integration** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — ruff, a build of every Python component, and pytest with coverage on every push and pull request. The job fails under 50%. |
 | **System tests** | [`.github/workflows/interviewer.yml`](.github/workflows/interviewer.yml) — Playwright against a real process *and* against the built container, plus saved state surviving a restart, so a packaging mistake cannot pass. |
-| **Tests for the label** | `src/data-processor/tests/` — 15 tests on `build_label`, including the regression a reviewer asked for by name: revenue is measured in dollars gained, not multiples. |
+| **Tests for the label** | `src/data-processor/tests/` — 15 tests on `build_label` (14 passing, 1 expected-to-fail on purpose — see known issues), including the regression a reviewer asked for by name: revenue is measured in dollars gained, not multiples. |
 | **Test documentation** | [`docs/testing.md`](docs/testing.md) — which tools, what each workflow does, how to run everything by hand, and the measured numbers. |
 
 Current coverage: `api-service` 93 tests at 93%, `interview-service` 850 at 92%,
-`data-processor` 14 at 60%. `data-collector` has none yet.
+`data-processor` 15 at 60% (14 passing, 1 expected-to-fail). `data-collector` has none yet.
 
-**Not yet deployed: the front end.** It runs locally against the deployed API, which is what the
-screenshots in the design document show, and it works end to end. Deploying it is a deployment
-step rather than an application change — the same image, with `API_UPSTREAM` pointed at the API's
-URL at start-up. That is Milestone 5, along with Kubernetes.
+At Milestone 4 the front end was not deployed, and that paragraph said so. It is deployed now —
+http://34.23.98.253 — and it turned out to be exactly what was predicted: the same image, with
+`API_UPSTREAM` pointed at the API at start-up. The one surprise is written up in
+[`k8s/README.md`](k8s/README.md): nginx resolves names differently from every other client in a
+pod, so it needs the service's fully-qualified name.
 
 ### Earlier milestones, briefly
 
@@ -300,7 +326,66 @@ and against Cloud Run in [`docs/evidence/cloud-run-deploy.md`](docs/evidence/clo
 
 ---
 
-## How the service is deployed
+## How the application is deployed
+
+**Kubernetes, on Google Kubernetes Engine, at http://34.23.98.253.** All three services run in
+the `accelerator` namespace of a cluster called `accelerator` in `us-east1-b`, two
+`e2-standard-2` nodes. The manifests are plain YAML in [`k8s/`](k8s/) — no Helm, no Terraform,
+because there is one environment and a reader should be able to see exactly what is applied.
+
+| | |
+|---|---|
+| **What has an address** | `frontend-app` only, through a `LoadBalancer` service. `api-service` and `interview-service` are `ClusterIP` and report `EXTERNAL-IP <none>`: nothing outside the cluster can reach them. nginx in the front-end pod proxies `/api/` to the API service, which forwards to the interview service server-side. |
+| **Replicas** | `frontend-app` 2, `api-service` 2, `interview-service` 1. The interview service loads sentence-transformers at start-up, which makes it the memory-heavy pod; it is deliberately single-replica so the rest of the cluster fits alongside it. |
+| **The database** | The same Cloud SQL instance as before. Cloud Run mounted a unix socket for us; Kubernetes has no equivalent, so both pods that need Postgres run a `cloud-sql-proxy:2.14.1` sidecar listening on `127.0.0.1:5432`, and `setup.sh` rewrites the stored connection URLs from socket form to TCP form on the way into the cluster. |
+| **Credentials** | **No key files.** The Kubernetes service account is annotated onto a Google service account through **Workload Identity**, so the proxy authorizes because of where it runs — its logs say `Authorizing with Application Default Credentials`. |
+| **Secrets** | [`k8s/setup.sh`](k8s/setup.sh) pipes them from Secret Manager straight into Kubernetes secrets through a pipe, so they are never written to a file or committed anywhere. |
+| **The reviewer password** | A Kubernetes secret mounted with `subPath` at `/etc/nginx/reviewer.htpasswd`. If the file is absent the entrypoint sets the auth realm to `off`, so the image still runs locally with no password. Note that `subPath` mounts do not update in place — rotating the password needs a pod restart. |
+
+Set the cluster up once, then deploy:
+
+```bash
+bash k8s/setup.sh     # cluster, namespace, Workload Identity, secrets. Idempotent
+bash k8s/deploy.sh    # apply the manifests and wait on the rollouts
+```
+
+In normal use neither is run by hand: **merging to `main` deploys.** The reasoning behind each
+piece, and the known gaps, are in [`k8s/README.md`](k8s/README.md).
+
+### Continuous deployment
+
+The `deploy` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on a push to
+`main`, and only after lint, every image build, the Python tests and the front-end tests have
+passed. It then:
+
+1. authenticates to Google Cloud with **Workload Identity Federation** — GitHub presents a
+   short-lived OIDC token, so there is no service-account key stored in the repository or its
+   secrets. The pool's attribute condition is pinned to this one repository, which is what stops
+   any other repository from presenting a valid token;
+2. builds and pushes the front-end image tagged with the commit SHA;
+3. applies every manifest and sets the new image on the front-end deployment;
+4. waits on all three rollouts, then checks `/api/health` returns `model_loaded: true`.
+
+[`scripts/setup-cicd.sh`](scripts/setup-cicd.sh) creates the pool, the provider and the
+deploying service account, and prints the roles it grants.
+
+**`api-service` is deliberately not rebuilt by CI.** CI builds that image with a *placeholder*
+model to prove the Dockerfile assembles; shipping that to the cluster would replace a real model
+with a stub. A new model is published as a W&B artifact and the image is rebuilt from it
+explicitly — see [`docs/model-validation.md`](docs/model-validation.md).
+
+### Scaling
+
+```bash
+kubectl scale deployment/frontend-app -n accelerator --replicas=4
+kubectl get pods -n accelerator -w
+```
+
+### Before this: Cloud Run
+
+Milestones 3 and 4 deployed the API to Cloud Run, and the script below still works. It is kept
+because the Cloud Run service is what the design document's screenshots were taken against, and
+because the comparison is the clearest way to explain what Kubernetes changed.
 
 Cloud Run, from an image in Artifact Registry, with its data in Cloud SQL. One script does all of it:
 
@@ -374,8 +459,13 @@ cd src/api-service
 docker run --rm -p 8080:8080 accelerator-api:local
 ```
 
-`build.sh` fails loudly if there is no trained model, rather than producing an image that starts and
-then refuses every request. The model is **baked into the image**, so rolling back the image rolls
+`build.sh` pulls the model from a **named W&B artifact** by default (`MODEL_SOURCE=wandb`,
+`MODEL_VERSION=latest`); `MODEL_SOURCE=disk` uses a locally trained one instead. Either way it
+fails loudly rather than producing an image that starts and then refuses every request — and
+`fetch_model.py` additionally refuses any artifact whose test AUC is below the threshold in
+[`docs/model-validation.md`](docs/model-validation.md). The image records what it was given at
+`/models/<variant>/model_source.json`, so a deployed container can say which artifact it is
+serving. The model is **baked into the image**, so rolling back the image rolls
 back the model with it — and `models/` stays out of git, because a model binary belongs in an
 artifact store, not a source tree.
 
@@ -466,7 +556,7 @@ use and how to run the tests by hand: [`docs/testing.md`](docs/testing.md).
 
 Tests cover the three long-running services and the label. `build_label` was the gap worth closing,
 because the label definition is the one piece of this system a silent change would not show up
-anywhere else — it now has 15 tests, including the regression for revenue being counted in dollars
+anywhere else — it now has 15 tests — 14 passing and 1 expected-to-fail — including the regression for revenue being counted in dollars
 gained rather than as a multiple. The two remaining batch steps are checked by their output: the
 pipeline's `evaluate` step is a gate, so a model that misses the AUC threshold is never deployed.
 

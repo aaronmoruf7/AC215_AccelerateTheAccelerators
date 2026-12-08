@@ -5,6 +5,33 @@ Written 5 Dec 2026. Page: https://harvard-iacs.github.io/2026-AC215/milestone5/
 
 Aaron's own items are split out into [`ms5-aaron.md`](ms5-aaron.md).
 
+## Where we are, in one screen
+
+Updated 7 Dec. **The engineering is essentially done.** All three objectives are built and the
+app is live at http://34.23.98.253. What is left is six things, and three of them belong to
+other people.
+
+| what is left | whose | blocks what |
+|---|---|---|
+| **Video** — 6 min | Aaron Moruf, all appear | 50% of the grade. Not started |
+| **Blog post** — 600–800 words | Aaron Moruf | 30% of the grade. Not started |
+| Scaling demo and evidence — **#43** | Aaron Mc | Objective 1's last required piece |
+| Coverage gate to 70%, data-processor tests — **#41** | Aaron Mc | Objective 2 |
+| Untested-modules document — **#42** | Aaron Mc | Objective 2 |
+| README usage examples and known issues — **#44** | Aaron Mc | Repo deliverable |
+| Integration tests on every PR — **#45** | Yicheng | Objective 2 |
+| Reviewer screen for the summary endpoint — **#46** | Yicheng | App experience, not required |
+| Interview image cannot be rebuilt — **#50** | Yicheng | Blocks leaving demo mode |
+| Showcase kit: QR code, flair | all three | 5% plus the booth |
+
+Everything else on this page below is either checked off or a decision rather than a task.
+
+**One thing to get right:** `main` is the branch now. It is the default branch, it is graded,
+and merging to it deploys. `CLAUDE.md` said `milestone4` until 7 Dec, so anyone who started
+from the old instructions should re-base onto `main` before opening a pull request — work
+landed on `milestone4` passes every check and still never reaches the graded branch or the
+live site.
+
 ## Where the grade actually is
 
 | | share | state |
@@ -35,16 +62,20 @@ Nothing exists. No manifests, no Helm chart, no Terraform, no Pulumi. We are on 
 - [x] **Public URL — http://34.23.98.253** (`/apply`, `/review`). LoadBalancer service
 - [x] Interview service stays private — ClusterIP, `EXTERNAL-IP <none>`. So is api-service;
       the front end's nginx proxy is the only way in
+- [x] **Documented** — `k8s/README.md` for the reasoning, and the README's deployment chapter
+      now leads with Kubernetes instead of Cloud Run *(7 Dec)*
 - [ ] **Scaling demo** — **#43** *(Aaron Mc)*: scale replicas up and down, record the commands, capture
       screenshots or logs. This is explicitly required, not optional
-- [ ] Decide what happens to the Cloud Run services — leave them, or retire them
+- [ ] Decide what happens to the Cloud Run services — leave them, or retire them. They cost
+      about nothing (scale to zero) but they are a second answer to "where is this deployed",
+      and the MS3 preview services are what the interview image was pulled from
 
 ## Objective 2 — CI/CD
 
 - [x] **CI runs on main already** — `ci.yml` triggers on `push:` with no branch filter
 - [x] Unit tests across containers — `test` matrix covers api-service, interview-service,
       data-collector, data-processor, ml-workflow
-- [ ] `model-training` is **not** in the test matrix. Add it or say why not — covered by **#42**
+- [x] `model-training` **is** in both matrices now (`ci.yml` lines 38 and 75)
 - [ ] **Raise the coverage gate from 50% to 70%** — **#41** *(Aaron Mc)* (`ci.yml`, two places: the summary line
       and `--fail-under`)
 - [ ] **`data-processor` is at 60% — below the 70% bar.** Real test-writing work — **#41** *(Aaron Mc)*
@@ -54,40 +85,56 @@ Nothing exists. No manifests, no Helm chart, no Terraform, no Pulumi. We are on 
 - [ ] **Integration tests against the exposed API on every PR** — **#45** *(Yicheng)*. They exist, but
       `interviewer.yml` only fires on paths under `src/interview-service/` and
       `src/api-service/`, so not every PR runs them
-- [ ] **CD: deploy to the cluster on merge to main.** Does not exist. *(Aaron Moruf)*
-- [ ] GitHub needs to authenticate to GCP. Workload Identity Federation is the right answer
-      (no long-lived key). Needs IAM grants — see the `NEEDS_OWNER` path in
-      `scripts/deploy-api.sh` for grants this account has not always been allowed to make
-- [ ] **api-service cannot auto-deploy as things stand.** CI builds its image with a
-      placeholder model on purpose (`ci.yml`, "Stand in for the trained model" — *never
-      pushed and never run*), because the real model is copied off local disk by
-      `src/api-service/build.sh`. Fix is objective 3's W&B pull
-- [~] **`main` is empty** — one commit, "Initial commit". **PR #47 is open** to bring it up to
-      the project. It turned out to be a *fast-forward*, not a large merge: the merge-base of
-      `main` and `milestone4` is main's own only commit, so there is nothing to reconcile.
-      Waiting on: **PR #40 merged into `milestone4` first** (all checks green), then #47
+- [x] **CD: deploy to the cluster on merge to main.** The `deploy` job in `ci.yml`. It runs
+      only after lint, all six image builds and both test suites pass, then applies the
+      manifests, waits on three rollouts and verifies `/api/health` reports
+      `model_loaded: true`. Proven on a real merge, not just configured
+- [x] **Workload Identity Federation** — pool `github`, provider `github-oidc`, service
+      account `github-deploy@`. No key anywhere in GitHub. The provider's attribute condition
+      is pinned to this one repository, and that pin is the security boundary: without it any
+      repository could present a valid token. Built by `scripts/setup-cicd.sh`
+- [x] **api-service is deliberately excluded from CD** — and that is the right answer, not a
+      gap. CI builds that image with a *placeholder* model to prove the Dockerfile assembles;
+      deploying it would swap a real model for a stub. A new model ships as a W&B artifact and
+      an explicit rebuild
+- [x] **`main` is the project now** — PR #47 merged. It was a fast-forward: the merge-base of
+      `main` and `milestone4` was main's own only commit. `CLAUDE.md` updated on 7 Dec so the
+      rest of the team targets `main`
 
 ## Objective 3 — ML workflow
 
 - [x] Preprocessing, training and evaluation in the pipeline — Vertex, digest-pinned
 - [x] **Validation gate exists** — `evaluate()` in `src/ml-workflow/pipeline.py:155` returns
       pass/fail on `test_auc >= minimum_auc`, default 0.65
-- [ ] Document the metric and threshold as a deliverable, not only as a code comment.
-      The reasoning is already written there: 0.65 sits below the 0.714 `form` reaches and
-      well above 0.50. Consider whether the train/test gap warning should also be a gate
-- [ ] **Automated retraining is missing.** The pipeline is submitted by hand
-      (`python pipeline.py --submit`). MS5 wants it triggered by new data or by code changes
-- [ ] **Make `build.sh` pull the model from the W&B artifact** that `train.py` already logs,
-      instead of copying `data/models/$VARIANT` off whoever's laptop. Unblocks api-service CD
-      and makes "the image is the model we evaluated" true end to end
+- [x] **Threshold documented** — `docs/model-validation.md`: test AUC ≥ 0.65, why AUC and not
+      accuracy, why 0.65 against the 0.714 `form` reaches, where it is enforced at both
+      training and image-build time, what is warned about but deliberately not gated, and
+      three honest gaps
+- [x] **Automated retraining** — `.github/workflows/retrain.yml`: on a push touching the data
+      processor, training code or pipeline; every Monday 07:00 UTC; and on request with
+      `variant` and `minimum_auc` inputs. It has run green on its own schedule
+- [x] **`build.sh` pulls the W&B artifact** — `fetch_model.py`, defaulting to
+      `MODEL_SOURCE=wandb`, and it refuses an artifact scoring below the threshold.
+      `MODEL_SOURCE=disk` is still there for local work.
+
+      **This one mattered more than it looked.** The deployed model scored 0.7138, but every
+      artifact in W&B was 0.6952 or lower and dated 9 Nov — all from before the `build_label`
+      fix. Pulling `latest` would have *silently undone* the improvement the teaching fellow
+      praised. The cause was in `train.py`: it checked only the `WANDB_API_KEY` environment
+      variable, so a machine logged in through `wandb login` was told tracking was not
+      configured and trained without logging anything. Fixed, retrained as `model-form:v4` at
+      0.7138 — the metrics reproduced exactly, which also proves the run is seeded — and the
+      API image rebuilt from that artifact.
 
 ---
 
 ## Deliverables
 
-- [ ] **Repo + README** — prerequisites and setup, deployment instructions, usage and
-      examples, known issues and limitations. The README is thorough already; it needs a
-      Kubernetes deployment section *(Aaron Moruf)* and usage examples plus known issues — **#44** *(Aaron Mc)*
+- [~] **Repo + README** — prerequisites and setup, deployment instructions, usage and
+      examples, known issues and limitations. **Kubernetes deployment section done** *(7 Dec,
+      Aaron Moruf)*: the README now opens with the public URL, has a "What Milestone 5 added"
+      section, and its deployment chapter leads with Kubernetes and CD, keeping Cloud Run
+      below as history. Still needed: usage examples plus known issues — **#44** *(Aaron Mc)*
 - [ ] **Video, 6 minutes, MP4, ≥720p** — problem and solution, technical architecture, live
       demo, challenges and solutions. 50% of the grade
 - [ ] **Blog post, 600–800 words**, general audience, with visuals. 30% of the grade
@@ -102,21 +149,42 @@ Nothing exists. No manifests, no Helm chart, no Terraform, no Pulumi. We are on 
 
 Open work, not required by MS5, but it is in the repo and some of it is visible to a grader.
 
-- [~] **PR #40** open against `milestone4`, all checks green — **needs Aaron to merge it**
-- [ ] **PR #23** stale since 13 Nov, targets `milestone3` — merge or close *(Yicheng's branch)*
+- [x] **PR #40** merged into `milestone4`
+- [x] **PR #23** closed *(7 Dec)* — it targeted `milestone3`, a branch we have moved past. The
+      comment says to reopen against `main` if any of the evidence is still worth keeping
+- [x] **PR #49** merged *(7 Dec)* — the reviewer password, the model provenance, and the
+      Gemini Developer API route
 - [ ] **No reviewer screen** for `GET /interviews/{id}/reviewer` — **#46** *(Yicheng)*. The endpoint is
       merged; nothing surfaces it. About an hour
-- [ ] **Demo mode.** The interview defaults to `scripted_demo` and its questions contain the
-      word "illustrative". Decide before the showcase: flip to real Gemini, or say it upfront
-- [ ] Set `investigation_max_calls` to about 8 before any live demo — it defaults near the
-      top of its range, and Gemini tokens were $37 of the $51 that ran the credit out
+- [~] **Demo mode.** The interview defaults to `scripted_demo` and its questions contain the
+      word "illustrative". Aaron's decision: it cannot ship this way.
+
+      Two routes exist and **both are blocked by #50**, because the image cannot be rebuilt.
+      Route one is Vertex AI, which is already wired and got as far as 109 seconds of real
+      model calls and plan revision 13 before failing on `Access requires an eligible paid
+      billing account` — the project is on a trial. Route two is the **Gemini Developer API**,
+      which has a free tier and needs no paid account; the code to select between them by
+      credentials is written, tested and merged. Needs a key from AI Studio.
+
+      One prerequisite either way: `investigation_max_calls` defaults to 24 of a possible 40
+      and should be about 8 before a live booth. It is read from YAML inside the image, with
+      no environment variable — so that too is behind #50.
 - [ ] **The `xfail` test.** A blank profit margin is documented as dropped from training and
       is no longer being dropped. Fixing it changes which rows train the model
-- [ ] README says `data-processor` has **14** tests, the deck says **15**. It is 14 passing
-      plus 1 expected-to-fail. Make them agree
-- [ ] **Authentication.** Aaron's addition — MS5 does not ask for it. `/apply` and `/review`
-      are separated by route, not by a role check. The founder side has to stay open, so this
-      is about the reviewer side only
+- [x] README said `data-processor` had **14** tests in one place and **15** in another. It is
+      15: 14 passing and 1 expected-to-fail. Said that way in all three places *(7 Dec)*
+- [x] **Authentication.** Aaron's addition — MS5 does not ask for it. `/review` and the
+      reviewer API calls behind it are now behind HTTP basic auth from a Kubernetes secret;
+      the founder side stays open because it has to be.
+
+      **The first version of this was wrong in a way that would have passed a casual check.**
+      `/review` returned 401, but `GET /api/applications` still returned 200 — the whole
+      reviewer queue, readable by anyone. nginx runs its rewrite phase *before* its access
+      phase, so a `map` keyed on `$uri` inside a location that rewrites `/api/(.*)` never
+      matched. Keyed on `$request_uri` instead. Caught only by testing each path rather than
+      assuming the realm applied.
+- [ ] **Rotate the reviewer password** — it was printed into a session transcript. Note that
+      `subPath` mounts do not update in place, so this needs a front-end pod restart
 - [ ] Post on Ed about the billing outage — nobody else has reported it
 - [ ] Tell the team the shared `docker-compose.yml` changed in #31
 - [ ] **Rotate the W&B API key** — it was pasted into a transcript
@@ -207,7 +275,9 @@ post — it needs no cluster access and it is 30% of the grade.
 | [#44](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/44) | README usage examples and known issues | Aaron Mc |
 | [#45](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/45) | integration tests on every PR | Yicheng |
 | [#46](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/46) | surface the reviewer endpoint in /review | Yicheng |
-| [#47](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/47) | bring `main` up to the project (PR) | Aaron Moruf |
+| [#47](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/47) | bring `main` up to the project (PR) | ✅ merged |
+| [#49](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/pull/49) | reviewer password, model provenance, Developer API (PR) | ✅ merged |
+| [#50](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/50) | interview image cannot be rebuilt from the repo | Yicheng |
 
 ## Log
 
@@ -225,6 +295,31 @@ post — it needs no cluster access and it is 30% of the grade.
   Left to do on Obj 1: the scaling demo (#43, Aaron Mc) and deciding what happens to the
   Cloud Run services.
   Next: PR #47 needs merging, then CD on merge to main.
+- **6 Dec** — **Objectives 2 and 3 closed.** PR #47 merged, so `main` is the project. CD built
+  and *proven*: merging #48 ran "Deploy to GKE: success" and "Retrain: success" on their first
+  real runs, through Workload Identity Federation with no stored key.
+  Objective 3 done in one pass — the threshold documented, retraining automated, and
+  `build.sh` switched to a W&B pull. That last one surfaced the worst latent bug of the
+  project: every artifact in W&B predated the `build_label` fix, so pulling `latest` would
+  have silently replaced a 0.7138 model with a 0.6952 one. `train.py` had been skipping its
+  own tracking because it checked an environment variable instead of asking the client.
+  Reviewer auth added, and its first version left the queue world-readable — nginx's rewrite
+  phase runs before its access phase. Fixed and tested per path.
+  Then the wall: rebuilding the interview-service image crash-loops on a corpus file that is
+  gitignored *and* dockerignored and is not in the tree. Rolled back to the known-good digest,
+  which never stopped serving. Filed **#50**. Live mode is behind it.
+  Budget alert verified: $100/month at 25/50/90/100%, measuring spend *before* the credit,
+  which is the exact thing that failed in November.
+- **7 Dec** — **PR #49 merged, #23 closed, and the repo pointed at `main`.** `CLAUDE.md` still
+  told the team to branch from `milestone4` and target it. That was the one quiet way this
+  milestone could still have gone wrong: a teammate's work would have passed every check and
+  landed where it is neither graded nor deployed. Fixed, with the consequence spelled out.
+  The README was rewritten for MS5 — it opened with "Milestone 4 starts here" and a paragraph
+  saying the front end was not deployed. It now opens with the public URL and leads its
+  deployment chapter with Kubernetes and CD.
+  Verified the live app from scratch: `/apply` 200, `/review` 401, `/api/applications` 401,
+  health reporting `model_loaded: true`, two days of uptime with no restarts.
+  **The engineering is done. What remains is the video, the blog, and other people's issues.**
 
 ---
 
