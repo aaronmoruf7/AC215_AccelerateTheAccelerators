@@ -231,6 +231,44 @@ walks. Listed worst first.
       the page says something honest while it waits. This also makes the 504 above
       impossible, because no request is held open across model latency.
 
+- [ ] **Switch the interview to `gemini-3.5-flash-lite`.** *(Aaron approved, 8 Dec.)* The
+      account's own rate-limit page settles it — the numbers are used/allowed per day:
+
+      | model | per day |
+      |---|---|
+      | Gemini 3.6 Flash | **22 / 20** — already over |
+      | Gemini 3.8 Flash | 4 / 20 |
+      | **Gemini 3.5 Flash Lite** | **74 / 500** |
+      | Gemini 3.1 Flash Lite | 5 / 500 |
+
+      The full Flash models allow **20 requests a day**; the Lite models allow **500**. One
+      preparation costs 6-18 calls, so a full model gives about one interview a day and a Lite
+      model gives dozens.
+
+      Speed is the second reason. The run on 8 Dec spent **386 seconds** over 7 calls and then
+      died on Google's own timeout: `ProviderError: Google live strategy failed (ServerError;
+      HTTP 504) -- the model request timed out before a complete response was received`, against
+      the 180s in `config/runtimes/google_vertex.yaml`.
+
+      Switch with `kubectl set env deploy/interview-service -n accelerator
+      GEMINI_MODEL=gemini-3.5-flash-lite` -- no rebuild. **Then verify it passes the proposal
+      schema**, which is the thing that matters: `gemini-2.5-flash` failed it with `Unresolved
+      local reference: new:cond_1` after three repair rounds. Lite being cheap is no use if it
+      cannot produce a valid proposal.
+
+      Correction worth keeping: I told Aaron the Lite models "do not exist on this API". They
+      do -- a broken test loop of mine returned 404 for every model including ones that were
+      working. A single literal request confirms `gemini-3.5-flash-lite` returns 200.
+
+- [ ] **A failed preparation leaves the founder's page stuck.** After the 504 above, retrying
+      showed *"The interview state conflicts with this request. Read the saved interview before
+      continuing."* That is the API's optimistic-concurrency check doing its job: the page sent
+      the revision it last saw, while the failed attempt had advanced the session to 28.
+
+      The page should re-read `GET /interviews/{id}` and retry from the current revision rather
+      than replaying a stale one. Worth fixing with the async work above, since both are about
+      the page tracking a long-running job properly.
+
 - [ ] **The reviewer login is a browser pop-up, not a login page.** *(Aaron wants a real
       page.)* HTTP basic auth is what nginx can enforce without an application change, which
       is why it went in first, but it looks unfinished and cannot say anything useful — no
