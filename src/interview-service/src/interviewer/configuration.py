@@ -211,6 +211,37 @@ class Configuration:
         if override:
             for key in ("updater_model", "planner_model", "summarizer_model"):
                 runtime[key] = override
+        # Budget overrides, so the dials that decide whether a cycle fits inside a
+        # rate limit can be turned without rebuilding the image.
+        #
+        # These live in the runtime YAML, which is baked in, so every experiment
+        # used to cost a ten-minute container build. That is the wrong price for
+        # finding out whether a free tier tolerates three review calls instead of
+        # eight. The model name (GEMINI_MODEL) and demo/live (INTERVIEW_MODE)
+        # were already switchable this way; these are the rest of the same knob.
+        #
+        # Validation is unchanged: every value still goes through Runtime below,
+        # so an out-of-range number fails at start-up with the field's own bounds
+        # rather than being silently clamped. A non-numeric value fails here,
+        # naming the variable -- quietly ignoring a typo in a budget would be
+        # worse than refusing to start.
+        for key, name in (
+            ("investigation_max_calls", "INTERVIEWER_MAX_CALLS"),
+            ("investigation_review_batch_size", "INTERVIEWER_REVIEW_BATCH_SIZE"),
+            ("investigation_max_repairs", "INTERVIEWER_MAX_REPAIRS"),
+            ("investigation_max_research", "INTERVIEWER_MAX_RESEARCH"),
+            ("investigation_max_retrieval", "INTERVIEWER_MAX_RETRIEVAL"),
+            ("investigation_max_refinements", "INTERVIEWER_MAX_REFINEMENTS"),
+            ("max_output_tokens", "INTERVIEWER_MAX_OUTPUT_TOKENS"),
+            ("timeout_seconds", "INTERVIEWER_TIMEOUT_SECONDS"),
+        ):
+            raw = os.getenv(name)
+            if raw is None or raw == "":
+                continue
+            try:
+                runtime[key] = int(raw)
+            except ValueError:
+                raise ValueError(f"{name} must be an integer, not {raw!r}") from None
         self.runtime = Runtime.model_validate(runtime).model_dump()
         self.rubric = AnswerRubric.model_validate(
             read_yaml(root / "config/answer_rubric.yaml")

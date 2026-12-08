@@ -47,7 +47,7 @@ spec:
           #
           # Previous digest, if this one ever needs rolling back:
           #   sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:6785fdee62159698d6dba3d78142525d0f098180d05b7a92007becd50300f74a
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:d9bbc93786325456dae67c8294d65854a5dea2e64f03c0252c5f9c80c930f80e
           ports:
             - containerPort: 8000
           env:
@@ -127,6 +127,39 @@ spec:
             # orchestration they were pinned to.
             - name: INTERVIEWER_ORCHESTRATION
               value: investigation_v1
+            # --- the dials, all switchable with `kubectl set env`, no rebuild ---
+            #
+            # Which model. Blank uses the runtime YAML's gemini-3.5-flash, which
+            # the team chose because 3.8 Flash kept timing out on the large
+            # review and repair requests -- a reliability choice, not a measured
+            # quality one. A *-flash-lite model is the thing to try when the
+            # free tier sheds traffic, since the limits are more generous.
+            - name: GEMINI_MODEL
+              value: ""
+            # The call budget. Blank uses the YAML values (14 calls, review
+            # batched 32 at a time, 1 repair round), which were set after
+            # measuring a real run: 18 calls and 284,581 tokens, of which review
+            # was 8 calls. Trimming took the same work to 8 calls and 104,987
+            # tokens. Review costs one call per batch, so a *larger* batch means
+            # *fewer* calls but a bigger request -- which of those a rate limit
+            # objects to is the thing worth experimenting with, and these let you
+            # do it in seconds:
+            #
+            #   kubectl set env deploy/interview-service -n accelerator \
+            #     INTERVIEWER_REVIEW_BATCH_SIZE=16 GEMINI_MODEL=gemini-3.1-flash-lite
+            #
+            # An empty value is ignored; a non-numeric one refuses to start and
+            # names the variable, rather than quietly running a default.
+            - name: INTERVIEWER_MAX_CALLS
+              value: ""
+            - name: INTERVIEWER_REVIEW_BATCH_SIZE
+              value: ""
+            - name: INTERVIEWER_MAX_REPAIRS
+              value: ""
+            - name: INTERVIEWER_MAX_OUTPUT_TOKENS
+              value: ""
+            - name: INTERVIEWER_TIMEOUT_SECONDS
+              value: ""
             # Live mode refuses the `hash` backend outright -- bootstrap.py
             # raises "Live mode requires real embeddings". This is the real one.
             - name: EMBEDDING_BACKEND

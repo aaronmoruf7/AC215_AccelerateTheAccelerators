@@ -192,6 +192,62 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
       — it will warn while the credit is still paying, which is exactly what failed in
       November. Teardown commands are in [`ms5-plan.md`](ms5-plan.md). Cluster first
 
+## Found on 8 Dec by driving the real app in a browser, not yet fixed
+
+Found by submitting an application at http://34.23.98.253/apply as a founder would, then
+inviting it to interview from `/review`. Every one of these is on the path a showcase visitor
+walks. Listed worst first.
+
+- [ ] **A submitted application can be silently lost.** Submitting returned
+      *"We couldn't submit that. 500 Internal Server Error"* and the row was never written:
+
+      ```
+      sqlalchemy.exc.OperationalError: server closed the connection unexpectedly
+      [SQL: INSERT INTO applications ...]
+      ```
+
+      This is the connection-pool bug below, and seeing it on an **INSERT** is what makes it
+      urgent rather than annoying. A visitor fills in a twenty-minute form and it vanishes.
+      It cleared on retry, which is exactly why it is dangerous: it looks transient.
+
+- [ ] **Preparing an interview times out at the proxy.** The founder's page showed
+      *"We couldn't prepare your interview — 504 Gateway Time-out"*.
+
+      `src/frontend-app/nginx.conf:65` sets `proxy_read_timeout 120s`. Measured preparations
+      have taken 43s, 52s, 66s and 135s. So the browser's request is cut off while the model
+      is still working. The work is not lost — the interview service checkpoints each stage —
+      but the founder sees a failure.
+
+      Raising the timeout is the band-aid. The real fix is the next item.
+
+- [ ] **Preparation should happen in the background, before the founder arrives.** *(Aaron's
+      call, and it is the right one.)* Today the founder opens their link and waits two
+      minutes watching "Reading your application…". The reviewer already triggers preparation
+      when they click **Open interview**, so the work could run then and be finished long
+      before the founder clicks anything.
+
+      Shape of the fix: `POST /interviews/{id}/prepare` returns immediately with
+      `status: preparing`, the founder's page polls `GET /interviews/{id}` for `ready`, and
+      the page says something honest while it waits. This also makes the 504 above
+      impossible, because no request is held open across model latency.
+
+- [ ] **The reviewer login is a browser pop-up, not a login page.** *(Aaron wants a real
+      page.)* HTTP basic auth is what nginx can enforce without an application change, which
+      is why it went in first, but it looks unfinished and cannot say anything useful — no
+      product name, no "wrong password", no way to log out. A real form means the API owns
+      sessions rather than nginx owning a password file.
+
+- [ ] **Live interviews are limited by Gemini's free daily quota.** Measured: one preparation
+      spends 8-18 model calls and 105,000-285,000 tokens. The free tier runs out after a
+      handful. 3.5-flash is the only model that both works and passes the proposal schema —
+      2.5-flash fails it with `Unresolved local reference`, and the *-flash-lite names do not
+      exist on this API. Paid would be roughly $3-4 per interview, and the $288 of trial
+      credit **does not cover Gemini**: a key in `ac215-aaron` returns
+      `402 prepayment credits are depleted`.
+
+      So: do not burn quota testing on showcase day, and keep `INTERVIEW_MODE=demo` one
+      command away as the fallback.
+
 ## Found on 8 Dec, not yet done
 
 - [ ] **`api-service` returns 500 on its first request after an idle spell.**
