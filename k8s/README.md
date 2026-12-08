@@ -150,11 +150,15 @@ gcloud container clusters delete accelerator --zone=us-east1-b --project=ac215-a
 ## Known gaps
 
 **The interview-service image could not be rebuilt, and now can.** Until 7 December the only
-image that ran was one nobody could reproduce: it carried a frozen corpus release under
-`/app/data` that is gitignored and dockerignored, and the Dockerfile never copied it. A clean
-build started and then exited on `Required local corpus file is missing`. The release now lives
-in `gs://ac215-accelerator-data/corpus-releases/`, and `src/interview-service/build.sh` pulls
-and verifies it before building. See that component's README and issue #50.
+image that ran was one nobody could reproduce. The recipe existed -- `Dockerfile.preview`
+layers the frozen corpus release on, verifies it, and warms the embedding cache at the pinned
+revision -- but it expects a hand-assembled context holding the release tree, and that tree is
+gitignored and dockerignored with nowhere to fetch it from. A build that skipped the stage
+started and then exited on `Required local corpus file is missing`; one that skipped only the
+cache warming died on `We couldn't connect to 'https://huggingface.co'`, since the cluster has
+no route there. The release now lives in `gs://ac215-accelerator-data/corpus-releases/`, and
+`cloudbuild.yaml` fetches and verifies it before either stage builds. Rebuilt and deployed on
+7 December at the same release digest. See that component's README and issue #50.
 
 **The reviewer password used to exist only by hand.** `setup.sh` creates the `reviewer-auth`
 secret now, from the `reviewer-password` secret in Secret Manager. Before that, the front-end
