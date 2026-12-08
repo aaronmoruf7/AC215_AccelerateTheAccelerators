@@ -22,23 +22,87 @@ spec:
       serviceAccountName: accelerator-app
       containers:
         - name: interview-service
-          # Pinned by digest, not by tag. This is the same image the Cloud Run
-          # service runs, and the same lesson as the pipeline: a tag can be
-          # moved under you, a digest cannot.
+          # Pinned by digest, not by tag -- the same lesson as the pipeline: a
+          # tag can be moved under you, a digest cannot.
+          #
+          # DO NOT rebuild this image from the repository expecting it to work.
+          # The container needs /app/data/releases/ms2-local-v2.json at
+          # start-up (CORPUS_RELEASE_MANIFEST below), and that file is in
+          # .gitignore (`/data/`) *and* in .dockerignore (`data/`). A rebuild
+          # from a clean checkout produces an image that crash-loops with
+          # "ReleaseError: Required local corpus file is missing". Verified on
+          # 5 December by doing exactly that.
+          #
+          # So this digest is the only interview-service image that runs, and
+          # nothing in the repository can reproduce it. Making the corpus
+          # release reproducible is tracked as its own issue; until then any
+          # change to this component cannot be deployed.
+          #
+          # A rebuild also needs --build-arg WITH_GOOGLE=true (see
+          # src/interview-service/cloudbuild.yaml), or the optional google
+          # extra is omitted and live mode fails only once a session starts.
           image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
           ports:
             - containerPort: 8000
           env:
             - name: PORT
               value: "8000"
-            # Scripted questions, no model calls, no API key, no cost. This is
-            # what the Cloud Run service runs today. Before the showcase this is
-            # the one line to revisit: a demo-mode question contains the word
-            # "illustrative" and a visitor will see it.
+            # LIVE MODE IS BLOCKED BY THE BILLING ACCOUNT, NOT BY THIS CONFIG.
+            #
+            # Everything here is correct and was verified end to end on
+            # 5 December: with INTERVIEW_MODE=live the service reached Gemini
+            # and ran 109 seconds of real model calls, advancing the plan to
+            # revision 13, before the review stage returned:
+            #
+            #   403 PERMISSION_DENIED: Access requires an eligible paid
+            #   billing account in a supported region
+            #
+            # The project is on a $300 free trial, and Google does not count a
+            # trial account as eligible for this model. It is not a permissions
+            # problem -- the pod holds roles/aiplatform.user and authenticates
+            # fine -- and not a model choice either: gemini-3.5-flash on
+            # `global` is the only model/location pair that exists for this
+            # project. gemini-2.0-flash and 2.5-flash return 404 in every
+            # region tried, and 3.5-flash 404s outside `global`.
+            #
+            # So the fix is to upgrade the billing account from trial to paid;
+            # the $300 credit carries over. Until then demo mode is the only
+            # working configuration, and live mode is actively worse: a visitor
+            # gets an errored session *after* the model calls are paid for.
+            #
+            # There is no API key here and there does not need to be. The
+            # Vertex provider authenticates with Application Default
+            # Credentials, which inside this pod means the Workload Identity
+            # binding on the accelerator-app service account -- the same
+            # mechanism the Cloud SQL sidecar uses. The Google service account
+            # holds roles/aiplatform.user.
+            # demo, and not by preference -- see the note below. Flip this one
+            # value to `live` the moment the billing account is upgraded.
             - name: INTERVIEW_MODE
               value: demo
+            - name: INTERVIEWER_LLM_PROVIDER
+              value: google_vertex
+            # Required in live mode: configuration.py raises without it rather
+            # than guessing a project, and the error only appears when a
+            # session starts.
+            - name: GOOGLE_CLOUD_PROJECT
+              value: ac215-aaron
+            - name: GOOGLE_CLOUD_LOCATION
+              value: global
+            # investigation_v1, not legacy. The interview-service README is
+            # explicit: "Enable INTERVIEWER_ORCHESTRATION=investigation_v1 with
+            # the Google live provider for new sessions." Running live on the
+            # legacy path produced a real Gemini call (38s of model latency)
+            # whose proposal the service then rejected --
+            # "InvalidProposal: New entities require new: temporary IDs" -- so
+            # the session ended in error with the cost already paid.
+            #
+            # Note it only affects new sessions; older ones keep the
+            # orchestration they were pinned to.
             - name: INTERVIEWER_ORCHESTRATION
-              value: legacy
+              value: investigation_v1
+            # Live mode refuses the `hash` backend outright -- bootstrap.py
+            # raises "Live mode requires real embeddings". This is the real one.
             - name: EMBEDDING_BACKEND
               value: sentence_transformers
             - name: CORPUS_RELEASE_MANIFEST

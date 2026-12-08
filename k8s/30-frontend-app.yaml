@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: frontend-app
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app:20261206-012519
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app:20261206-021715
           ports:
             - containerPort: 8080
           env:
@@ -50,12 +50,25 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 32Mi }
             limits:   { memory: 128Mi }
+          # Mounted, not baked into the image: the hash does not belong in a
+          # layer anyone who can pull the image could read. The entrypoint
+          # turns auth off entirely when this file is absent, which is how
+          # Compose and the tests keep running unchanged.
+          volumeMounts:
+            - name: reviewer-auth
+              mountPath: /etc/nginx/reviewer.htpasswd
+              subPath: reviewer.htpasswd
+              readOnly: true
           readinessProbe:
             httpGet: { path: /healthz, port: 8080 }
             periodSeconds: 10
           livenessProbe:
             httpGet: { path: /healthz, port: 8080 }
             periodSeconds: 30
+      volumes:
+        - name: reviewer-auth
+          secret:
+            secretName: reviewer-auth
 ---
 apiVersion: v1
 kind: Service

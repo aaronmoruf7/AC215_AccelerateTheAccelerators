@@ -83,14 +83,47 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
 
 ## Decisions only you can make
 
-- [ ] **Demo mode.** The deployed interview service runs `INTERVIEW_MODE: demo` with no API key
-      at all, so its questions are templates and one contains the word "illustrative". A
-      visitor at the booth will see it. Flip it to real Gemini, or say it upfront
+- [ ] **Demo mode — needs you to upgrade the billing account, nothing else.** Everything for
+      live Gemini is configured and was verified on 5 Dec. With `INTERVIEW_MODE=live` the
+      service reached Gemini and ran **109 seconds of real model calls**, advancing the plan
+      to revision 13, then failed at the review stage with:
+
+      > `403 PERMISSION_DENIED: Access requires an eligible paid billing account in a
+      > supported region`
+
+      The project is on the **$300 free trial**, and Google does not treat a trial account as
+      eligible for this model. Not permissions, not model choice — `gemini-3.5-flash` on
+      `global` is the only model/location pair that exists for this project at all
+      (`gemini-2.0-flash` and `2.5-flash` return 404 in every region tried).
+
+      **Reverted to demo mode**, because live is worse than demo right now: a visitor gets an
+      errored session *after* the model calls are paid for. The manifest keeps every live
+      setting, so flipping `INTERVIEW_MODE: demo` → `live` in
+      `k8s/20-interview-service.yaml` is the only change needed once billing is upgraded.
+
+      **A second route is now written: the Gemini Developer API.** It has a free tier and
+      needs no paid billing account. `google_provider.py` picks its endpoint from the
+      credentials it has — `GEMINI_API_KEY` set means the Developer API, otherwise Vertex.
+      Merged and tested (855 pass, 92%), commit `9265332`.
+
+      **But it cannot be deployed, for an unrelated reason** — see #50. The
+      interview-service image cannot be rebuilt from the repo at all: the container needs
+      `/app/data/releases/ms2-local-v2.json` at start-up and that file is gitignored
+      (`/data/`), excluded by `.dockerignore` (`data/`), and not in the tree. A rebuilt image
+      crash-loops with *"Required local corpus file is missing"*. Verified by building one,
+      watching it fail, and rolling back. The pinned digest is the only image that runs.
+
+      So the order is: **#50 first, then live mode**. Either route then works —
+      a free Developer API key, or upgrading billing.
 - [ ] **`investigation_max_calls` → about 8** before any live Gemini demo. It defaults near the
       top of its range, and $37 of the $51 that ran the credit out was Gemini tokens
-- [ ] **Authentication.** MS5 does not ask for it, but the app is public now, so anyone with
-      `34.23.98.253/review` sees the whole queue. The cheap version is a reviewer password
-      checked by the API — roughly an hour. Recommend doing it after CD
+- [x] **Authentication — done**, commit `977b21b`. nginx basic auth on `/review`,
+      `GET /api/applications`, `GET /api/applications/{id}` and the `/reviewer` endpoint.
+      Founder paths untouched: `/apply` is 200, `POST /api/applications` is not challenged.
+      One login, username `reviewer`; read the password with
+      `gcloud secrets versions access latest --secret=reviewer-password --project=ac215-aaron`.
+      Not in the repo or any transcript. Say out loud: basic auth over plain HTTP, because the
+      address is a bare IP and a managed certificate needs a domain
 - [ ] **Cloud Run: retire or keep?** Three services still running. They cost almost nothing
       (scale to zero) and are a fallback if the cluster misbehaves at the showcase
 - [ ] **The `xfail` test.** A blank profit margin is documented as dropped from training and is
@@ -112,6 +145,11 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
 
 ## Found while working, not yet decided
 
+- [ ] **#50 — the interview-service image is not reproducible.** Assigned to Yicheng. It
+      blocks every change to that component, live mode included, and means the service
+      cannot be rebuilt if that one digest is ever deleted from Artifact Registry. Not urgent
+      for the showcase: demo mode runs fine on the pinned image
+
 - [ ] **The Vertex pipeline cannot log to W&B.** `kfp`'s `ContainerSpec` has no `env`
       parameter, so the training step runs with no `WANDB_API_KEY` and its model is never
       registered. A pipeline-trained model passes the gate but `fetch_model.py` cannot pull
@@ -122,13 +160,34 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
       model; it does not promote a good one. Releasing the API image is still deliberate
 - [ ] **The gate has never actually rejected anything.** No model has failed it, so the check
       is argued rather than demonstrated. A TF may well ask
-- [ ] **The deployed API image predates all of this.** It was built from local disk in
-      November. Rebuilding it from `model-form:v4` would make the image name its model — same
-      model, real provenance
+- [x] **The deployed API image now names its model** — rebuilt from `model-form:v4`.
+      `kubectl exec -n accelerator deploy/api-service -c api-service -- cat /models/form/model_source.json`
+      prints the version, digest and gated AUC
+- [ ] **`investigation_max_calls` cannot be set by env var** — `Field(default=24, ge=6, le=40)`
+      in `configuration.py`, read from the YAML inside the image. Capping it at ~8 for a live
+      booth needs a code change plus an interview-service rebuild. Only matters if billing
+      gets upgraded
 
 ## After the grade is in — 16 Dec
 
-- [ ] **Turn off everything that costs money.** About $4/day, roughly $120/month if left
-      running. Commands are in [`ms5-plan.md`](ms5-plan.md) under "After submission".
-      Cluster first; it is almost all of the cost. **Not before 15 December** — the submission
-      is graded from a live URL
+- [ ] **Turn off everything that costs money.** Checked 5 Dec — what is actually billing:
+
+      | | per day |
+      |---|---|
+      | GKE, 2 × e2-standard-2 | ~$3.20 |
+      | Load balancer (34.23.98.253) | ~$0.60 |
+      | Cloud SQL `accelerator-db`, db-f1-micro | ~$0.25 |
+      | Cloud Run × 3 — scale to zero | ~$0 |
+      | Buckets, Artifact Registry | pennies |
+      | **total** | **~$4/day** |
+
+      **Nothing should go off before the 15th.** ~$40 to the 15th, which the $300 covers
+      easily, and everything running either serves the graded URL or is a fallback. The three
+      Cloud Run services cost nothing because they scale to zero, so keep them as a fallback
+      if the cluster misbehaves at the booth.
+
+      **Alerts are on and correct** — checked 5 Dec. *ac215 monthly spend*, $100/month,
+      thresholds at 25/50/90/100%, emailing billing admins (you). The credit-types list
+      excludes `PROMOTION`, so it measures spend **before** the $300 trial credit is applied
+      — it will warn while the credit is still paying, which is exactly what failed in
+      November. Teardown commands are in [`ms5-plan.md`](ms5-plan.md). Cluster first
