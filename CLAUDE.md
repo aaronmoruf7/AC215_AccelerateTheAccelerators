@@ -4,23 +4,32 @@ Read this before changing anything. Applies to people and to AI assistants.
 
 ## Git
 
-`milestone4` is the branch that gets graded. **Nobody commits to it directly.**
+**From Milestone 5 onwards, `main` is the branch.** It is the default branch, it is what gets
+graded, and it is what deploys. Everything from `milestone4` is already merged into it, so there
+is nothing left on the old branch to go back for.
 
-Work on your own branch and open a pull request:
+**Nobody commits to `main` directly.** Work on your own branch and open a pull request:
 
 ```bash
-git checkout milestone4
+git checkout main
 git pull
 git checkout -b yourname/what-youre-doing
 # ... do the work, commit ...
 git push -u origin yourname/what-youre-doing
-gh pr create --base milestone4
+gh pr create --base main
 ```
 
 Someone else glances at it and merges. Takes a minute and means the graded branch is never broken.
 
-- Never commit to `main`.
-- `git pull` on `milestone4` before starting a new branch.
+**Merging to `main` deploys.** The `deploy` job in `ci.yml` builds the front end, applies the
+Kubernetes manifests and waits on all three rollouts, so a merge reaches
+http://34.23.98.253 within a few minutes. That is the reason the pull request matters more
+than it used to: a broken merge is now a broken live site, not just a broken branch.
+
+- `milestone4` and `milestone3` are frozen history. Do not branch from them and do not target
+  them — a pull request based on `milestone4` will pass its checks and still never reach the
+  graded branch or the deployed app.
+- `git pull` on `main` before starting a new branch.
 - Small commits with a real message. Not "updates".
 
 ## Never commit
