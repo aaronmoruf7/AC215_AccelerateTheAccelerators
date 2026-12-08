@@ -27,22 +27,26 @@ spec:
           # Pinned by digest, not by tag -- the same lesson as the pipeline: a
           # tag can be moved under you, a digest cannot.
           #
-          # DO NOT rebuild this image from the repository expecting it to work.
-          # The container needs /app/data/releases/ms2-local-v2.json at
-          # start-up (CORPUS_RELEASE_MANIFEST below), and that file is in
-          # .gitignore (`/data/`) *and* in .dockerignore (`data/`). A rebuild
-          # from a clean checkout produces an image that crash-loops with
-          # "ReleaseError: Required local corpus file is missing". Verified on
-          # 5 December by doing exactly that.
+          # This image IS reproducible from the repository, as of #50. Build it
+          # through src/interview-service/cloudbuild.yaml, which runs both
+          # stages: the base image from tracked source, then Dockerfile.preview
+          # on top, which layers in the frozen corpus release fetched from
+          # gs://ac215-accelerator-data/corpus-releases/ and warms the embedding
+          # cache at the revision the release pins.
           #
-          # So this digest is the only interview-service image that runs, and
-          # nothing in the repository can reproduce it. Making the corpus
-          # release reproducible is tracked as its own issue; until then any
-          # change to this component cannot be deployed.
+          # Both halves are load-bearing, and their failures look nothing alike.
+          # Skip the corpus and the container exits on "Required local corpus
+          # file is missing". Skip the cache warming and it exits on "We
+          # couldn't connect to 'https://huggingface.co'" -- the cluster has no
+          # route there, and HF_HUB_OFFLINE below makes the attempt fatal rather
+          # than merely slow.
           #
-          # A rebuild also needs --build-arg WITH_GOOGLE=true (see
-          # src/interview-service/cloudbuild.yaml), or the optional google
+          # Use cloudbuild.yaml rather than building by hand: it passes
+          # --build-arg WITH_GOOGLE=true, without which the optional google
           # extra is omitted and live mode fails only once a session starts.
+          #
+          # Previous digest, if this one ever needs rolling back:
+          #   sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
           image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:6785fdee62159698d6dba3d78142525d0f098180d05b7a92007becd50300f74a
           ports:
             - containerPort: 8000
