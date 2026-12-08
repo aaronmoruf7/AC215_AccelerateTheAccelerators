@@ -29,6 +29,7 @@ import store
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from interview_gateway import InterviewGateway
 from interview_routes import create_interview_router
+from reviewer_auth import create_reviewer_auth_router
 from schema import ApplicationIn, ApplicationOut, QueueRow
 from scoring import MODEL_VARIANT, Scorer
 
@@ -93,6 +94,7 @@ def engine():
 
 
 app.include_router(create_interview_router(engine, lambda: state["interview_gateway"]))
+app.include_router(create_reviewer_auth_router())
 
 
 @app.middleware("http")

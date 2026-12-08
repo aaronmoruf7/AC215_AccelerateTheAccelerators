@@ -1,0 +1,76 @@
+# Build the api-service image on Cloud Build.
+#
+# This exists because there was no way to rebuild this image at all, and a
+# one-line fix sat undeployed behind that. CI deliberately builds api-service
+# around a *placeholder* model to prove the Dockerfile assembles, and pushing
+# that to the cluster would swap a real model for a stub -- so api-service is
+# excluded from continuous deployment on purpose. That left no path at all.
+#
+#     gcloud builds submit src/api-service \
+#       --project=ac215-aaron --config=src/api-service/cloudbuild.yaml \
+#       --substitutions=_TAG=$(date -u +%Y%m%d-%H%M%S)
+#
+# Where the model comes from, and why it is not W&B here:
+#
+# `build.sh` pulls a named W&B artifact, which is the right source of record and
+# stays the right one. But it needs a W&B API key, and putting that key into
+# Cloud Build means creating a long-lived credential for a key that is already
+# due for rotation. So this build takes the model from a published, versioned
+# copy in the project's own bucket instead -- the same pattern as the corpus
+# release, and reachable by Cloud Build's own identity with no new secret.
+#
+# The copy at model-releases/form-v4 was taken from the running container on
+# 8 December and carries its model_source.json, so the W&B artifact and version
+# it came from travel with it: model-form v4, test AUC 0.7138.
+#
+# IMPORTANT: do not point this at gs://ac215-accelerator-data/models/. That path
+# holds a 0.6952 model from before the build_label fix, and building from it
+# would quietly undo the improvement while every metric still looked healthy.
+substitutions:
+  _TAG: latest
+  _IMAGE: us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service
+  _MODEL_RELEASE: form-v4
+  _BUCKET: ac215-accelerator-data
+  _MINIMUM_AUC: "0.65"
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 1800s
+steps:
+  # 1. Stage the model into the build context. `models/` is gitignored, and the
+  #    Dockerfile's `COPY models/ /models/` fails without it.
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - storage
+      - rsync
+      - -r
+      - gs://${_BUCKET}/model-releases/${_MODEL_RELEASE}
+      - models
+
+  # 2. Refuse to build around a model below the threshold, and say which one
+  #    went in. The same gate fetch_model.py applies when pulling from W&B --
+  #    a different source must not mean a weaker check.
+  - name: python:3.12-slim
+    entrypoint: python3
+    args:
+      - -c
+      - |
+        import json, pathlib, sys
+        variant = "form"
+        d = pathlib.Path("models") / variant
+        metrics = json.loads((d / "metrics.json").read_text())
+        auc, floor = metrics["test_auc"], float("${_MINIMUM_AUC}")
+        if auc < floor:
+            sys.exit(f"refusing to build: test AUC {auc} is below the {floor} threshold")
+        source = json.loads((d / "model_source.json").read_text())
+        print(f"model: {source['artifact']} {source['version']}, test AUC {auc}")
+
+  # 3. Build it.
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_IMAGE}:${_TAG}
+      - .
+images:
+  - ${_IMAGE}:${_TAG}

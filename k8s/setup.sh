@@ -140,6 +140,31 @@ make_reviewer_auth() {
 }
 make_reviewer_auth
 
+# The reviewer sign-in secret: the password the API checks, and the opaque
+# session token it issues and nginx recognises. One Kubernetes secret feeds
+# both services so the two values cannot drift apart -- if they ever did,
+# sign-in would appear to work and then every reviewer request would be refused.
+#
+# The token is generated here and kept in Secret Manager, because it must
+# survive a cluster rebuild: regenerating it silently signs out every reviewer.
+make_reviewer_session() {
+  local password token
+  if ! password="$(g secrets versions access latest --secret=reviewer-password 2>/dev/null)"; then
+    echo "   reviewer-session SKIPPED -- no 'reviewer-password' secret; see above."
+    return 0
+  fi
+  if ! token="$(g secrets versions access latest --secret=reviewer-session-token 2>/dev/null)"; then
+    token="$(openssl rand -base64 36 | tr -d '\n/+=' | head -c 48)"
+    printf '%s' "$token" | g secrets create reviewer-session-token --data-file=- >/dev/null
+    echo "   generated a new reviewer session token"
+  fi
+  kubectl create secret generic reviewer-session -n "$NS" \
+      --from-literal=password="$password" --from-literal=token="$token" \
+      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  echo "   reviewer-session from reviewer-password + reviewer-session-token"
+}
+make_reviewer_session
+
 echo "== kube-dns address for the nginx resolver"
 DNS_IP="$(kubectl get svc kube-dns -n kube-system -o jsonpath='{.spec.clusterIP}')"
 [[ -n "$DNS_IP" ]] || { echo "could not find kube-dns" >&2; exit 1; }

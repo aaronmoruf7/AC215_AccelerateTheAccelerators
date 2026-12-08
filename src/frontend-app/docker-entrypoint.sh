@@ -9,24 +9,30 @@ set -eu
 : "${RESOLVER:=127.0.0.11}"
 : "${API_BASE:=/api}"
 
-# The reviewer side is password-protected only when a password file is actually
-# mounted. Without this, Compose and every test would start failing on a file
-# that only exists in the cluster -- and nginx refuses to start at all if
-# auth_basic_user_file names a missing path while auth is on.
+# The reviewer session secret, which nginx compares the cookie against.
 #
-# "off" is a literal nginx keyword here, not a string, which is why it is
-# substituted into the config rather than handled with an `if`.
-if [ -s /etc/nginx/reviewer.htpasswd ]; then
-  REVIEWER_REALM='"Reviewer area"'
-  AUTH_NOTE="reviewer pages require a password"
+# **This must never be substituted empty.** The config matches
+# $cookie_reviewer_session against this value, and an empty value would match a
+# request carrying no cookie at all -- opening the queue to anyone. So when no
+# secret is configured we substitute a fresh random value that nobody holds.
+# The result is that reviewer data is unreadable until a secret is set, rather
+# than readable by everyone. "Closed" is the only safe reading of "unconfigured".
+#
+# The same value is given to api-service as REVIEWER_SESSION_TOKEN: it issues
+# the cookie, nginx recognises it. They must match, and the Kubernetes manifest
+# feeds both from one secret for that reason.
+if [ -n "${REVIEWER_SESSION_TOKEN:-}" ]; then
+  REVIEWER_TOKEN="$REVIEWER_SESSION_TOKEN"
+  AUTH_NOTE="reviewer data requires sign-in"
 else
-  REVIEWER_REALM=off
-  AUTH_NOTE="reviewer pages are OPEN (no /etc/nginx/reviewer.htpasswd mounted)"
+  # /dev/urandom via od, because a stock nginx image has no uuidgen.
+  REVIEWER_TOKEN="unset-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+  AUTH_NOTE="reviewer data is CLOSED (no REVIEWER_SESSION_TOKEN set; nobody can sign in)"
 fi
 
-export API_UPSTREAM RESOLVER REVIEWER_REALM
+export API_UPSTREAM RESOLVER REVIEWER_TOKEN
 
-envsubst '${API_UPSTREAM} ${RESOLVER} ${REVIEWER_REALM}' \
+envsubst '${API_UPSTREAM} ${RESOLVER} ${REVIEWER_TOKEN}' \
   < /etc/nginx/templates/default.conf.template \
   > /etc/nginx/conf.d/default.conf
 

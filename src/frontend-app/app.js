@@ -435,6 +435,56 @@ function newMessageId() {
   return "msg-" + Date.now() + "-" + Math.random().toString(16).slice(2, 10);
 }
 
+/* Start preparation without waiting for it.
+ *
+ * Deliberately fire-and-forget. The request will usually be cut off by a proxy
+ * long before the model finishes, and that is fine -- the work continues
+ * server-side. Anything thrown here is swallowed on purpose: whether
+ * preparation is really progressing is answered by reading the interview, not
+ * by whether this particular socket survived.
+ */
+function beginPreparation(id) {
+  interviewAction(id, "prepare").catch(() => {});
+}
+
+/* Wait for preparation by polling, not by holding a request open.
+ *
+ * Re-reads the interview each time, which is also what keeps `expected_revision`
+ * honest: a failed attempt advances the session, so replaying a revision we read
+ * before it would be rejected as a conflict. That is the "interview state
+ * conflicts with this request" message, and polling fresh state avoids it.
+ */
+const PREPARE_POLL_MS = 3000;
+const PREPARE_GIVE_UP_MS = 12 * 60 * 1000;
+
+async function awaitPreparation(id) {
+  const started = Date.now();
+  let kicked = false;
+  for (;;) {
+    const elapsed = Math.round((Date.now() - started) / 1000);
+    const note = elapsed < 20
+      ? "Reading your application\u2026"
+      : `Reading your application\u2026 this usually takes a minute or two. (${elapsed}s)`;
+    app().innerHTML = `<div class="state"><div class="spinner"></div>${esc(note)}</div>`;
+
+    const link = await api(`/interviews/${encodeURIComponent(id)}`);
+    const status = (link.session || {}).status;
+    if (status !== "preparing") return link;
+
+    // Only start the work if nobody else has. The reviewer's screen kicks this
+    // off when it opens the interview, so by the time a founder arrives it is
+    // usually already under way or done.
+    if (!kicked && !(link.session || {}).model_calls?.length) {
+      beginPreparation(id);
+      kicked = true;
+    }
+    if (Date.now() - started > PREPARE_GIVE_UP_MS) {
+      throw new Error("Preparation is taking longer than expected. It may still finish — reload this page in a few minutes.");
+    }
+    await new Promise((r) => setTimeout(r, PREPARE_POLL_MS));
+  }
+}
+
 async function interviewAction(id, action, extra = {}) {
   const link = await api(`/interviews/${encodeURIComponent(id)}`);
   return api(`/interviews/${encodeURIComponent(id)}/${action}`, {
@@ -467,12 +517,21 @@ async function viewInterview(id) {
     return;
   }
 
-  // "preparing" is work the service does before any question exists. Do it for
-  // the founder rather than showing them a button that only means "wait".
+  // "preparing" is work the service does before any question exists.
+  //
+  // This used to hold the POST open until the model finished, which was wrong
+  // in two ways. Preparation has measured at 43s to 386s, while nginx gives up
+  // on a proxied request well before the longest of those -- so the founder saw
+  // "504 Gateway Time-out", and then "Something went wrong on our side", while
+  // the work was still running and went on to succeed. We told a founder their
+  // interview had failed when it had not.
+  //
+  // The service checkpoints every stage and keeps going after the client
+  // disconnects, which is the property that makes the fix simple: start the
+  // work, stop waiting on that one request, and ask how it is getting on.
   if (link.session && link.session.status === "preparing") {
-    app().innerHTML = `<div class="state"><div class="spinner"></div>Reading your application…</div>`;
     try {
-      link = await interviewAction(id, "prepare");
+      link = await awaitPreparation(id);
     } catch (err) {
       showError("We couldn't prepare your interview", err.message);
       return;
@@ -641,9 +700,102 @@ function renderTranscript(events) {
 
 const DEFAULT_CAPACITY = 20;
 
+/* Reviewer sign-in.
+ *
+ * This replaced HTTP basic auth on 8 December. The browser's pop-up could not
+ * carry the product's name, could not say "that password was wrong", and could
+ * not be signed out of without closing the browser.
+ *
+ * It is one shared password, not accounts -- the same thing basic auth gave us.
+ * So it cannot say *which* reviewer did something, and the page says so rather
+ * than implying otherwise.
+ *
+ * The cookie is HttpOnly, so this code cannot read it. Whether we are signed in
+ * is a question for the server, which is why `requireReviewer` asks rather than
+ * inspecting document.cookie.
+ */
+async function reviewerAuthState() {
+  try {
+    return await api("/auth/reviewer");
+  } catch {
+    // An older api-service has no such route. Treat that as "no gate", because
+    // the alternative is locking a reviewer out of a working deployment.
+    return { signed_in: true, configured: false };
+  }
+}
+
+function renderSignIn(message = "") {
+  app().className = "narrow";
+  app().innerHTML = `
+    <p class="eyebrow">Reviewer</p>
+    <h2>Sign in</h2>
+    <p class="lede">
+      The reviewer side shows every applicant's answers, so it needs a password.
+      The application form does not.
+    </p>
+    <form id="signInForm" class="card" style="margin-top:20px">
+      <div class="field">
+        <label for="reviewerPassword">Password</label>
+        <input type="password" id="reviewerPassword" autocomplete="current-password" required autofocus>
+      </div>
+      <div id="signInError" class="banner banner-error" ${message ? "" : "hidden"}>${esc(message)}</div>
+      <button type="submit" class="btn" id="signInButton" style="margin-top:14px">Sign in</button>
+    </form>
+    <p class="hint" style="margin-top:16px">
+      One shared password for the whole review team — it identifies the team, not a person.
+    </p>`;
+
+  document.getElementById("signInForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = document.getElementById("signInButton");
+    const box = document.getElementById("signInError");
+    button.disabled = true;
+    button.textContent = "Signing in…";
+    try {
+      await api("/auth/reviewer", {
+        method: "POST",
+        body: JSON.stringify({ password: document.getElementById("reviewerPassword").value }),
+      });
+      route();
+    } catch (err) {
+      box.hidden = false;
+      box.textContent = err.message || "That password is not right.";
+      button.disabled = false;
+      button.textContent = "Sign in";
+      document.getElementById("reviewerPassword").select();
+    }
+  });
+}
+
+/* Returns true when the caller may carry on. Renders the form and returns
+ * false otherwise, so every reviewer view starts with the same one-liner.
+ */
+async function requireReviewer() {
+  const state = await reviewerAuthState();
+  if (state.signed_in) return true;
+  if (!state.configured) {
+    showError("Reviewer sign-in is not set up", "This deployment has no reviewer password configured, so the queue cannot be opened.");
+    return false;
+  }
+  renderSignIn();
+  return false;
+}
+
+async function signOutReviewer() {
+  try {
+    await api("/auth/reviewer/logout", { method: "POST" });
+  } catch { /* already gone; the form below is the point */ }
+  renderSignIn("You are signed out.");
+}
+
 async function viewReview() {
+  if (!(await requireReviewer())) return;
   roleBadge().textContent = "Reviewer";
-  foot().innerHTML = "Ranking only. No application is accepted or rejected automatically.";
+  // Signing out is part of having a real sign-in: under basic auth the only way
+  // out was to close the browser, which is no answer on a shared machine.
+  foot().innerHTML = `Ranking only. No application is accepted or rejected automatically.
+    <button type="button" class="link-button" id="signOut">Sign out</button>`;
+  foot().querySelector("#signOut").addEventListener("click", signOutReviewer);
   app().className = "";
 
   const url = new URL(window.location.href);
@@ -755,6 +907,9 @@ const FEATURE_LABELS = {
 };
 
 async function viewOne(id) {
+  // Gated for the same reason as the queue: this page shows one applicant's
+  // answers in full. A deep link to it must not be a way around sign-in.
+  if (!(await requireReviewer())) return;
   roleBadge().textContent = "Reviewer";
   foot().innerHTML = "";
   app().className = "";
@@ -863,6 +1018,16 @@ async function openInterviewPanel(applicationId) {
 
   const status = (link.session && link.session.status) || link.reservation_status;
   const founderLink = `${window.location.origin}/interview/${encodeURIComponent(link.id)}`;
+
+  // Warm it now, so the founder does not wait.
+  //
+  // Preparation takes minutes and does not need the founder present -- it reads
+  // the application, which is already submitted. Starting it here means the
+  // question is usually waiting by the time they open their link. Not awaited:
+  // the reviewer should not sit watching a spinner either.
+  if (status === "preparing" && !(link.session || {}).model_calls?.length) {
+    beginPreparation(link.id);
+  }
 
   let reportHtml = "";
   if (status === "finished") {

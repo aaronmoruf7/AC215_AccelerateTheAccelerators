@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: frontend-app
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app:20261206-021715
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app@sha256:c156dea16dfd60f17b95d77ee566a26fc0f316f6e111c19d555b521d0459c043
           ports:
             - containerPort: 8080
           env:
@@ -32,6 +32,13 @@ spec:
             # gets "Host not found" -- a 502 on /api/ while the pages
             # themselves serve fine. Under Compose the short name works
             # because Docker's DNS answers it directly.
+            # Must equal api-service's REVIEWER_SESSION_TOKEN: that service issues the
+            # cookie, nginx here recognises it. Fed from the same secret so they cannot
+            # drift apart. If it is absent the entrypoint substitutes a random value,
+            # so reviewer data is closed rather than open.
+            - name: REVIEWER_SESSION_TOKEN
+              valueFrom:
+                secretKeyRef: { name: reviewer-session, key: token, optional: true }
             - name: API_UPSTREAM
               value: http://api-service.accelerator.svc.cluster.local:8080
             - name: API_BASE
