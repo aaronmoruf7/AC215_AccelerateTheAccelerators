@@ -191,3 +191,37 @@ Just my items. The full picture, including Yicheng's and Aaron Mc's, is in
       excludes `PROMOTION`, so it measures spend **before** the $300 trial credit is applied
       — it will warn while the credit is still paying, which is exactly what failed in
       November. Teardown commands are in [`ms5-plan.md`](ms5-plan.md). Cluster first
+
+## Found on 8 Dec, not yet done
+
+- [ ] **`api-service` returns 500 on its first request after an idle spell.**
+      `GET /applications` — the reviewer queue — failed once and then succeeded
+      three times running. The logs say `psycopg.OperationalError: consuming
+      input failed: server closed the connection unexpectedly`: the connection
+      pool keeps connections the far end has already dropped, and hands out a
+      dead one before noticing. At the booth this is the first visitor to open
+      the reviewer screen after a quiet patch.
+
+      **The fix is written and tested** — `pool_pre_ping` and `pool_recycle` in
+      `src/api-service/store.py`, three tests in
+      `src/api-service/tests/test_store.py`, 106 passing. It is **not
+      deployed**, and deploying it is more awkward than it sounds: it needs an
+      `api-service` image rebuild, and there is no Cloud Build config for that
+      image because CI deliberately builds it around a *placeholder* model.
+      A real build has to pull the W&B artifact, which needs either Docker
+      running locally or a new `cloudbuild.yaml` that can reach W&B.
+
+      Do this before the showcase. It is a one-line behaviour change hiding
+      behind a build-path problem.
+
+- [ ] **Rotate the Gemini API key** after the showcase — it was pasted into a
+      session transcript. Free tier, so nothing is billable, but rotate it
+      anyway. Also still outstanding: the reviewer password and the W&B key.
+
+- [ ] **Decide the booth story for live mode.** It works, and one preparation
+      cost 18 model calls and 284,581 tokens before hitting the free tier's
+      per-minute limit. The call budget is now trimmed (see
+      `config/runtimes/google_vertex.yaml`), but a 429 in front of a teaching
+      fellow is worse than demo mode. Suggested: run live, keep demo mode one
+      environment variable away, and record a real live interview for the video
+      so the 50% deliverable cannot be broken by someone else's rate limiter.

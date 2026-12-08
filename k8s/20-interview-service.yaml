@@ -82,15 +82,35 @@ spec:
             # binding on the accelerator-app service account -- the same
             # mechanism the Cloud SQL sidecar uses. The Google service account
             # holds roles/aiplatform.user.
-            # demo, and not by preference -- see the note below. Flip this one
-            # value to `live` the moment the billing account is upgraded.
+            # Live, as of 8 December. It ran in demo mode until then for two
+            # reasons, both now gone: the image could not be rebuilt (#50), and
+            # Vertex AI refuses this project outright -- "Access requires an
+            # eligible paid billing account in a supported region", because it
+            # is on a trial. The way round the second is the Gemini *Developer*
+            # API, which has a free tier and needs no paid account.
             - name: INTERVIEW_MODE
-              value: demo
+              value: live
             - name: INTERVIEWER_LLM_PROVIDER
               value: google_vertex
-            # Required in live mode: configuration.py raises without it rather
-            # than guessing a project, and the error only appears when a
-            # session starts.
+            # The key is what chooses the endpoint, not the provider name above.
+            # google_provider._new_client returns a Developer API client when
+            # GEMINI_API_KEY is set and a Vertex client otherwise, so this
+            # secret is the whole difference between working and 403.
+            #
+            # optional: true on purpose -- without it, deleting the secret stops
+            # the pod from starting at all rather than falling back to Vertex.
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api
+                  key: key
+                  optional: true
+            # Still set, and still required, because they are the fallback path
+            # if the key is ever removed: configuration.py raises without a
+            # project rather than guessing one, and the error only appears when
+            # a session starts. `global` is the only location where
+            # gemini-3.5-flash exists for this project -- every other
+            # region/model pair 404s.
             - name: GOOGLE_CLOUD_PROJECT
               value: ac215-aaron
             - name: GOOGLE_CLOUD_LOCATION
