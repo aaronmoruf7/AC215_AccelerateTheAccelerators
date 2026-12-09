@@ -176,11 +176,14 @@ problem as the corpus: the cluster worked, and the recipe for it was incomplete.
   `investigation_max_calls` cut to about 8 from its default of 24, since Gemini
   tokens were $37 of the $51 that exhausted the first credit. This was blocked
   on the image being unrebuildable; it no longer is.
-- **Authentication is a shared password, not accounts.** `/review` and the
-  reviewer API calls behind it sit behind HTTP basic auth, from the
-  `reviewer-auth` secret. That is enough to stop a stranger reading the queue;
-  it is not per-user identity, so it cannot say *which* reviewer decided
-  something. `/apply` stays open, because a founder has no account.
+- **Authentication is a shared password, not accounts.** Reviewer data sits
+  behind a sign-in page: api-service checks the password and issues an HttpOnly
+  cookie, and nginx refuses reviewer API calls that do not carry it. That is
+  enough to stop a stranger reading the queue; it is not per-user identity, so
+  it cannot say *which* reviewer decided something. `/apply` stays open,
+  because a founder has no account. The `/review` page itself is served to
+  anyone — it is an empty shell, and every byte of data behind it is gated, so
+  the door is in one place rather than two that can disagree.
 - **The api-service image carries the model baked in**, which is deliberate --
   rolling back the image rolls back the model. It is now staged from a named
   W&B artifact by `src/api-service/build.sh`, and the container reports which

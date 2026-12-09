@@ -198,7 +198,9 @@ Found by submitting an application at http://34.23.98.253/apply as a founder wou
 inviting it to interview from `/review`. Every one of these is on the path a showcase visitor
 walks. Listed worst first.
 
-- [ ] **A submitted application can be silently lost.** Submitting returned
+- [x] **A submitted application can be silently lost.** **Fixed and deployed 8 Dec.** `pool_pre_ping` plus `pool_recycle` in `store.py`. Deploying it needed an api-service build path, which did not exist -- `src/api-service/cloudbuild.yaml` is that path now. Verified: three reads in a row off a cold pool, all fine.
+
+      *Original finding:* Submitting returned
       *"We couldn't submit that. 500 Internal Server Error"* and the row was never written:
 
       ```
@@ -210,7 +212,9 @@ walks. Listed worst first.
       urgent rather than annoying. A visitor fills in a twenty-minute form and it vanishes.
       It cleared on retry, which is exactly why it is dangerous: it looks transient.
 
-- [ ] **Preparing an interview times out at the proxy.** The founder's page showed
+- [x] **Preparing an interview times out at the proxy.** **Fixed and deployed 8 Dec.** `proxy_read_timeout` 120s to 600s as a backstop, but the real fix is the next item: nothing now holds a request open across model latency.
+
+      *Original finding:* The founder's page showed
       *"We couldn't prepare your interview — 504 Gateway Time-out"*.
 
       `src/frontend-app/nginx.conf:65` sets `proxy_read_timeout 120s`. Measured preparations
@@ -220,7 +224,9 @@ walks. Listed worst first.
 
       Raising the timeout is the band-aid. The real fix is the next item.
 
-- [ ] **Preparation should happen in the background, before the founder arrives.** *(Aaron's
+- [x] **Preparation should happen in the background, before the founder arrives.** **Fixed and deployed 8 Dec.** The founder's page polls instead of awaiting, and the reviewer's screen starts preparation when it opens the interview, so the question is usually waiting before the founder clicks.
+
+      *Original finding:* *(Aaron's
       call, and it is the right one.)* Today the founder opens their link and waits two
       minutes watching "Reading your application…". The reviewer already triggers preparation
       when they click **Open interview**, so the work could run then and be finished long
@@ -231,7 +237,9 @@ walks. Listed worst first.
       the page says something honest while it waits. This also makes the 504 above
       impossible, because no request is held open across model latency.
 
-- [ ] **Switch the interview to `gemini-3.5-flash-lite`.** *(Aaron approved, 8 Dec.)* The
+- [x] **Switch the interview to `gemini-3.5-flash-lite`.** **Set, not yet proven.** `GEMINI_MODEL=gemini-3.5-flash-lite` is live. It answers a direct request and has 500 requests a day against 20 for the full models -- but it has **not** been shown to pass the proposal schema end to end, and `gemini-2.5-flash` failed exactly that. Still to verify.
+
+      *Original finding:* *(Aaron approved, 8 Dec.)* The
       account's own rate-limit page settles it — the numbers are used/allowed per day:
 
       | model | per day |
@@ -260,7 +268,9 @@ walks. Listed worst first.
       do -- a broken test loop of mine returned 404 for every model including ones that were
       working. A single literal request confirms `gemini-3.5-flash-lite` returns 200.
 
-- [ ] **A failed preparation leaves the founder's page stuck.** After the 504 above, retrying
+- [x] **A failed preparation leaves the founder's page stuck.** **Fixed and deployed 8 Dec.** Gone as a consequence of polling: each poll re-reads the interview, so there is no stale revision to replay.
+
+      *Original finding:* After the 504 above, retrying
       showed *"The interview state conflicts with this request. Read the saved interview before
       continuing."* That is the API's optimistic-concurrency check doing its job: the page sent
       the revision it last saw, while the failed attempt had advanced the session to 28.
@@ -269,13 +279,17 @@ walks. Listed worst first.
       than replaying a stale one. Worth fixing with the async work above, since both are about
       the page tracking a long-running job properly.
 
-- [ ] **The reviewer login is a browser pop-up, not a login page.** *(Aaron wants a real
+- [x] **The reviewer login is a browser pop-up, not a login page.** **Fixed and deployed 8 Dec.** A real sign-in page that says 'That password is not right', with a Sign out button. Verified against the deployment: /apply open, queue 401 signed out, 401 wrong password, 204 right, 200 signed in, 401 after sign-out.
+
+      *Original finding:* *(Aaron wants a real
       page.)* HTTP basic auth is what nginx can enforce without an application change, which
       is why it went in first, but it looks unfinished and cannot say anything useful — no
       product name, no "wrong password", no way to log out. A real form means the API owns
       sessions rather than nginx owning a password file.
 
-- [ ] **Live interviews are limited by Gemini's free daily quota.** Measured: one preparation
+- [ ] **Live interviews are limited by Gemini's free daily quota.** **Not a bug -- a constraint, and a decision.** Unchanged.
+
+      *Original finding:* Measured: one preparation
       spends 8-18 model calls and 105,000-285,000 tokens. The free tier runs out after a
       handful. 3.5-flash is the only model that both works and passes the proposal schema —
       2.5-flash fails it with `Unresolved local reference`, and the *-flash-lite names do not

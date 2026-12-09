@@ -47,7 +47,7 @@ spec:
           #
           # Previous digest, if this one ever needs rolling back:
           #   sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:d9bbc93786325456dae67c8294d65854a5dea2e64f03c0252c5f9c80c930f80e
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:3c581e3fab6a522236815ff9ad0997aafbb6e75d1900483576cb7eb0c3bd7f90
           ports:
             - containerPort: 8000
           env:

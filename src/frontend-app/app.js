@@ -756,7 +756,11 @@ function renderSignIn(message = "") {
         method: "POST",
         body: JSON.stringify({ password: document.getElementById("reviewerPassword").value }),
       });
-      route();
+      // render(), not route(): the router here is render(), reading
+      // window.location. Signing in does not change the URL, so re-rendering
+      // the current one is exactly right -- it lands the reviewer on the page
+      // they asked for rather than bouncing them to the queue.
+      render();
     } catch (err) {
       box.hidden = false;
       box.textContent = err.message || "That password is not right.";

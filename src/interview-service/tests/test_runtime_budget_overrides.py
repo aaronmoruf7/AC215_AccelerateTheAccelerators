@@ -70,3 +70,39 @@ def test_the_model_is_switchable_too_and_covers_all_three_slots(google):
     google.setenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
     r = Configuration().runtime
     assert r["updater_model"] == r["planner_model"] == r["summarizer_model"] == "gemini-3.1-flash-lite"
+
+
+@pytest.mark.parametrize(
+    "variable,key",
+    [
+        ("GEMINI_PLANNER_MODEL", "planner_model"),
+        ("GEMINI_UPDATER_MODEL", "updater_model"),
+        ("GEMINI_REVIEWER_MODEL", "reviewer_model"),
+        ("GEMINI_SUMMARIZER_MODEL", "summarizer_model"),
+    ],
+)
+def test_each_model_slot_can_be_set_on_its_own(google, variable, key):
+    """The slots do different jobs, so they must be settable separately.
+
+    Review is the dominant cost -- 8 of 18 calls in the run measured on
+    8 December -- and it is checking rather than writing, so it is the sensible
+    place for a cheaper model. The writing stages are where a lite model fails,
+    emitting references to entities it never creates.
+    """
+    google.setenv(variable, "gemini-3.5-flash-lite")
+    assert Configuration().runtime[key] == "gemini-3.5-flash-lite"
+
+
+def test_a_per_slot_override_beats_the_blanket_one(google):
+    """GEMINI_MODEL sets all three; a specific slot must still win."""
+    google.setenv("GEMINI_MODEL", "gemini-3.5-flash")
+    google.setenv("GEMINI_REVIEWER_MODEL", "gemini-3.5-flash-lite")
+    r = Configuration().runtime
+    assert r["planner_model"] == "gemini-3.5-flash"
+    assert r["reviewer_model"] == "gemini-3.5-flash-lite"
+
+
+def test_an_unset_slot_is_left_alone(google):
+    """Absent must not mean empty: an empty model name fails validation."""
+    google.setenv("GEMINI_REVIEWER_MODEL", "")
+    assert Configuration().runtime["reviewer_model"] is None

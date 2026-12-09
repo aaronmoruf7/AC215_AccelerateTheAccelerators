@@ -211,6 +211,37 @@ class Configuration:
         if override:
             for key in ("updater_model", "planner_model", "summarizer_model"):
                 runtime[key] = override
+        # Per-slot overrides, applied after the blanket one so a mix is possible.
+        #
+        # The slots are not interchangeable, and which model does which job is
+        # the difference between an interview that completes and one that does
+        # not. Measured on 8 December, one preparation spent its calls like
+        # this: review 8, strategy 5, research 2, initialize 1,
+        # assess_requirements 1, refine 1. The stages map on as:
+        #
+        #   strategy, refine, assess_requirements  -> planner_model
+        #   review, assess_requirements            -> reviewer_model (if set)
+        #   everything else                        -> updater_model
+        #
+        # So review is the dominant cost and has its own slot. That matters
+        # because the free tier rations the capable models hard -- 20 requests
+        # a day against 500 for the lite ones -- while the lite models cannot
+        # do the *writing*: they emit references to entities they never create,
+        # and remap_new_ids rejects the proposal with "Unresolved local
+        # reference". Review is checking rather than writing, so it is the
+        # sensible place to spend a cheaper model.
+        #
+        # The trade is real and should not be glossed: review is the quality
+        # gate, and a weaker reviewer passes things a stronger one would catch.
+        for key, name in (
+            ("planner_model", "GEMINI_PLANNER_MODEL"),
+            ("updater_model", "GEMINI_UPDATER_MODEL"),
+            ("reviewer_model", "GEMINI_REVIEWER_MODEL"),
+            ("summarizer_model", "GEMINI_SUMMARIZER_MODEL"),
+        ):
+            value = os.getenv(name)
+            if value:
+                runtime[key] = value
         # Budget overrides, so the dials that decide whether a cycle fits inside a
         # rate limit can be turned without rebuilding the image.
         #
