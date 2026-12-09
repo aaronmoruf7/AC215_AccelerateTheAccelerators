@@ -152,6 +152,28 @@ def engine_for(url: str | None = None):
     url = url or DATABASE_URL
     # SQLite needs this to be usable from the threads uvicorn serves on.
     kwargs = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}
+    if not url.startswith("sqlite"):
+        # Check the connection is alive before handing it out of the pool.
+        #
+        # Without this, the first request after an idle spell returns 500:
+        #
+        #   psycopg.OperationalError: consuming input failed: server closed
+        #   the connection unexpectedly
+        #
+        # The pool keeps connections indefinitely, but the far end does not --
+        # Postgres, the Cloud SQL proxy, and anything between them all drop
+        # idle TCP connections. SQLAlchemy then hands out a dead one and the
+        # failure surfaces as a server error to whoever happened to be first.
+        # Observed on 8 December: GET /applications 500ed once, then succeeded
+        # three times in a row. That is the shape of the bug -- it clears
+        # itself, so it looks transient and is not.
+        #
+        # pool_pre_ping issues a cheap liveness check and transparently
+        # replaces a dead connection. pool_recycle retires connections before
+        # the usual middlebox idle timeouts, so most of the time the ping has
+        # nothing to find.
+        kwargs["pool_pre_ping"] = True
+        kwargs["pool_recycle"] = 1800
     return create_engine(url, **kwargs)
 
 

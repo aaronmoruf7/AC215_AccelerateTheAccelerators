@@ -388,3 +388,22 @@ details[style*="inline"] > summary {
   text-transform: none;
   color: var(--accent);
 }
+
+/* A button that reads as a link. Used for "Sign out" in the footer, where a
+   real <button> is right for semantics and keyboards but a boxed button would
+   shout next to a line of small print. */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-left: 10px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.link-button:hover,
+.link-button:focus-visible {
+  opacity: 1;
+}

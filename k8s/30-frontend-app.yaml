@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: frontend-app
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app:20261206-021715
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app@sha256:c8ee5927b0b1b7dded71d8fce27cf58636cd090cba25a659d5f4a9aa83328e96
           ports:
             - containerPort: 8080
           env:
@@ -32,6 +32,13 @@ spec:
             # gets "Host not found" -- a 502 on /api/ while the pages
             # themselves serve fine. Under Compose the short name works
             # because Docker's DNS answers it directly.
+            # Must equal api-service's REVIEWER_SESSION_TOKEN: that service issues the
+            # cookie, nginx here recognises it. Fed from the same secret so they cannot
+            # drift apart. If it is absent the entrypoint substitutes a random value,
+            # so reviewer data is closed rather than open.
+            - name: REVIEWER_SESSION_TOKEN
+              valueFrom:
+                secretKeyRef: { name: reviewer-session, key: token, optional: true }
             - name: API_UPSTREAM
               value: http://api-service.accelerator.svc.cluster.local:8080
             - name: API_BASE
@@ -50,25 +57,12 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 32Mi }
             limits:   { memory: 128Mi }
-          # Mounted, not baked into the image: the hash does not belong in a
-          # layer anyone who can pull the image could read. The entrypoint
-          # turns auth off entirely when this file is absent, which is how
-          # Compose and the tests keep running unchanged.
-          volumeMounts:
-            - name: reviewer-auth
-              mountPath: /etc/nginx/reviewer.htpasswd
-              subPath: reviewer.htpasswd
-              readOnly: true
           readinessProbe:
             httpGet: { path: /healthz, port: 8080 }
             periodSeconds: 10
           livenessProbe:
             httpGet: { path: /healthz, port: 8080 }
             periodSeconds: 30
-      volumes:
-        - name: reviewer-auth
-          secret:
-            secretName: reviewer-auth
 ---
 apiVersion: v1
 kind: Service

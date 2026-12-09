@@ -102,6 +102,20 @@ services:
     environment:
       MODEL_DIR: /models
       MODEL_VARIANT: ${VARIANT:-form}
+      # The reviewer sign-in, with values that are deliberately NOT secret.
+      #
+      # These exist so a clean clone has a working reviewer side. Without them
+      # api-service answers 503 to every sign-in -- "not configured" -- and the
+      # queue cannot be opened at all, which is a worse first run than the old
+      # basic auth, where local auth was simply off.
+      #
+      # Safe because they are local-only by construction: Compose is not how
+      # this deploys, and in the cluster both values come from the
+      # `reviewer-session` Kubernetes secret, which overrides anything here.
+      # The token must match the front end's below, or sign-in appears to work
+      # and then every reviewer request is refused.
+      REVIEWER_PASSWORD: ${REVIEWER_PASSWORD:-reviewer}
+      REVIEWER_SESSION_TOKEN: ${REVIEWER_SESSION_TOKEN:-local-development-session-token}
       DATABASE_URL: postgresql+psycopg://interviewer:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/interviewer
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PORT: 8080
@@ -133,6 +147,12 @@ services:
       - "3000:8080"
     environment:
       API_UPSTREAM: http://api-service:8080
+      # Must equal api-service's REVIEWER_SESSION_TOKEN above: that service
+      # issues the cookie, nginx here recognises it. If this is unset the
+      # entrypoint substitutes a random value and the reviewer side is closed
+      # to everyone -- correct for a misconfigured deployment, useless for a
+      # local run.
+      REVIEWER_SESSION_TOKEN: ${REVIEWER_SESSION_TOKEN:-local-development-session-token}
     depends_on:
       api-service:
         condition: service_started

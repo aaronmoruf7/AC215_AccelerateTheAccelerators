@@ -27,23 +27,27 @@ spec:
           # Pinned by digest, not by tag -- the same lesson as the pipeline: a
           # tag can be moved under you, a digest cannot.
           #
-          # DO NOT rebuild this image from the repository expecting it to work.
-          # The container needs /app/data/releases/ms2-local-v2.json at
-          # start-up (CORPUS_RELEASE_MANIFEST below), and that file is in
-          # .gitignore (`/data/`) *and* in .dockerignore (`data/`). A rebuild
-          # from a clean checkout produces an image that crash-loops with
-          # "ReleaseError: Required local corpus file is missing". Verified on
-          # 5 December by doing exactly that.
+          # This image IS reproducible from the repository, as of #50. Build it
+          # through src/interview-service/cloudbuild.yaml, which runs both
+          # stages: the base image from tracked source, then Dockerfile.preview
+          # on top, which layers in the frozen corpus release fetched from
+          # gs://ac215-accelerator-data/corpus-releases/ and warms the embedding
+          # cache at the revision the release pins.
           #
-          # So this digest is the only interview-service image that runs, and
-          # nothing in the repository can reproduce it. Making the corpus
-          # release reproducible is tracked as its own issue; until then any
-          # change to this component cannot be deployed.
+          # Both halves are load-bearing, and their failures look nothing alike.
+          # Skip the corpus and the container exits on "Required local corpus
+          # file is missing". Skip the cache warming and it exits on "We
+          # couldn't connect to 'https://huggingface.co'" -- the cluster has no
+          # route there, and HF_HUB_OFFLINE below makes the attempt fatal rather
+          # than merely slow.
           #
-          # A rebuild also needs --build-arg WITH_GOOGLE=true (see
-          # src/interview-service/cloudbuild.yaml), or the optional google
+          # Use cloudbuild.yaml rather than building by hand: it passes
+          # --build-arg WITH_GOOGLE=true, without which the optional google
           # extra is omitted and live mode fails only once a session starts.
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
+          #
+          # Previous digest, if this one ever needs rolling back:
+          #   sha256:517378185454a934c681dabcc761bd52c391e3f49fb085b473f32b3af0ea6cc3
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview@sha256:3c581e3fab6a522236815ff9ad0997aafbb6e75d1900483576cb7eb0c3bd7f90
           ports:
             - containerPort: 8000
           env:
@@ -78,15 +82,35 @@ spec:
             # binding on the accelerator-app service account -- the same
             # mechanism the Cloud SQL sidecar uses. The Google service account
             # holds roles/aiplatform.user.
-            # demo, and not by preference -- see the note below. Flip this one
-            # value to `live` the moment the billing account is upgraded.
+            # Live, as of 8 December. It ran in demo mode until then for two
+            # reasons, both now gone: the image could not be rebuilt (#50), and
+            # Vertex AI refuses this project outright -- "Access requires an
+            # eligible paid billing account in a supported region", because it
+            # is on a trial. The way round the second is the Gemini *Developer*
+            # API, which has a free tier and needs no paid account.
             - name: INTERVIEW_MODE
-              value: demo
+              value: live
             - name: INTERVIEWER_LLM_PROVIDER
               value: google_vertex
-            # Required in live mode: configuration.py raises without it rather
-            # than guessing a project, and the error only appears when a
-            # session starts.
+            # The key is what chooses the endpoint, not the provider name above.
+            # google_provider._new_client returns a Developer API client when
+            # GEMINI_API_KEY is set and a Vertex client otherwise, so this
+            # secret is the whole difference between working and 403.
+            #
+            # optional: true on purpose -- without it, deleting the secret stops
+            # the pod from starting at all rather than falling back to Vertex.
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api
+                  key: key
+                  optional: true
+            # Still set, and still required, because they are the fallback path
+            # if the key is ever removed: configuration.py raises without a
+            # project rather than guessing one, and the error only appears when
+            # a session starts. `global` is the only location where
+            # gemini-3.5-flash exists for this project -- every other
+            # region/model pair 404s.
             - name: GOOGLE_CLOUD_PROJECT
               value: ac215-aaron
             - name: GOOGLE_CLOUD_LOCATION
@@ -103,6 +127,39 @@ spec:
             # orchestration they were pinned to.
             - name: INTERVIEWER_ORCHESTRATION
               value: investigation_v1
+            # --- the dials, all switchable with `kubectl set env`, no rebuild ---
+            #
+            # Which model. Blank uses the runtime YAML's gemini-3.5-flash, which
+            # the team chose because 3.8 Flash kept timing out on the large
+            # review and repair requests -- a reliability choice, not a measured
+            # quality one. A *-flash-lite model is the thing to try when the
+            # free tier sheds traffic, since the limits are more generous.
+            - name: GEMINI_MODEL
+              value: ""
+            # The call budget. Blank uses the YAML values (14 calls, review
+            # batched 32 at a time, 1 repair round), which were set after
+            # measuring a real run: 18 calls and 284,581 tokens, of which review
+            # was 8 calls. Trimming took the same work to 8 calls and 104,987
+            # tokens. Review costs one call per batch, so a *larger* batch means
+            # *fewer* calls but a bigger request -- which of those a rate limit
+            # objects to is the thing worth experimenting with, and these let you
+            # do it in seconds:
+            #
+            #   kubectl set env deploy/interview-service -n accelerator \
+            #     INTERVIEWER_REVIEW_BATCH_SIZE=16 GEMINI_MODEL=gemini-3.1-flash-lite
+            #
+            # An empty value is ignored; a non-numeric one refuses to start and
+            # names the variable, rather than quietly running a default.
+            - name: INTERVIEWER_MAX_CALLS
+              value: ""
+            - name: INTERVIEWER_REVIEW_BATCH_SIZE
+              value: ""
+            - name: INTERVIEWER_MAX_REPAIRS
+              value: ""
+            - name: INTERVIEWER_MAX_OUTPUT_TOKENS
+              value: ""
+            - name: INTERVIEWER_TIMEOUT_SECONDS
+              value: ""
             # Live mode refuses the `hash` backend outright -- bootstrap.py
             # raises "Live mode requires real embeddings". This is the real one.
             - name: EMBEDDING_BACKEND

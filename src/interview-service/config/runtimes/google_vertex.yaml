@@ -21,14 +21,55 @@ research_max_output_tokens: 14000
 timeout_seconds: 180
 max_retries: 0
 decision_experiment_mode: 'off'
+# Call budget, cut from the 24 default on 8 December.
+#
+# A single live preparation spent 18 calls and 284,581 tokens without producing
+# a question, then stopped on HTTP 429 -- the Gemini free tier's per-minute
+# limit rather than a daily wall: a plain request to the same model answered
+# fine straight afterwards. This is also the cost dial, since Gemini tokens
+# were $37 of the $51 that exhausted the first billing credit on 1 December.
+#
+# Where those 18 calls went, measured rather than guessed:
+#
+#     review               8     <- the dominant cost
+#     strategy             5
+#     research             2
+#     initialize           1
+#     assess_requirements  1
+#     refine               1
+#
+# So the honest lever is not this number. Capping total calls at 8 would simply
+# starve the cycle partway through review and fail with "budget exhausted"
+# instead of 429 -- a different error for the same lack of an interview. The
+# number of calls *needed* had to come down first, which is the batch size
+# below. 14 then leaves real headroom above the ~11 a trimmed cycle should use,
+# so the budget stops being the thing that breaks.
+investigation_max_calls: 14
 investigation_review_contract: consequential_v1
 investigation_requirement_assessment: true
 # Each batch is a saved/counted medium-effort call. Acceptance still requires
 # every obligation; an error resumes the incomplete batch, not the whole review.
-investigation_review_batch_size: 12
+#
+# Raised from 12 to the permitted maximum on 8 December, and this is the change
+# that actually matters. Review spends one model call per batch of obligations,
+# so the call count is len(obligations)/batch_size. The observed run needed 8
+# review calls at size 12, which puts that proposal somewhere near 85-96
+# obligations. At 32 the same proposal needs 3.
+#
+# Nothing is skipped: every obligation is still reviewed and acceptance still
+# requires all of them. They are simply examined in fewer, larger requests.
+# The trade is a longer prompt per call, which the 24,000-token output budget
+# above already accommodates.
+investigation_review_batch_size: 32
 # Skip only the redundant strategy/review choosing the already-required initial
 # refinement. The model still writes and reviews the graph; budgets are unchanged.
 investigation_direct_initial_refinement: true
+# One repair round rather than two. A repair re-runs the proposal *and* its
+# review, so it is the most expensive thing in the cycle -- and a proposal that
+# is still wrong after one correction is better surfaced to a reviewer than
+# argued with a third time. Lowered from 2 on 8 December for the same reason as
+# the batch size: fewer calls to reach the same interview.
+investigation_max_repairs: 1
 provider_failure_policy: visible_error_and_retry_successful_stages_only
 reviewed_at: '2026-10-23'
 model_basis: Explicit 3.5 Flash baseline used by the recorded investigation runs and the successful 23 October proposal-map request. Repeated 3.8 Flash review/repair timeouts motivated this new-session selection. It is not an automatic fallback or a claim of complete live integration or judgment quality; see docs/verification.md.

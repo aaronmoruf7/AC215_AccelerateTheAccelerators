@@ -1,10 +1,25 @@
-# Build the interview-service image on Cloud Build.
+# Build the deployed interview-service image on Cloud Build.
 #
-# `gcloud builds submit --tag` cannot pass a build argument, and this image
-# needs one: the Dockerfile defaults WITH_GOOGLE to false, which omits the
-# optional `google` dependency extra and leaves the container unable to run live
-# Gemini at all -- it raises "requires the optional google dependency extra"
-# only when a live session starts, long after the build looked fine.
+# This is a two-stage image, and understanding why is the whole point of this
+# file.
+#
+# `Dockerfile` builds the service from tracked source. It has no corpus release
+# and no embedding weights, by design: a clean clone has to be able to run
+# `docker compose up --build`, and the compose path collects sources and
+# downloads weights at run time.
+#
+# `Dockerfile.preview` turns that into the image the cluster runs. It layers on
+# the frozen corpus release, verifies it, warms the embedding cache at the
+# revision the release pins, and switches the libraries offline. Its own first
+# line says it expects "a temporary context containing this file and the
+# verified frozen data/ release tree" -- which is exactly the step that was
+# never automated. `data/` is gitignored and dockerignored, so that context had
+# to be assembled by hand, and nothing recorded how. The result was an image
+# that ran and could not be rebuilt: issue #50.
+#
+# The missing piece was a published home for the release. It now lives in
+# gs://ac215-accelerator-data/corpus-releases/, and step 1 fetches it while
+# step 2 verifies it against its own manifest before anything is built.
 #
 #     gcloud builds submit src/interview-service \
 #       --project=ac215-aaron --config=src/interview-service/cloudbuild.yaml \
@@ -16,6 +31,10 @@
 substitutions:
   _TAG: latest
   _IMAGE: us-east1-docker.pkg.dev/ac215-aaron/accelerator/interview-ms3-preview
+  # The frozen corpus release to bake in. The container verifies it at start-up
+  # and refuses to serve one it cannot identify, so this is not cosmetic.
+  _RELEASE: ms2-local-v2
+  _BUCKET: ac215-accelerator-data
 options:
   # The default worker runs out of memory installing torch and
   # sentence-transformers.
@@ -23,12 +42,68 @@ options:
   diskSizeGb: 100
 timeout: 3600s
 steps:
+  # 1. Fetch the frozen release into the preview context.
+  #
+  # Two steps rather than one for fetch-and-verify, because neither image can
+  # do both jobs: the cloud-sdk images put no `python3` on PATH and the step
+  # dies with "executable file not found", while a python image has no gcloud.
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - storage
+      - rsync
+      - -r
+      - gs://${_BUCKET}/corpus-releases/${_RELEASE}/data
+      - preview/data
+
+  # 2. Verify it before building anything around it.
+  #
+  # --shallow because this step cannot run the full verifier: that imports the
+  # retrieval module, which pulls in torch and sentence-transformers, and
+  # installing those to check file hashes would add minutes to every build. It
+  # still checks every file's size and sha256 against the manifest and that the
+  # file set matches exactly, which is what catches a bad download.
+  # Dockerfile.preview then runs the full `verify_release` inside the image,
+  # where the dependencies already are.
+  - name: python:3.12-slim
+    entrypoint: python3
+    args:
+      - fetch_corpus.py
+      - --release=${_RELEASE}
+      - --bucket=${_BUCKET}
+      - --dest=preview/data
+      - --skip-download
+      - --shallow
+
+  # 3. The base image, from tracked source only.
+  #
+  # --build-arg WITH_GOOGLE=true is the reason this file exists at all:
+  # `gcloud builds submit --tag` cannot pass a build argument, and without this
+  # one the optional `google` extra is omitted and live mode fails with
+  # "requires the optional google dependency extra" only once a session starts,
+  # long after the build looked fine.
   - name: gcr.io/cloud-builders/docker
     args:
       - build
       - --build-arg=WITH_GOOGLE=true
       - -t
-      - ${_IMAGE}:${_TAG}
+      - ${_IMAGE}:${_TAG}-base
       - .
+
+  # 4. The deployed image: corpus in, verified, weights warmed, libraries
+  #    offline. Built from preview/, which holds only Dockerfile.preview and the
+  #    release tree -- `data/` is in .dockerignore, so it cannot be built from
+  #    the main context.
+  - name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        cp Dockerfile.preview preview/Dockerfile
+        docker build \
+          --build-arg INTERVIEW_BASE_IMAGE=${_IMAGE}:${_TAG}-base \
+          --build-arg CORPUS_RELEASE=${_RELEASE} \
+          -t ${_IMAGE}:${_TAG} preview
 images:
   - ${_IMAGE}:${_TAG}

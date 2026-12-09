@@ -28,7 +28,7 @@ spec:
           # container names the version and digest it holds. The image it
           # replaced was built from local disk in November and could not say
           # which model it was serving.
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service:20261206-021136
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/api-service@sha256:5b0b53e56bdfe217e6842f9da4d729d687c0e6709f040b5a7f6986bed3c06ff7
           ports:
             - containerPort: 8080
           env:
@@ -44,6 +44,20 @@ spec:
             # this pod. The URL in Secret Manager is the unix-socket form Cloud
             # Run needs, so setup.sh rewrites it to TCP before creating this
             # secret. The two are not interchangeable.
+            # The reviewer sign-in, which replaced nginx basic auth on 8 Dec.
+            #
+            # Two values, one secret, and they must agree with the front end's:
+            # this service checks the password and issues the cookie, nginx
+            # recognises the cookie. optional: false on purpose -- a missing
+            # secret here makes sign-in return 503 and the queue unreadable,
+            # which is the right failure. Never make these optional with a
+            # default, because an empty token would match an absent cookie.
+            - name: REVIEWER_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: reviewer-session, key: password }
+            - name: REVIEWER_SESSION_TOKEN
+              valueFrom:
+                secretKeyRef: { name: reviewer-session, key: token }
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

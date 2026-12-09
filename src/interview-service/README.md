@@ -200,6 +200,102 @@ not need manually supplied inventory/cards; package installation, embedding
 weights and current source collection still need network access or prepared
 caches. Exact frozen-release replay is a separate provisioning choice.
 
+### Building the deployed image: the frozen release has to be staged
+
+That last sentence — *"exact frozen-release replay is a separate provisioning
+choice"* — described a gap that turned into a real problem. The image the
+cluster runs is pinned to a frozen release and sets
+
+```
+CORPUS_RELEASE_MANIFEST=/app/data/releases/ms2-local-v2.json
+```
+
+`corpus_release.verify_release` runs at start-up, before any database, model or
+network work, and raises rather than serving a corpus it cannot identify.
+
+**The recipe for that image was never missing.** `Dockerfile.preview` has always
+had it: layer the frozen release onto a base image, verify it, warm the embedding
+cache at the revision the release pins, switch the libraries offline. What was
+missing was a published home for the bytes. That file's own first line says it
+expects *"a temporary context containing this file and the verified frozen data/
+release tree"* — and assembling that context was the one step nobody had
+automated. The snapshot lives under `data/`, which is gitignored (the inventory
+records the source material's redistribution rights as `unassessed`, so it is
+not ours to put in a public repository) and excluded by `.dockerignore` too, so
+the context was put together by hand and nothing recorded from where.
+
+The image in the registry worked. A rebuild that skipped that stage produced a
+container which started and then exited:
+
+```
+ReleaseError: Required local corpus file is missing: ms2-local-v2.json
+```
+
+That made every change to this component undeployable, and made that one image
+a single point of failure — if it were deleted from Artifact Registry the
+service could not be restored. It was [issue
+#50](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/50).
+
+**The release now lives in the bucket and the build fetches it.** This is the
+same shape of answer as `api-service/fetch_model.py`: keep the payload in an
+artifact store, name a version, fetch it at build time, verify it.
+
+```sh
+./build.sh                              # both stages, default release
+CORPUS_RELEASE=ms2-local-v3 ./build.sh  # a different release
+CORPUS_SOURCE=disk ./build.sh           # use the snapshot already under ./data
+```
+
+There are two stages, and they are not interchangeable:
+
+| | |
+|---|---|
+| `Dockerfile` | the service from tracked source. **No corpus release, no embedding weights** — deliberately, so a clean clone can `docker compose up --build` and collect both at run time. This is the local demo image. |
+| `Dockerfile.preview` | the image the cluster runs. The release goes in, is verified, the embedding cache is warmed at the pinned revision, and the libraries go offline. Built in its own context, because `data/` is in `.dockerignore` and so cannot come from the main one. |
+
+`fetch_corpus.py` stages
+`gs://ac215-accelerator-data/corpus-releases/<release>/data` into that context
+and verifies it with the service's own `verify_release` — every file's size and
+sha256 against the manifest, the file set matching exactly, the inventory
+version agreeing, and the chunk descriptors re-derived. Using the service's own
+checker rather than a copy of it means a build cannot pass a check the container
+then fails. A build that cannot reach the bucket, or that fetches something
+which does not verify, stops there instead of producing an image that starts and
+then exits. It also writes `corpus_source.json`, which `Dockerfile.preview`
+carries into the image, so a running container can say where its corpus came
+from.
+
+Cloud Build runs the same verification with `--shallow`, which does the
+byte-level checks using only the standard library: the full verifier imports the
+retrieval module, and installing torch to hash files would add minutes to every
+build. `Dockerfile.preview` then runs the full check inside the image, where the
+dependencies already are.
+
+**The embedding weights matter as much as the corpus.** They are an 88MB cache
+at `/cache`, warmed by `Dockerfile.preview` at the revision the release pins,
+and the image sets `HF_HUB_OFFLINE=1`. The cluster has no route to
+`huggingface.co`, so an image built without that stage starts and dies on
+
+```
+OSError: We couldn't connect to 'https://huggingface.co' to load the files
+```
+
+which is a different failure from the missing corpus and looks nothing like it.
+
+**Publishing a new release.** Freeze it, then upload it before building an image
+from it — an image built with `CORPUS_SOURCE=disk` records that nothing
+identifies which published release it holds:
+
+```sh
+uv run python -m interviewer.corpus_release freeze --release-id ms2-local-v3
+gcloud storage rsync -r data \
+  gs://ac215-accelerator-data/corpus-releases/ms2-local-v3/data --project=ac215-aaron
+```
+
+The bucket is private and stays private. A frozen release is immutable bytes; if
+they are lost, no manifest can recreate them, which is the whole reason they are
+in an artifact store rather than only inside a container.
+
 Linux uses PyTorch's explicit CPU wheel index in the lockfile to avoid downloading unnecessary CUDA libraries. This follows the [uv PyTorch integration guidance](https://docs.astral.sh/uv/guides/integration/pytorch/).
 
 ```sh
