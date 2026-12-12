@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: frontend-app
-          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app@sha256:c8ee5927b0b1b7dded71d8fce27cf58636cd090cba25a659d5f4a9aa83328e96
+          image: us-east1-docker.pkg.dev/ac215-aaron/accelerator/frontend-app@sha256:39266468ba484800c0612731fea04767fbbf9dfb0e1fdab1f668b105ee5759e9
           ports:
             - containerPort: 8080
           env:
