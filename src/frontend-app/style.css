@@ -407,3 +407,28 @@ details[style*="inline"] > summary {
 .link-button:focus-visible {
   opacity: 1;
 }
+
+/* The video fixture's bar above the application form. Rendered only when the
+   address carries ?demo=1 -- see demoFixture() in app.js. Styled to look like
+   tooling rather than product, so it can never be mistaken for part of the
+   form a founder fills in. */
+.demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding: 14px 18px;
+  border: 1px dashed #B4482E;
+  border-radius: 8px;
+  background: #FBEFEA;
+}
+.demo-bar-label {
+  margin: 0;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #B4482E;
+}
+.demo-bar .hint { margin: 0; }

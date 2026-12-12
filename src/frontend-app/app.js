@@ -183,6 +183,106 @@ function numberField(name, label, { required = true, min = 0, step = "any", hint
  * Founder — the application form
  * ------------------------------------------------------------------ */
 
+/* The video fixture.
+ *
+ * Only ever consulted when the address carries `?demo=1`, and the file that
+ * holds it is a separate script that does nothing on its own. Without the
+ * parameter no button appears and the product behaves exactly as it does for
+ * any visitor. See src/frontend-app/demo-fixture.js for what it contains and
+ * why it exists.
+ */
+function demoFixture() {
+  const asked = new URLSearchParams(window.location.search).get("demo") === "1";
+  return asked && window.DEMO_FIXTURE ? window.DEMO_FIXTURE : null;
+}
+
+/* ------------------------------------------------------------------ *
+ * The scripted interview, for recording.
+ *
+ * The real interview is a live model loop: minutes before the first question,
+ * seconds per answer, and a free tier that refuses requests under load. A
+ * camera needs the same thing to happen the same way every take, so when the
+ * address carries `?demo=1` the interview screens are driven from the fixture
+ * instead of from the interview service.
+ *
+ * It stands in at exactly two points -- opening the interview, and sending an
+ * answer -- and produces the same shape the API returns, so renderInterview()
+ * is the real one and the screens are the real screens. Without `?demo=1`
+ * neither branch is reachable.
+ * ------------------------------------------------------------------ */
+
+const DEMO_INTERVIEW_ID = "demo";
+
+/* How far through the script we are. Held in the address, not in a variable,
+ * so a reload during recording resumes where it was rather than starting over. */
+function demoTurn() {
+  const n = Number(new URLSearchParams(window.location.search).get("turn") || "0");
+  return Number.isInteger(n) && n >= 0 ? n : 0;
+}
+
+function setDemoTurn(n) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("turn", String(n));
+  window.history.replaceState({}, "", url);
+}
+
+/* Build what the API would have returned at this point in the script. */
+function demoLink(fixture, turn) {
+  const script = fixture.interview;
+  const transcript = [];
+  for (let i = 0; i < turn && i < script.length; i += 1) {
+    transcript.push({ role: "interviewer", text: script[i].question });
+    transcript.push({ role: "founder", text: script[i].answer });
+  }
+
+  // Past the last question the interview is over.
+  if (turn >= script.length) {
+    return { id: DEMO_INTERVIEW_ID,
+             session: { status: "finished", transcript, max_turns: script.length,
+                        time_target_seconds: 1200 } };
+  }
+
+  transcript.push({ role: "interviewer", text: script[turn].question });
+  return {
+    id: DEMO_INTERVIEW_ID,
+    session: {
+      status: "active",
+      transcript,
+      pending_question: { text: script[turn].question },
+      max_turns: script.length,
+      time_target_seconds: 1200,
+    },
+  };
+}
+
+/* The pause that stands in for the model thinking.
+ *
+ * Deliberately short and fixed. The real thing takes between fifty seconds and
+ * several minutes, which is unwatchable; this is long enough that the answer
+ * does not snap into place as though nothing happened. */
+const DEMO_THINKING_MS = 1600;
+
+function demoWait() {
+  return new Promise((resolve) => setTimeout(resolve, DEMO_THINKING_MS));
+}
+
+/* Put the scripted application into the form. Values are assigned through the
+ * form's own elements, so the fields fill exactly as if they had been typed:
+ * the same names, the same validation, the same submit path. */
+function fillFromFixture(form, application) {
+  const missing = [];
+  for (const [name, value] of Object.entries(application)) {
+    const el = form.elements[name];
+    if (!el) { missing.push(name); continue; }
+    el.value = value;
+  }
+  if (missing.length) {
+    // Loudly, because a half-filled form on camera is worse than none.
+    console.warn("demo fixture: no such field ->", missing.join(", "));
+  }
+  return missing;
+}
+
 function viewApply() {
   roleBadge().textContent = "Apply";
   foot().innerHTML = "Your answers go to a human reviewer. Nothing here accepts or rejects anyone automatically.";
@@ -295,6 +395,23 @@ function viewApply() {
                     <option value="0">No</option>`;
 
   document.getElementById("applyForm").addEventListener("submit", submitApplication);
+
+  // The fill button, for recording the video. Absent unless ?demo=1.
+  const fixture = demoFixture();
+  if (fixture) {
+    const form = document.getElementById("applyForm");
+    const bar = document.createElement("div");
+    bar.className = "demo-bar";
+    bar.innerHTML = `
+      <p class="demo-bar-label">Demo fixture</p>
+      <button type="button" class="btn-ghost" id="demoFill">Fill with example</button>
+      <span class="hint">Scripted application, for recording. Not shown without <code>?demo=1</code>.</span>`;
+    form.parentNode.insertBefore(bar, form);
+    document.getElementById("demoFill").addEventListener("click", () => {
+      fillFromFixture(form, fixture.application);
+      document.getElementById("demoFill").textContent = "Filled";
+    });
+  }
 }
 
 function collectApplication(form) {
@@ -486,6 +603,18 @@ async function awaitPreparation(id) {
 }
 
 async function interviewAction(id, action, extra = {}) {
+  // The scripted interview. `start` and `retry` just re-render; `answers`
+  // moves one turn on, after a pause that stands in for the model thinking.
+  const fixture = demoFixture();
+  if (fixture && id === DEMO_INTERVIEW_ID) {
+    const turn = demoTurn();
+    if (action !== "answers") return demoLink(fixture, turn);
+    await demoWait();
+    const next = turn + 1;
+    setDemoTurn(next);
+    return demoLink(fixture, next);
+  }
+
   const link = await api(`/interviews/${encodeURIComponent(id)}`);
   return api(`/interviews/${encodeURIComponent(id)}/${action}`, {
     method: "POST",
@@ -497,6 +626,14 @@ async function viewInterview(id) {
   roleBadge().textContent = "Interview";
   foot().innerHTML = "";
   app().className = "narrow";
+
+  // The scripted interview, for recording. Never reached without ?demo=1.
+  const fixture = demoFixture();
+  if (fixture && id === DEMO_INTERVIEW_ID) {
+    renderInterview(id, demoLink(fixture, demoTurn()));
+    return;
+  }
+
   showLoading("Opening your interview…");
 
   let link;
@@ -610,12 +747,24 @@ function renderInterview(id, link) {
 
   // active
   const question = s.pending_question;
+  // The fixture's answer for this turn, with a button to drop it in. Typing a
+  // 60-word answer on camera is dead air; pasting it by hand means finding the
+  // right one in a file mid-take.
+  const fixture = demoFixture();
+  const scripted = fixture && id === DEMO_INTERVIEW_ID
+    ? (fixture.interview[demoTurn()] || {}).answer
+    : null;
   app().innerHTML = `
     ${header}
     <p class="meta" style="margin-bottom:18px">Question ${asked} of up to ${maxTurns}</p>
     ${renderTranscript(transcript.slice(0, -1))}
     <div class="card">
       <h3>${esc(question ? question.text : "Thinking of the next question…")}</h3>
+      ${scripted ? `
+      <div class="demo-bar" style="margin-top:14px; margin-bottom:0">
+        <p class="demo-bar-label">Demo fixture</p>
+        <button type="button" class="btn-ghost" id="demoAnswer">Paste the answer</button>
+      </div>` : ""}
       <div class="field" style="margin-top:14px">
         <label for="answer" class="sr-label">Your answer</label>
         <textarea id="answer" rows="6" placeholder="Answer in your own words…"></textarea>
@@ -633,6 +782,15 @@ function renderInterview(id, link) {
         anything against you.
       </p>
     </div>`;
+
+  if (scripted) {
+    document.getElementById("demoAnswer").addEventListener("click", () => {
+      const box = document.getElementById("answer");
+      box.value = scripted;
+      box.focus();
+      document.getElementById("demoAnswer").textContent = "Pasted";
+    });
+  }
 
   const send = async (skip) => {
     const text = document.getElementById("answer").value.trim();
@@ -988,7 +1146,8 @@ async function viewOne(id) {
       </fieldset>
     </div>`;
 
-  document.getElementById("openInterview").addEventListener("click", () => openInterviewPanel(id));
+  document.getElementById("openInterview").addEventListener("click",
+    () => openInterviewPanel(id, data.venture_name));
 }
 
 /* The reviewer's side of the interview.
@@ -998,8 +1157,27 @@ async function viewOne(id) {
  * what we call. It is a button rather than something the page does on load,
  * because opening a page should not create anything.
  */
-async function openInterviewPanel(applicationId) {
+async function openInterviewPanel(applicationId, ventureName) {
   const panel = document.getElementById("interviewPanel");
+
+  // The scripted interview, for recording. Only for the fixture's own venture,
+  // and only with ?demo=1 -- every other application on the page behaves
+  // normally, so a reviewer looking at real applications sees real state.
+  const fixture = demoFixture();
+  if (fixture && ventureName === fixture.application.venture_name) {
+    const transcript = [];
+    for (const turn of fixture.interview) {
+      transcript.push({ role: "interviewer", text: turn.question });
+      transcript.push({ role: "founder", text: turn.answer });
+    }
+    panel.innerHTML = `
+      <p class="meta" style="margin-bottom:6px">Founder's link</p>
+      <input readonly value="${esc(window.location.origin)}/interview/${DEMO_INTERVIEW_ID}?demo=1"
+             onclick="this.select()" style="margin-bottom:18px">
+      ${renderReport(fixture.report, transcript)}`;
+    return;
+  }
+
   panel.innerHTML = `<div class="state"><div class="spinner"></div>Opening…</div>`;
 
   let link;
@@ -1203,7 +1381,14 @@ function render() {
 }
 
 function navigate(href) {
-  window.history.pushState({}, "", href);
+  // Carry ?demo=1 across in-app navigation. Without this the fixture switches
+  // itself off the moment a reviewer clicks from the queue into an
+  // application, which is exactly the walk the video records.
+  let target = href;
+  if (demoFixture() && !/[?&]demo=1\b/.test(href)) {
+    target += (href.includes("?") ? "&" : "?") + "demo=1";
+  }
+  window.history.pushState({}, "", target);
   render();
   window.scrollTo(0, 0);
 }
