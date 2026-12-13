@@ -212,6 +212,26 @@ function demoFixture() {
  * ------------------------------------------------------------------ */
 
 const DEMO_INTERVIEW_ID = "demo";
+const DEMO_DONE_KEY = "demo-interview-finished";
+
+/* Whether the scripted interview has been completed.
+ *
+ * Held in localStorage because the founder's page and the reviewer's page are
+ * different addresses: the reviewer must not see a report for an interview
+ * that has not happened yet, which is the whole point of walking the demo in
+ * order. Wrapped because storage throws in a private window.
+ */
+function demoFinished() {
+  try { return window.localStorage.getItem(DEMO_DONE_KEY) === "1"; }
+  catch { return false; }
+}
+
+function setDemoFinished(done) {
+  try {
+    if (done) window.localStorage.setItem(DEMO_DONE_KEY, "1");
+    else window.localStorage.removeItem(DEMO_DONE_KEY);
+  } catch { /* nothing to do; the walk still works in one sitting */ }
+}
 
 /* How far through the script we are. Held in the address, not in a variable,
  * so a reload during recording resumes where it was rather than starting over. */
@@ -237,6 +257,7 @@ function demoLink(fixture, turn) {
 
   // Past the last question the interview is over.
   if (turn >= script.length) {
+    setDemoFinished(true);
     return { id: DEMO_INTERVIEW_ID,
              session: { status: "finished", transcript, max_turns: script.length,
                         time_target_seconds: 1200 } };
@@ -270,6 +291,13 @@ function demoWait() {
  * form's own elements, so the fields fill exactly as if they had been typed:
  * the same names, the same validation, the same submit path. */
 function fillFromFixture(form, application) {
+  // Start of a run: forget that a previous run finished its interview, so the
+  // reviewer's side goes back to "waiting on the founder". Without this the
+  // second take skips straight to the report, because the flag outlives the
+  // page. This button is the first click of every walk-through, which makes it
+  // the right place to reset.
+  setDemoFinished(false);
+
   const missing = [];
   for (const [name, value] of Object.entries(application)) {
     const el = form.elements[name];
@@ -397,15 +425,18 @@ function viewApply() {
   document.getElementById("applyForm").addEventListener("submit", submitApplication);
 
   // The fill button, for recording the video. Absent unless ?demo=1.
+  //
+  // Just the button: no label, no frame, no explanatory line. This screen is
+  // filmed, and a box saying "demo fixture" would be in the recording. The
+  // button is only ever rendered when the address carries ?demo=1, so an
+  // ordinary applicant never sees it and there is nothing to explain away.
   const fixture = demoFixture();
   if (fixture) {
     const form = document.getElementById("applyForm");
     const bar = document.createElement("div");
-    bar.className = "demo-bar";
-    bar.innerHTML = `
-      <p class="demo-bar-label">Demo fixture</p>
-      <button type="button" class="btn-ghost" id="demoFill">Fill with example</button>
-      <span class="hint">Scripted application, for recording. Not shown without <code>?demo=1</code>.</span>`;
+    bar.className = "demo-fill";
+    bar.innerHTML =
+      `<button type="button" class="btn-ghost" id="demoFill">Fill with example</button>`;
     form.parentNode.insertBefore(bar, form);
     document.getElementById("demoFill").addEventListener("click", () => {
       fillFromFixture(form, fixture.application);
@@ -751,6 +782,9 @@ function renderInterview(id, link) {
   // 60-word answer on camera is dead air; pasting it by hand means finding the
   // right one in a file mid-take.
   const fixture = demoFixture();
+  // The scripted answer for this turn. Reachable by keyboard only -- there is
+  // no button, because the founder's screen is filmed and anything saying
+  // "demo" on it would be in the recording. Alt+P fills the box.
   const scripted = fixture && id === DEMO_INTERVIEW_ID
     ? (fixture.interview[demoTurn()] || {}).answer
     : null;
@@ -760,11 +794,6 @@ function renderInterview(id, link) {
     ${renderTranscript(transcript.slice(0, -1))}
     <div class="card">
       <h3>${esc(question ? question.text : "Thinking of the next question…")}</h3>
-      ${scripted ? `
-      <div class="demo-bar" style="margin-top:14px; margin-bottom:0">
-        <p class="demo-bar-label">Demo fixture</p>
-        <button type="button" class="btn-ghost" id="demoAnswer">Paste the answer</button>
-      </div>` : ""}
       <div class="field" style="margin-top:14px">
         <label for="answer" class="sr-label">Your answer</label>
         <textarea id="answer" rows="6" placeholder="Answer in your own words…"></textarea>
@@ -784,12 +813,22 @@ function renderInterview(id, link) {
     </div>`;
 
   if (scripted) {
-    document.getElementById("demoAnswer").addEventListener("click", () => {
+    // Ctrl+Shift+P -- invisible on camera, instant to use. Nothing on the page
+    // advertises it, so a visitor who somehow reached this address with the
+    // parameter set would see an ordinary interview screen.
+    //
+    // Matched on event.code, the PHYSICAL key, not event.key: on macOS a
+    // modifier changes the character a key produces (Option+P gives a Greek
+    // pi), so matching the character would never fire there.
+    const fill = (event) => {
+      if (!event.ctrlKey || !event.shiftKey || event.code !== "KeyP") return;
+      event.preventDefault();
       const box = document.getElementById("answer");
+      if (!box) return;
       box.value = scripted;
       box.focus();
-      document.getElementById("demoAnswer").textContent = "Pasted";
-    });
+    };
+    document.addEventListener("keydown", fill);
   }
 
   const send = async (skip) => {
@@ -1165,16 +1204,30 @@ async function openInterviewPanel(applicationId, ventureName) {
   // normally, so a reviewer looking at real applications sees real state.
   const fixture = demoFixture();
   if (fixture && ventureName === fixture.application.venture_name) {
+    const link = `${window.location.origin}/interview/${DEMO_INTERVIEW_ID}?demo=1`;
+    const head = `
+      <p class="meta" style="margin-bottom:6px">Founder's link</p>
+      <input readonly value="${esc(link)}" onclick="this.select()" style="margin-bottom:18px">`;
+
+    // The report appears only once the interview has actually been done. Before
+    // that the panel says what the real one says while an interview is in
+    // flight -- so the walk has to happen in order, and the reviewer screen is
+    // never showing findings for an interview nobody has sat yet.
+    if (!demoFinished()) {
+      panel.innerHTML = `${head}
+        <div class="banner banner-note">
+          This interview is <strong>waiting on the founder</strong>. The findings
+          appear here once they have finished.
+        </div>`;
+      return;
+    }
+
     const transcript = [];
     for (const turn of fixture.interview) {
       transcript.push({ role: "interviewer", text: turn.question });
       transcript.push({ role: "founder", text: turn.answer });
     }
-    panel.innerHTML = `
-      <p class="meta" style="margin-bottom:6px">Founder's link</p>
-      <input readonly value="${esc(window.location.origin)}/interview/${DEMO_INTERVIEW_ID}?demo=1"
-             onclick="this.select()" style="margin-bottom:18px">
-      ${renderReport(fixture.report, transcript)}`;
+    panel.innerHTML = head + renderReport(fixture.report, transcript);
     return;
   }
 

@@ -27,6 +27,23 @@
  * generic_opportunity_conditions) in the style the live system produces. They
  * are representative, not a transcript of a live run.
  *
+ * HOW TO DRIVE IT
+ *
+ *   /apply?demo=1   a "Fill with example" button above the form. The only
+ *                   visible demo control anywhere, and the only screen where
+ *                   one is wanted -- filling 31 fields on camera is dead air.
+ *
+ *   the interview   no button and no label: the founder's screen is filmed and
+ *                   anything saying "demo" would be in the recording.
+ *                   Ctrl+Shift+P fills the answer box with this turn's
+ *                   scripted answer.
+ *
+ *   the reviewer    the report appears only after the interview has been
+ *                   finished, so the walk has to happen in order and the
+ *                   reviewer is never shown findings for an interview nobody
+ *                   has sat. "Fill with example" resets this, so each run
+ *                   starts clean without clearing anything by hand.
+ *
  * KEEPING IT HONEST
  *
  * Say so when you show it. A scripted demo is ordinary practice; a scripted
