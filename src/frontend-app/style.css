@@ -407,3 +407,14 @@ details[style*="inline"] > summary {
 .link-button:focus-visible {
   opacity: 1;
 }
+
+/* The fill button above the application form, for recording. Rendered only
+   when the address carries ?demo=1 -- see demoFixture() in app.js.
+
+   Deliberately plain: this screen is filmed, so the button carries no label,
+   frame or colour that would read as scaffolding in the recording. What keeps
+   it out of a founder's way is the ?demo=1 check, not a warning around it. */
+.demo-fill {
+  display: flex;
+  margin-bottom: 22px;
+}

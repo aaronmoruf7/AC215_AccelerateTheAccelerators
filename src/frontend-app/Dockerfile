@@ -6,7 +6,7 @@ FROM nginx:1.27-alpine
 RUN apk add --no-cache gettext
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
-COPY index.html style.css app.js config.js /usr/share/nginx/html/
+COPY index.html style.css app.js config.js demo-fixture.js /usr/share/nginx/html/
 COPY docker-entrypoint.sh /docker-entrypoint-custom.sh
 
 EXPOSE 8080
