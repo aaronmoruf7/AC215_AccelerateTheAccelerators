@@ -100,6 +100,12 @@ pgdata/
 data/
 datasets/
 models/
+# ...but the api-service image COPYs this directory at build time, so it has to
+# exist in a clean clone or `docker compose up --build` fails before anything
+# runs. The placeholder is tracked; the weights that build.sh stages into it are
+# still ignored by the rules above.
+!src/api-service/models/
+!src/api-service/models/.gitkeep
 checkpoints/
 wandb/
 mlruns/

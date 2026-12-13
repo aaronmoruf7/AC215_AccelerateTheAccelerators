@@ -1,0 +1,15 @@
+This directory must exist for `docker build src/api-service` to work, because
+the Dockerfile COPYs it. It is empty in git on purpose.
+
+Two things fill it, and neither belongs in version control:
+
+  deployed   build.sh stages the released model here before building, so the
+             image carries its own weights and rolling the image back rolls
+             the model back with it.
+
+  local      docker compose mounts ./data/models over /models at run time, so
+             the model that the model-training container just produced is the
+             one being served. The copy baked into the image is ignored.
+
+So a clean clone builds an image with an empty /models, and compose supplies
+the real file. Do not add weights here by hand.
