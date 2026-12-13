@@ -106,6 +106,13 @@ models/
 # still ignored by the rules above.
 !src/api-service/models/
 !src/api-service/models/.gitkeep
+
+# The one model that ships in the repo. The course requires the project to be
+# evaluable without private systems (FAQ 9), and our data bucket is private, so
+# a grader cannot run the pipeline that would otherwise produce this file.
+# 234KB, and it is the released model -- not training data, which never ships.
+!demo/model/
+!demo/model/**
 checkpoints/
 wandb/
 mlruns/
