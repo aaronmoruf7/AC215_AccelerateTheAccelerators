@@ -24,16 +24,25 @@ case "${1:-up}" in
   *)     echo "usage: $0 [up|down|reset]" >&2; exit 2 ;;
 esac
 
-for required in data/models/form/model.joblib data/processed/train.parquet; do
-  if [ ! -e "$required" ]; then
-    echo "missing: $required" >&2
-    echo "" >&2
-    echo "This script serves what the pipeline already produced; it does not run" >&2
-    echo "the pipeline. To rebuild these you need the dataset and a working" >&2
-    echo "billing account:  docker compose up --build" >&2
+# A clean clone has no ./data at all, so seed the model from the copy that
+# ships in the repo. A model produced by an actual training run is always
+# preferred -- it is the one whose provenance you can trace -- so this only
+# fills a gap, never overwrites.
+#
+# data/processed is deliberately NOT required: nothing in the serving path
+# reads it. Only data-processor writes it and model-training reads it, and
+# this script runs neither. Demanding it here turned a working demo into a
+# dead end on any machine without the licensed dataset.
+if [ ! -e data/models/form/model.joblib ]; then
+  if [ ! -e demo/model/form/model.joblib ]; then
+    echo "missing: data/models/form/model.joblib, and no demo/model to fall back on" >&2
+    echo "Run the pipeline to produce one:  docker compose up --build" >&2
     exit 1
   fi
-done
+  echo "==> no trained model on disk; using the one that ships in demo/model"
+  mkdir -p data/models/form
+  cp demo/model/form/model.joblib demo/model/form/metrics.json data/models/form/
+fi
 
 echo "==> database and interview service"
 # `app` pulls in db and ingest through its own depends_on. ingest re-fetches its

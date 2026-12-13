@@ -12,14 +12,26 @@ How that works: [`k8s/README.md`](k8s/README.md).
 [`docs/application-design.md`](docs/application-design.md) — screens, solution and technical
 architecture, data flow, one sequence, the API contract and the code layout.
 
-To run the whole thing on your own machine instead, one command does it:
+To run the whole thing on your own machine instead, one command does it — and it
+needs no Google Cloud account, no credentials and no dataset:
 
 ```sh
-docker compose up --build
+./scripts/demo-up.sh
 ```
 
 Then open **http://localhost:3000** (the app), with the application API on
 **http://localhost:9000** and the interview service on **http://localhost:8000**.
+For a queue worth reading, add eight synthetic applications:
+`python scripts/seed-demo-applications.py`.
+
+That starts the three long-running services against the released model, which
+ships in [`demo/model/`](demo/model/README.md) precisely so a clone runs without
+access to anything of ours. **Rebuilding the model from raw data is the part you
+cannot run**: it begins with `data-collector`, which reads the GALI dataset from
+a private bucket, because that dataset is licensed and cannot be redistributed.
+With access to that bucket, `docker compose up --build` runs the full pipeline
+— collect, preprocess, train — and then serves what it just trained.
+
 How the tests run and how to run them by hand: [`docs/testing.md`](docs/testing.md).
 
 An accelerator receives far more applications than anyone can read carefully. 1,284 in a round is
@@ -134,30 +146,35 @@ values missing. The 0.028 buys a model whose inputs exist in production.
 
 ## Quick start
 
-Prerequisites: Docker with Compose v2, and `gcloud` if you want the pipeline to fetch real data.
-
-The application image build also needs a trusted trained `form` model in its build context; `src/api-service/build.sh` stages it from `data/models/form`. Runtime training dependencies do not supply files for an earlier Docker build. The isolated frozen-corpus verification additionally needs the external manifest/snapshot bundle and embedding weights described in the [API runbook](src/api-service/README.md#isolated-http-postgresql-and-frozen-rag-verification). These generated assets are intentionally absent from Git.
-
-```bash
-docker compose up --build
-```
-
-That runs everything.
-
-**For a demo, or on a machine with no Google Cloud access, use this instead:**
+Prerequisites: Docker with Compose v2. Nothing else — no Google account, no
+credentials, no dataset.
 
 ```bash
-./scripts/demo-up.sh                               # start the three services, no GCP
+./scripts/demo-up.sh                               # the whole application, no GCP
 python scripts/seed-demo-applications.py           # eight synthetic applications, so the
                                                    # queue has an ordering worth reading
 ```
 
-`docker compose up --build` begins with `data-collector`, which asks the bucket how large the GALI
-file is before deciding whether to download it — so it needs credentials even when the file is
-already in `./data`. `demo-up.sh` skips the three pipeline stages and starts only the long-running
-services against the data and model already on disk. It waits until the API answers *through the
-front end's proxy*, which is the path a browser takes, and prints the three addresses.
-`./scripts/demo-up.sh down` stops it; `reset` also wipes the database. Three batch stages in order, then three long-running services:
+Verified from a bare clone with no `./data` directory and no credentials: it
+seeds the released model from [`demo/model/`](demo/model/README.md), starts the
+database, the interview service, the API and the front end, and waits until the
+API reports the model loaded *through the front end's proxy* — the path a
+browser takes, and therefore the only one worth believing. Then it prints the
+three addresses. `./scripts/demo-up.sh down` stops it; `reset` also wipes the
+database.
+
+**The one thing you cannot run without us is rebuilding the model from raw
+data.** That is `docker compose up --build`, which begins with `data-collector`
+reading the GALI dataset from a private bucket — the dataset is licensed and
+cannot be redistributed. It needs credentials even when the file is already in
+`./data`, because it asks the bucket how large the file is before deciding
+whether to download it. With access, that one command runs the full pipeline and
+then serves what it just trained; `data-collector` exits with a message naming
+which of the two is missing, a login or a grant.
+
+The isolated frozen-corpus verification also needs assets that are not in git —
+the manifest/snapshot bundle and embedding weights described in the
+[API runbook](src/api-service/README.md#isolated-http-postgresql-and-frozen-rag-verification). Three batch stages in order, then three long-running services:
 
 | | what it does | where it ends up |
 |---|---|---|
@@ -195,8 +212,8 @@ Compose picks the override up automatically and `.gitignore` keeps it out of the
 
 ## Reproducing this without access to our project
 
-Worth stating plainly, because most of this repo cannot be run by someone outside the team and it
-should not look as though it can.
+Worth stating plainly, so that what needs a grant and what does not is never in doubt. The
+application itself runs for anyone; only retraining it from raw data does not.
 
 The GALI External Data Release is **licensed research data**. It is not in git, and the bucket it
 lives in is private, so access is granted per Google account. Everything that starts from the raw
@@ -208,11 +225,14 @@ file therefore needs a grant first.
 | **The evidence of every run** | **No** | [`docs/evidence/`](docs/evidence/) — the Vertex pipeline run, the W&B runs, the Cloud Run deploy, the logs, the end-to-end request |
 | **The committed pipeline** | **No** | `cd src/ml-workflow && python pipeline.py` compiles `pipeline.yaml` offline, with no credentials |
 | **The tests** | **No** | `uv run pytest` in `src/api-service` (84 pass, 2 skip) and `src/interview-service` (796 pass, 4 skip). CI runs them on every push; tools and manual steps in [`docs/testing.md`](docs/testing.md) |
-| Fetching the data, training, building the API image | **Yes** | needs `objectViewer` on `gs://ac215-accelerator-data` |
+| **The application, locally** | **No** | `./scripts/demo-up.sh` — the released model ships in [`demo/model/`](demo/model/README.md) for exactly this reason |
+| **Building the API image** | **No** | `docker build src/api-service` works from a clean clone; `build.sh` stages a release only for a deployed build |
+| Fetching the data, and training a new model | **Yes** | needs `objectViewer` on `gs://ac215-accelerator-data` |
 
-So a reviewer can exercise the running system, read the proof of every run, compile the pipeline and
-run the tests without us granting anything. **For the training half, ask us for bucket access** —
-`data-collector` exits with a message telling you which of the two is missing, a login or a grant.
+So a reviewer can run the application, exercise the deployed system, read the proof of every run,
+compile the pipeline and run the tests without us granting anything. **Only retraining needs bucket
+access** — `data-collector` exits with a message telling you which of the two is missing, a login or
+a grant.
 
 ### The data is pinned by hash
 
