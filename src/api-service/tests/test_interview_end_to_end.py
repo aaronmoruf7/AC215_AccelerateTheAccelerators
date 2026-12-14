@@ -1,6 +1,6 @@
 """Both real HTTP applications, isolated stores, scripted reasoning and hash RAG.
 
-Install the sibling interview component to run these optional integration tests.
+The API dev group includes the sibling component for these integration tests.
 They establish the service contract and recovery behavior, not model quality.
 """
 
@@ -84,6 +84,10 @@ def test_application_through_completed_report_without_hidden_inference(client, a
     assert session["sector"] == application["info_sector"]
     assert session["stage"] == ""
     assert "founder-reported" in session["team_context"]
+    assert application["venture_name"] in session["team_context"]
+    for key in ("found_additional_cnt", "fins_ft_employees_m1", "fins_pt_employees_m1"):
+        assert any(line.startswith(key) and line.endswith(f": {application[key]}")
+                   for line in session["team_context"].splitlines())
     assert "found_name2_education" not in session["team_context"]
     assert session["time_target_seconds"] == 1200 and session["max_turns"] == 12
     assert session["model_calls"] == [] and session["lookups"] == []
@@ -107,6 +111,10 @@ def test_application_through_completed_report_without_hidden_inference(client, a
     link = act(client, link, "start")
     question = link["session"]["pending_question"]
     assert question and link["session"]["status"] == "active"
+    provisional = client.get(base + "/reviewer").json()["reviewer"]
+    assert provisional["evaluation_status"]["display_basis"] == "provisional_current_state"
+    assert provisional["activity"]["asked_count"] == 1
+    assert provisional["activity"]["answered_count"] == 0
     before_answer = deepcopy(link)
     # Explicit synthetic unknown is valid for any actual pending question; the
     # integration test never invents a favorable response to a different probe.
@@ -148,13 +156,45 @@ def test_application_through_completed_report_without_hidden_inference(client, a
         review = reviewer.json()
         assert review["session_id"] == sid
         assert review["revision"] == link["session"]["revision"]
-        assert review["reviewer"]["status"] == "finished"
-        assert review["reviewer"]["activity"]["assessed_count"] == 1
+        projection = review["reviewer"]
+        assert projection["status"] == "finished"
+        assert projection["evaluation_status"]["display_basis"] == "frozen_post_interview"
+        assert projection["activity"]["answered_count"] == projection["activity"]["assessed_count"] == 1
+        # The answer is attributable, but explicitly says the requested evidence is missing.
+        evidence = next(e for e in projection["evidence"] if e["source_id"] == founder[0]["turn_id"])
+        assert evidence["eligible_for_summary"] and evidence["quote"] == answer
+        target = next(t for t in projection["targets"]
+                      if question["question_id"] in t["activity"]["question_ids"])
+        assert evidence["claim_id"] in target["evidence_ids"]
+        assert target["finding"] == "insufficient_evidence"
+        assert any(target["target_id"] in item["target_ids"] for item in projection["summary"]["unresolved"])
         assert report.json()["id"] == link["id"]
         assert report.json()["application_id"] == body["application_id"]
         assert report.json()["report"] == link["session"]["report"]
         assert report.json()["evaluations"]["post_interview"]
     assert bridge.controller.store.history(sid) == saved
+
+
+def test_reviewer_links_a_milestone_interpretation_to_the_exact_answer(client, application, bridge):
+    """A reviewer should get a finding and its source, even in the scripted demo."""
+    link, _ = reserve(client, application)
+    link = act(client, act(client, link, "prepare"), "start")
+    question = link["session"]["pending_question"]
+    assert "generic_program_milestone" in question["criterion_ids"]
+    answer = ("We will launch three pilot kiosks within 90 days. If fewer than two operators "
+              "renew, we will test a different distribution partner.")
+    link = act(client, link, "answers", answer=answer, client_message_id="e2e-milestone-001")
+    link = act(client, link, "finish")
+    projection = client.get(f"/interviews/{link['id']}/reviewer").json()["reviewer"]
+    source = next(e for e in projection["evidence"] if e["source_type"] == "interview")
+    assert source["eligible_for_summary"] and source["quote"] == answer
+    assert any(
+        item["kind"] == "recorded_condition_interpretation"
+        and item["interpretation"] and item["interpretation"] != answer
+        and source["claim_id"] in item["evidence_ids"]
+        and question["inquiry_target_id"] in item["target_ids"]
+        for item in projection["summary"]["established"]
+    )
 
 
 def test_lost_reservation_response_recovers_same_session_after_database_reconnect(client, application, bridge):

@@ -5,6 +5,9 @@ them, and how the code is arranged.
 
 Written for someone who has never seen this project before.
 
+This document describes the MS4 design with the current interview handoff and reviewer
+flow. For MS5 deployment on GKE, see the [Kubernetes guide](../k8s/README.md).
+
 ---
 
 ## 1. What this application is
@@ -84,12 +87,13 @@ founder's own words, and the structured fields the model actually read.
 **3. Invite to interview.** One button. It creates the invitation if there isn't one
 and shows the link to send.
 
-**4. Read what the interview produced.** What it established, concerns, what is still
-open — split between *asked and unresolved* and *never asked*, because those mean
-opposite things about a venture. The full exchange sits behind a disclosure as the
-evidence to check.
+**4. Read what the interview produced.** Open **Reviewer summary** and expand
+**Supporting quotes** to check a finding against the founder's words. **Refresh summary**
+reads the latest saved interview. The view distinguishes questions asked, answers recorded
+and answers assessed. A skipped question supplies no evidence. Even an assessed answer can
+leave a topic open. Expand **Activity and evidence by topic** or **Full transcript** to see why.
 
-**5. Decide.** The application records the decision. It does not make it.
+**5. Decide.** The human reviewer decides whether to advance the venture.
 
 ### Usability
 
@@ -261,12 +265,11 @@ can change its own API without the browser noticing.
 Most of the interview service's routes we do not use at all. They are its own research surface,
 and section 7 lists only the contract we actually depend on.
 
-The newest of the nine is `GET /interviews/{id}/reviewer`: the reviewer's view of an interview —
-interpretations, concerns and information gaps, each one linked back to the exact words it came
-from, so a judgement can always be traced to what the founder actually said. It reads saved state
-and makes no model call.
+The signed-in reviewer reads `GET /api/interviews/{id}/reviewer` through nginx using the
+application's interview ID. Findings carry exact quotes, while information gaps may have
+no evidence yet. This endpoint reads saved state and makes no model call.
 
-### What is deployed, and what is not
+### Deployment at the MS4 checkpoint
 
 **The front end is not yet deployed.** It runs locally under Docker Compose, which is what
 Milestone 4 asks for — the front end at a documented local URL, with deployment left to Milestone
@@ -333,20 +336,27 @@ same endpoint serves the reviewer's tooling, but the confirmation screen does no
 
 This is the band the required list does not have.
 
-When a reviewer invites someone, the api-service reads **the six written answers** out of the
-database and hands them to the interview service word for word. The interview service decides what
-to ask from what those answers left unresolved, and asks Gemini to put the question. The founder
-answers; it asks again. It stops after 12 questions or 20 minutes, or when the founder ends it.
+When a reviewer invites someone, the api-service sends **the six written answers** word for
+word. It separately supplies the reported sector, venture name, additional founder count and
+prior-year employee counts. The form has no stage field. Progress stays in the founder's words
+so the service need not guess a stage from revenue or headcount. The ranking score stays out.
+
+Preparation produces the first question. Live mode uses Gemini to decide which gaps to explore
+and review proposed updates. The credential-free local demo uses a scripted interviewer.
+The default profile allows up to 12 questions or 20 minutes. A founder can finish early.
 
 The founder never talks to the interview service directly — every question and answer goes through
 the frontend and the api-service, as section 4 describes.
 
-When it ends, the interview service produces the report — the claims in the founder's own words,
-the concerns, and what is still open — and that is what reaches the reviewer.
+During the interview the reviewer sees a provisional assessment. Once finished, the saved
+post-interview evaluation supplies the final assessment. A finding must link to eligible
+evidence. Exact quotes establish attribution, while the reviewer still needs to check the
+interpretation. The full report remains available separately through the API.
 
 ## 6. Sequence: one interview
 
-Who asks whom for what, in order. Time runs downward.
+The diagram shows the live model path. It condenses preparation and review into the
+question loop. A reviewer can also refresh the summary before the founder finishes.
 
 ![Sequence: one interview](diagrams/sequence-interview.svg)
 
@@ -385,20 +395,20 @@ rank twelfth?"* starts there.
 | `POST` | `/interviews/{id}/prepare` | `expected_revision` | the updated interview |
 | `POST` | `/interviews/{id}/start` | `expected_revision` | the first question |
 | `POST` | `/interviews/{id}/answers` | `expected_revision`, `client_message_id`, `answer` | the next question |
-| `POST` | `/interviews/{id}/retry` | `expected_revision` | a re-asked question |
+| `POST` | `/interviews/{id}/retry` | `expected_revision` | resume an interrupted step |
 | `POST` | `/interviews/{id}/finish` | `expected_revision` | the finished interview |
 | `GET` | `/interviews/{id}/report` | — | `report` and `evaluations` |
-| `GET` | `/interviews/{id}/reviewer` | — | the reviewer's view: interpretations, concerns and gaps, each linked to the exact words it came from |
+| `GET` | `/interviews/{id}/reviewer` | — | findings with source links, open questions, activity and evidence eligibility |
 
 ### Two rules that run through all of it
 
-**Every write carries `expected_revision`.** The caller says which version of the interview it
+**Actions on a session carry `expected_revision`.** The caller says which version of the interview it
 thinks it is changing. If that number is stale the server returns **409** and changes nothing. This
 is what stops a double-click, a refresh or a retry from recording an answer twice.
 
-**Creating an interview twice is safe.** `POST /interviews` returns **201** with the session the
-first time and **200** without one after that, so a client that retries gets the same interview
-rather than a second one.
+**An application has one invitation.** `POST /interviews` returns **201** for a new link
+and **200** for an existing link. If reservation fails, **Retry invitation** reuses the same
+application and saved payload. The reviewer gets a link to share only once a session exists.
 
 ### Errors
 
@@ -406,8 +416,8 @@ Errors come back as a JSON `detail` — a sentence for a human in most cases, an
 problems when a submitted application fails validation. The front end shows the server's own
 sentence rather than inventing its own.
 
-A **504** means the interview service was asleep and did not answer in time. It is not a failure of
-the interview; the front end retries once.
+A **504** means the gateway timed out. The front end retries once. A timeout alone cannot
+tell us whether a write reached the interview service.
 
 ---
 
