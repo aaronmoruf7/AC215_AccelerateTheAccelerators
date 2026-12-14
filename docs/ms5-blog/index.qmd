@@ -1,0 +1,61 @@
+---
+title: "Accelerate the Accelerators"
+subtitle: "Who gets read first, and what should we ask them?"
+description: "Accelerators have more applications than reviewers can read closely. We built a tool that ranks applications for a first read and asks founders follow-up questions. Reviewers can trace each finding back to the founder’s words."
+author:
+  - name: Aaron Moruf
+    github: aaronmoruf7
+  - name: Yicheng He
+    github: winnie104703
+  - name: Aaron McDonald
+    github: amaccodes
+categories: [Machine learning, LLM, RAG, Kubernetes]
+image: cover.jpg
+image-alt: "After ranking applications, the AI asks whether either of two pilots paid, and the evidence graph shows reviewers that payment remains an open question."
+other-links:
+  - text: Code on GitHub
+    icon: github
+    href: https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators
+---
+
+If you had time to read just one in five applications to a startup accelerator, where would you start?
+
+We tested our ranking model on 2,982 applications from past accelerator programs. Across the full group, about **34 in every 100** ventures later met our criteria for progress. Among the highest-ranked fifth, that figure rose to **64 in every 100**.
+
+Yet a reviewer who stopped after the [first 596 applications](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/docs/evidence/metrics-form.json#L7-L37) would have found **381 ventures** that met our criteria and missed **623** that also did.
+
+That’s why our tool suggests a reading order and leaves the invitation decision to a human. Reviewers can look beyond their cutoff. Once they choose a founder to interview, a second part of the system helps them decide what to ask.
+
+## What counts as progress?
+
+Startup accelerators offer founders mentoring, introductions and time to test an idea. What would a reviewer hope to see at the next check-in? For one founder, it might be a first round of outside funding. For another, it might be enough new business to hire three employees.
+
+The Global Accelerator Learning Initiative tracked revenue, funding and employment at application and follow-up. We had to decide which changes in those records our model should learn to predict.
+
+Our first definition counted doubling revenue as one sign of growth. It [favored businesses with a small starting base](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/docs/model-findings.md#4-the-label-rebuilt-after-two-bugs-and-one-design-error). About half of ventures starting with \$1 to \$1,000 in revenue met our old criteria, compared with about a third of those starting at \$200,000 or more. Our tests rewarded the model for reproducing the very rule we needed to question.
+
+We switched to measuring revenue gained in dollars. A venture could qualify through revenue gains, outside funding or at least three additional full-time jobs. For each financial measure, we set the threshold at the 75th percentile among ventures in the same region that reported a positive amount. An accelerator with a different mission might choose different criteria.
+
+## What can we learn from the form?
+
+We trained the model on 6,019 earlier applications and reserved the 2,982 later ones for testing. The model combines predictions from many small decision trees, each asking a series of questions about fields such as revenue, sector and team size.
+
+One version used 180 fields and [performed better on historical records](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/docs/model-findings.md#the-results). Our application form collects only 25 of them. We chose the model trained on those 25 fields so it would have the same information available when a founder actually applied.
+
+## What should we ask next?
+
+The ranking score stays out of the interview. The interviewer starts with the founder’s [six written answers and basic company details](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/src/api-service/interview_routes.py#L105-L112). In live mode, Gemini identifies what remains uncertain and proposes a follow-up. It can retrieve accelerator guidance to help frame a question about paid renewals, for example. Whether a particular customer renewed still requires evidence about that company.
+
+We save each answer in the founder’s own words. An evidence graph links those words to claims, the assumptions they support or challenge, and the questions still open. A separate review checks proposed changes before they guide the next question.
+
+In a [live Gemini test with a fictional startup](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/src/interview-service/docs/ms4-verification.md#completed-live-interview-after-review-repair), the founder couldn’t explain what would trigger development of a new feature. The interviewer left the issue open and asked how much work the team could reuse when setting up its product for another customer. Yet part of the summary suggested the team had no decision rule. The founder’s answer didn’t establish that.
+
+## What can a reviewer check?
+
+We run the website, application API and interviewer as separate services on Google Kubernetes Engine. The API connects the website to the interviewer and retrieves findings alongside the founder’s exact words. A reviewer can check an interpretation without asking Gemini to reconstruct the conversation.
+
+Our next test would give two groups of reviewers the same applications. One group would also see the interview evidence. We’d ask both groups what they would investigate next and which claims they thought the founders had established.
+
+With those 623 ventures in mind, we’d include applications from both sides of the cutoff. If a reviewer decided to give a lower-ranked venture a second look, we’d want to know one thing.
+
+**Which answer changed their mind?**
