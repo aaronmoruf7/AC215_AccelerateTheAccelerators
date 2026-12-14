@@ -11,7 +11,7 @@ author:
     github: amaccodes
 categories: [Machine learning, LLM, RAG, Kubernetes]
 image: cover.jpg
-image-alt: "After applications are ranked, an AI interviewer asks a founder whether either pilot paid and an evidence graph links the conversation to a human reviewer’s report."
+image-alt: "After ranking applications, the AI asks whether either of two pilots paid, and the evidence graph shows reviewers that payment remains an open question."
 other-links:
   - text: Code on GitHub
     icon: github
