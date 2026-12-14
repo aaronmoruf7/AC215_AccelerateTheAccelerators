@@ -1,0 +1,67 @@
+---
+title: "Accelerate the Accelerators"
+subtitle: "Who gets read first, and what should we ask them?"
+description: "Accelerators have more applications than reviewers can read closely. We built a tool that ranks applications for a first read and asks founders follow-up questions. Reviewers can trace each finding back to the founder’s words."
+author:
+  - name: Aaron Moruf
+    github: aaronmoruf7
+  - name: Yicheng He
+    github: winnie104703
+  - name: Aaron McDonald
+    github: amaccodes
+categories: [Machine learning, LLM, RAG, Kubernetes]
+image: cover.jpg
+image-alt: "About 34 in 100 ventures in the full test set met the project’s progress criteria, compared with 64 in 100 among the highest-ranked fifth."
+other-links:
+  - text: Code on GitHub
+    icon: github
+    href: https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators
+---
+
+Gantry sells scheduling software to heating and cooling contractors. In its accelerator application, the company says its average customer has stayed for 31 months. That sounds impressive for a business that’s only been selling for 38.
+
+Then the interviewer asks how Gantry calculated the average.
+
+> “31 months is the average of the ones who stayed”
+
+Gantry is a fictional startup in our [scripted demo](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/src/frontend-app/demo-fixture.js#L137-L146). Its answer illustrates how one follow-up can change what a reviewer sees in an application. The figure tells us how long current customers have been around. It leaves out everyone who quit.
+
+Startup accelerators offer founders mentoring, introductions and time to test an idea. Reviewers have to decide which applications to read closely and what to ask the founders they invite. With hundreds of applications in a queue, a promising company can get a hurried read simply because it applied late.
+
+We built a tool that puts applications in a suggested reading order and conducts a written interview with founders a reviewer selects. Along the way, we made a mistake much like Gantry’s. We put too much trust in a number before asking what it measured.
+
+## What counts as progress?
+
+The Global Accelerator Learning Initiative tracked ventures that applied to accelerator programs. Its surveys recorded revenue, funding and employment at application and follow-up. We had to decide which changes would count as progress.
+
+Our first definition treated doubling revenue as one way to show growth. Imagine a business starting at \$1,200 in revenue and adding another \$1,200. Now imagine a second business starting at \$320,000 and adding \$100,000. Only the first doubles.
+
+That rule [favored smaller businesses](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/docs/model-findings.md#4-the-label-rebuilt-after-two-bugs-and-one-design-error). Our tests rewarded the model for reproducing the very definition we needed to question.
+
+We changed the rule. A venture could qualify by adding at least three full-time jobs, raising outside funding or increasing revenue in dollars. For funding and revenue gains, we set separate thresholds in each region. We looked at ventures with a positive amount on each measure and used the top quarter as the benchmark. An accelerator with a different mission might choose different criteria.
+
+## If you can read one in five
+
+We trained a model on 6,019 earlier applications and tested it on 2,982 later ones. The model combines many small decision trees that use 25 fields from the application form, including team size, sector and revenue.
+
+Across the test group, **34 in every 100** ventures met our progress criteria. Among the highest-ranked fifth, **64 in every 100** did. That’s [381 of the first 596 applications](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/docs/evidence/metrics-form.json#L22-L27).
+
+Even so, more than half of all the ventures that met our criteria were farther down the list. Reviewers can look below their suggested cutoff and choose whom to interview. The ranking alone never accepts or rejects a founder.
+
+## What should we ask next?
+
+The interviewer starts with the founder’s six written answers. In live mode, Gemini proposes questions about what’s still uncertain. It can retrieve relevant passages from a library of accelerator guidance. That guidance might suggest asking about paid renewals. Only evidence from the venture can tell us whether a customer actually renewed.
+
+We store the founder’s exact words and connect each claim to the questions it helps answer. These links form an evidence graph. A separate review checks proposed changes to that graph before the interviewer uses them to choose its next question.
+
+In a [live Gemini test](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/blob/a0ae968d9d373bcb689c204ec778026857d70857/src/interview-service/docs/ms4-verification.md#completed-live-interview-after-review-repair) with a fictional startup building software for machine shops, the founder couldn’t say what would trigger development of a new feature. The interviewer left that question open and asked what the team could reuse across customer deployments. But one part of the summary went further and suggested the team had no decision rule. The founder’s answer didn’t establish that.
+
+## What a reviewer can check
+
+We run the website, application API and interviewer as separate services on Google Kubernetes Engine. The application API connects the website to the interviewer. It retrieves findings and their source quotes from the saved record, so a reviewer can check a claim without asking Gemini to reconstruct the conversation. It distinguishes questions asked, answers received and answers assessed.
+
+Our ranking test tells us about past outcomes. We still want to learn whether the interviews help reviewers exercise better judgment. We’d give two groups the same application, give one group the interview evidence too, and ask both what they would investigate next.
+
+For Gantry, we’d listen for one question in particular.
+
+**How many customers left, and how soon?**
