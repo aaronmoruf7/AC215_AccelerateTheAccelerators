@@ -11,7 +11,7 @@ author:
     github: amaccodes
 categories: [Machine learning, LLM, RAG, Kubernetes]
 image: cover.jpg
-image-alt: "About 34 in 100 ventures in the full test set met the project’s progress criteria, compared with 64 in 100 among the highest-ranked fifth."
+image-alt: "After applications are ranked, an AI interviewer asks a founder whether either pilot paid and an evidence graph links the conversation to a human reviewer’s report."
 other-links:
   - text: Code on GitHub
     icon: github
