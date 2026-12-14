@@ -1,7 +1,7 @@
-# System tests for the interview component: real browsers, a real container, and
-# state surviving a restart. Lint, unit tests and the 50% coverage gate are NOT
-# here -- ci.yml already runs those across every component, including this one.
-# Keeping them in both places meant the same checks ran twice per push.
+# Keep the expensive browser, container and restart checks path-filtered here.
+# ci.yml runs the API and interview integration suites on EVERY pull request,
+# including frontend-only changes, and verifies their JUnit results alongside
+# unit coverage. Running those suites here would duplicate that work.
 name: Interview system tests
 
 on:

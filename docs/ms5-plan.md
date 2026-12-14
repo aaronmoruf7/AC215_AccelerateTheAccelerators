@@ -19,8 +19,8 @@ other people.
 | Coverage gate to 70%, data-processor tests — **#41** | Aaron Mc | Objective 2 |
 | Untested-modules document — **#42** | Aaron Mc | Objective 2 |
 | README usage examples and known issues — **#44** | Aaron Mc | Repo deliverable |
-| Integration tests on every PR — **#45** | Yicheng | Objective 2 |
-| Reviewer screen for the summary endpoint — **#46** | Yicheng | App experience, not required |
+| Integration tests on every PR — **#45** | Yicheng | [CI checks the required suites](testing.md#api-integration-on-every-pull-request) |
+| Reviewer screen for the summary endpoint — **#46** | Yicheng | [Reviewer walkthrough](../src/frontend-app/README.md#check-the-interview-from-the-queue) |
 | Interview image cannot be rebuilt — **#50** | Yicheng | Blocks leaving demo mode |
 | Showcase kit: QR code, flair | all three | 5% plus the booth |
 
@@ -82,9 +82,9 @@ Nothing exists. No manifests, no Helm chart, no Terraform, no Pulumi. We are on 
 - [ ] Confirm `ml-workflow` (73%) and every other component clears 70% with the new gate
 - [ ] **Write the "what lacks testing" document.** — **#42** *(Aaron Mc)* Name the functions
       and modules with no coverage
-- [ ] **Integration tests against the exposed API on every PR** — **#45** *(Yicheng)*. They exist, but
-      `interviewer.yml` only fires on paths under `src/interview-service/` and
-      `src/api-service/`, so not every PR runs them
+- [x] **Integration tests against the exposed API on every PR** — **#45** *(Yicheng)*.
+      [The unfiltered CI workflow](testing.md#api-integration-on-every-pull-request) runs and
+      checks the API bridge and interview suites. Only the heavier system tests use path filters.
 - [x] **CD: deploy to the cluster on merge to main.** The `deploy` job in `ci.yml`. It runs
       only after lint, all six image builds and both test suites pass, then applies the
       manifests, waits on three rollouts and verifies `/api/health` reports
@@ -154,8 +154,9 @@ Open work, not required by MS5, but it is in the repo and some of it is visible 
       comment says to reopen against `main` if any of the evidence is still worth keeping
 - [x] **PR #49** merged *(7 Dec)* — the reviewer password, the model provenance, and the
       Gemini Developer API route
-- [ ] **No reviewer screen** for `GET /interviews/{id}/reviewer` — **#46** *(Yicheng)*. The endpoint is
-      merged; nothing surfaces it. About an hour
+- [x] **Reviewer summary** — **#46** *(Yicheng)*. From `/review`, open an application and
+      choose **Open interview**. The [walkthrough](../src/frontend-app/README.md#check-the-interview-from-the-queue)
+      checks the provisional and final views, activity counts and supporting quotes.
 - [~] **Demo mode.** The interview defaults to `scripted_demo` and its questions contain the
       word "illustrative". Aaron's decision: it cannot ship this way.
 

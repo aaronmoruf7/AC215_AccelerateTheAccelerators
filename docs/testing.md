@@ -16,17 +16,38 @@
 
 ## The two workflows, and why there are two
 
-**`.github/workflows/ci.yml` — every component, every push.** Lint, build and test with the
-coverage gate. This is the one that owns the MS4 coverage requirement, and it covers *every*
-component including the interview service.
+**[`ci.yml`](../.github/workflows/ci.yml) runs on every pull request and push.** It runs lint,
+builds and tests with coverage. A change confined to the front end still exercises the API.
 
-**`.github/workflows/interviewer.yml` — system tests for the interview component.** Real browsers,
-a real container, and saved state surviving a restart. It runs only when `src/interview-service/`
-or `src/api-service/` changes.
+**[`interviewer.yml`](../.github/workflows/interviewer.yml) runs the heavier system checks.**
+Pushes and pull requests trigger it for changes to either service or the workflow itself.
+It adds browser, container and restart coverage without repeating the integration suites.
 
-They do not overlap. Lint, unit tests and the coverage gate live only in `ci.yml`; browser and
-container tests live only in `interviewer.yml`. They used to do both, which meant the same checks
-ran twice on every push.
+### API integration on every pull request
+
+The `Test api-service` job exercises both FastAPI apps in process. It submits an application,
+prepares an interview, records an answer and reads the reviewer summary and report. It also
+tests retries after lost responses. The tests use isolated databases, a stand-in scorer and
+scripted reasoning. They do not contact Gemini or the deployed site.
+
+The `Test interview-service` job covers the interview routes, evidence review and recovery
+between review batches. Both jobs run the integration cases once as part of pytest. The
+**Verify required API integration tests ran** step reads each job's JUnit report and publishes
+counts in the Actions summary. A missing suite or skipped integration case fails the job,
+even if the rest of pytest passes. Update the required module names in `ci.yml` if you rename
+these files.
+
+Run just these suites from the repository root with `uv`.
+
+```bash
+(cd src/api-service && uv run --locked pytest -q tests/test_interview_end_to_end.py)
+(cd src/interview-service && uv run --locked pytest -q tests/test_integration.py \
+  tests/test_consequential_integration.py tests/test_review_batching_integration.py)
+```
+
+For a frontend-only example, the [PR #54 run](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/actions/runs/49169511806)
+recorded 3 bridge cases and 41 interview integration cases in its JUnit artifacts before
+the explicit summary check was added.
 
 ## What `ci.yml` does
 
@@ -67,7 +88,7 @@ To run it by hand:
 
 ```bash
 cd src/frontend-app
-npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js
+npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js reviewer.js
 ```
 
 ## Running the tests by hand
@@ -102,17 +123,20 @@ cd src/frontend-app
 node --test tests/*.test.mjs
 ```
 
-They load `app.js` inside a `vm` with a small DOM stub, because it is a classic browser script
+They load `reviewer.js` and `app.js` inside a `vm` with a small DOM stub, because it is a classic browser script
 with no build step and nothing to import. They cover the helpers where a quiet mistake would reach
 a reviewer's screen: HTML escaping, the 1–7 ranking validation, money versus counts, and that the
-root path sends a founder to the form rather than the queue.
+root path sends a founder to the form. The reviewer tests check the proxy URL, read-only
+refresh, evidence exclusions, stale revisions, sign-in errors, transcript fallback and
+invitation retry. See the [two-tab walkthrough](../src/frontend-app/README.md#check-the-interview-from-the-queue)
+to verify the UI with both services running.
 
 Everything `ci.yml` does, in order, from the repository root:
 
 ```bash
 # 1. lint
 uvx ruff@0.11.13 check --select E4,E7,E9,F --line-length 100 --target-version py310 src/
-(cd src/frontend-app && npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js)
+(cd src/frontend-app && npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js reviewer.js)
 
 # 2. images -- api-service needs a models/ directory to copy, and it is not in git
 mkdir -p src/api-service/models/form && touch src/api-service/models/form/README.txt
