@@ -1,12 +1,12 @@
 # No build step: the app is plain HTML, CSS and JavaScript, so the image is
-# nginx plus four files. Nothing to compile means nothing to go stale.
+# nginx plus static files. Nothing to compile means nothing to go stale.
 FROM nginx:1.27-alpine
 
 # envsubst, for writing the proxy targets into the config at container start.
 RUN apk add --no-cache gettext
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
-COPY index.html style.css app.js config.js demo-fixture.js /usr/share/nginx/html/
+COPY index.html style.css app.js config.js demo-fixture.js reviewer.js /usr/share/nginx/html/
 COPY docker-entrypoint.sh /docker-entrypoint-custom.sh
 
 EXPOSE 8080

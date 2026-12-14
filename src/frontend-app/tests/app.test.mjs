@@ -47,7 +47,9 @@ function loadApp(pathname = "/") {
     sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     URL, URLSearchParams, AbortController, navigator: { userAgent: "test" },
   });
-  vm.runInContext(readFileSync(join(here, "..", "app.js"), "utf8"), ctx, { filename: "app.js" });
+  for (const filename of ["reviewer.js", "app.js"]) {
+    vm.runInContext(readFileSync(join(here, "..", filename), "utf8"), ctx, { filename });
+  }
   return ctx;
 }
 
@@ -113,4 +115,142 @@ test("the root path sends a founder to the application form, never to the queue"
   const ctx = loadApp("/");
   assert.equal(ctx.window.location.pathname, "/");
   assert.doesNotThrow(() => ctx.render());
+});
+
+// The public interview ID, backing session and application have distinct identities.
+function reviewerCase() {
+  const ctx = loadApp();
+  const link = {
+    id: "link 1", application_id: "application", session_id: "session",
+    session: { session_id: "session", revision: 7, status: "finished",
+      transcript: [{ role: "founder", text: "Three <shops> by June" }] },
+  };
+  const claim = { claim_id: "claim", source_type: "interview", source_id: "answer",
+    active: true, quote_matches_source: true, eligible_for_summary: true, quote: "Three <shops>" };
+  const view = {
+    session_id: "session", revision: 7, status: "finished", mode: "demo",
+    evaluation_status: { display_basis: "frozen_post_interview" },
+    activity: { asked_count: 3, answered_count: 2, assessed_count: 1 },
+    summary: {
+      established: [{ text: "Measurable goal", proposition: "The goal is measurable.",
+        direction: "supported", interpretation: "A concrete <target>.", qualifications: ["Check <dates>."],
+        evidence_ids: ["claim"] }],
+      concerns: [{ text: "Timing is uncertain", evidence_ids: ["claim"] }],
+      favorable_findings: [{ text: "Specific plan", evidence_ids: ["claim"] }],
+      unresolved: [{ text: "Who approves?" }], next_steps: [{ text: "Ask the buyer." }],
+    },
+    evidence: [claim],
+  };
+  const data = { id: link.id, application_id: link.application_id, session_id: link.session_id,
+    revision: 7, reviewer: view };
+  const calls = [];
+  ctx.fetch = async (path, options) => {
+    calls.push([options.method || "GET", path]);
+    return { ok: true, status: 200, json: async () => path.endsWith("/reviewer") ? data : link };
+  };
+  return { ctx, link, view, data, calls, claim };
+}
+
+test("the panel refreshes both saved snapshots with GET and renders a finding with source and caveat", async () => {
+  const { ctx, calls } = reviewerCase();
+  const button = { addEventListener: (_, listener) => { button.click = listener; } };
+  const content = {};
+  const panel = { querySelector: id => id === "#refreshReview" ? button : content };
+  ctx.document.getElementById = () => panel;
+  await ctx.openInterviewPanel("application", "Factory");
+  await button.click();
+  assert.deepEqual(calls, [
+    ["POST", "/api/interviews"], ["GET", "/api/interviews/link%201/reviewer"],
+    ["GET", "/api/interviews/link%201"], ["GET", "/api/interviews/link%201/reviewer"],
+  ]);
+  const html = content.innerHTML;
+  assert.match(html, /Final assessment[\s\S]*Scripted demo/);
+  assert.match(html, /Questions asked<\/dt><dd>3[\s\S]*Answers recorded<\/dt><dd>2[\s\S]*Answers assessed<\/dt><dd>1/);
+  for (const value of ["The goal is measurable.", "A concrete &lt;target&gt;.", "Three &lt;shops&gt;",
+    "Check &lt;dates&gt;.", "Timing is uncertain", "Specific plan", "Who approves?", "Ask the buyer.",
+    "Supporting quotes", "Full transcript"]) assert.ok(html.includes(value), value);
+  assert.doesNotMatch(html, /<target>|<shops>|<dates>/);
+});
+
+test("skipped, unassessed, superseded and unmatched evidence cannot support a conclusion", async () => {
+  const { ctx, link, view, claim } = reviewerCase();
+  view.activity.skipped_answer_ids = ["skip"];
+  view.activity.unassessed_answer_ids = ["pending"];
+  const cases = [{ active: false }, { eligible_for_summary: false }, { source_id: "skip" },
+    { source_id: "pending" }, { quote_matches_source: false }, { quote_matches_source: undefined }];
+  for (const [index, flags] of cases.entries()) {
+    const id = "bad" + index;
+    view.evidence.push({ ...claim, ...flags, claim_id: id, quote: "excluded quote" });
+    view.summary.concerns.push({ text: "unsafe finding", evidence_ids: ["claim", id] });
+  }
+  view.targets = [{ question: "Retention?", support_status: "needs_review",
+    recorded_finding: "stale historical label", resolution: null, finding: null,
+    activity: { asked: true, answered: false, assessed: null, linkage_complete: false } }];
+  const html = await ctx.readReviewerSummary(link);
+  assert.match(html, /Skipped responses included in the count: 1/);
+  assert.match(html, /Recorded but unassessed: 1/);
+  assert.match(html, /Asked: Yes · Answered: Unknown · Assessed: Unknown/);
+  assert.match(html, /Finding: Needs review/);
+  assert.match(html, /Excluded evidence \(6\)/);
+  assert.doesNotMatch(html, /unsafe finding|excluded quote|stale historical label/);
+});
+
+test("missing summary and service errors keep an escaped, open transcript while access errors propagate", async () => {
+  const { ctx, link, data } = reviewerCase();
+  data.reviewer = null;
+  assert.match(await ctx.readReviewerSummary(link), /No reviewer summary is available/);
+  for (const status of [503, 401, 403]) {
+    ctx.fetch = async () => ({ ok: false, status, json: async () => ({}) });
+    if (status === 503) {
+      const html = await ctx.readReviewerSummary(link);
+      assert.match(html, /<details[^>]* open>[\s\S]*Three &lt;shops&gt; by June/);
+    } else {
+      await assert.rejects(ctx.readReviewerSummary(link), error => error.status === status);
+    }
+  }
+});
+
+test("a changed application, session or revision cannot mix two snapshots", async () => {
+  for (const field of ["application_id", "session_id", "view", "revision", "transcript"]) {
+    const { ctx, link, data, view } = reviewerCase();
+    if (field === "view") view.revision++;
+    else if (field === "transcript") link.session.session_id = "other";
+    else data[field] = "other";
+    const html = await ctx.readReviewerSummary(link);
+    assert.match(html, /interview changed/);
+    assert.doesNotMatch(html, /Three|measurable/);
+  }
+});
+
+test("preparing makes no projection request and only a frozen finished evaluation is final", async () => {
+  const { ctx, link, view, calls } = reviewerCase();
+  link.session.status = "preparing";
+  assert.match(await ctx.readReviewerSummary(link), /Preparing the interview/);
+  assert.equal(calls.length, 0);
+  view.status = link.session.status = "active";
+  view.summary = { established: [] };
+  const html = await ctx.readReviewerSummary(link);
+  assert.match(html, /Provisional assessment/);
+  assert.match(html, /No evidence-backed interpretation/);
+  assert.doesNotMatch(html, /Final assessment/);
+});
+
+test("a failed reservation offers an explicit retry for the same application and no dead link", async () => {
+  const { ctx, link, calls } = reviewerCase();
+  link.session_id = link.session = null;
+  const button = { addEventListener: (_, listener) => { button.click = listener; } };
+  const panel = { querySelector: () => button };
+  ctx.document.getElementById = () => panel;
+  const original = ctx.fetch;
+  const bodies = [];
+  ctx.fetch = (path, options) => {
+    bodies.push(JSON.parse(options.body).application_id);
+    return original(path, options);
+  };
+  await ctx.openInterviewPanel("application", "Factory");
+  assert.match(panel.innerHTML, /Retry invitation/);
+  assert.doesNotMatch(panel.innerHTML, /founderLink/);
+  await button.click();
+  assert.deepEqual(bodies, ["application", "application"]);
+  assert.deepEqual(calls, [["POST", "/api/interviews"], ["POST", "/api/interviews"]]);
 });

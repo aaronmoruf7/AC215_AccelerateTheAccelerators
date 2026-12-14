@@ -4,14 +4,14 @@
  *
  *   founder    /apply            the application form
  *              /apply/done       confirmation. Never shows the score.
- *              /interview/:link  their interview (mount point for the interview service UI)
+ *              /interview/:link  their interview
  *
  *   reviewer   /review           the ranked queue
  *              /review/:id       one venture in full
  *
  * A founder is never given a link to /review and the page renders no navigation
- * towards it. The separation is by route, not by role check -- there is no login
- * in Milestone 4, and that is written down as a known gap in the README.
+ * towards it. The proxy requires a reviewer session for the queue, application
+ * details and the interview summary.
  *
  * No framework and no build step: the container serves these files as they are.
  */
@@ -129,8 +129,8 @@ function showLoading(message = "Loading…") {
  * answers 504 interview_timeout -- so the first call after an idle spell can
  * fail while the container is still starting. The second almost always works.
  *
- * Retrying once is honest here: a 504 from that gateway means the request was
- * never processed, so there is nothing to duplicate. Anything else is thrown.
+ * A timeout can also occur after a write. Retry once with the same request,
+ * preserving the original idempotency key or expected revision on mutations.
  */
 async function apiWakingUp(path, options, onWaking) {
   try {
@@ -1251,6 +1251,17 @@ async function openInterviewPanel(applicationId, ventureName) {
     return;
   }
 
+  // A saved invitation can still lack an upstream session. Only another
+  // reservation attempt can repair it. Do not send a founder to a dead link.
+  if (!link.session_id) {
+    panel.innerHTML = `
+      <p class="banner banner-note">The invitation is saved, but the interview could not be reserved yet.</p>
+      <button type="button" class="btn-ghost" id="retryInvitation">Retry invitation</button>`;
+    panel.querySelector("#retryInvitation").addEventListener("click", () =>
+      openInterviewPanel(applicationId, ventureName));
+    return;
+  }
+
   const status = (link.session && link.session.status) || link.reservation_status;
   const founderLink = `${window.location.origin}/interview/${encodeURIComponent(link.id)}`;
 
@@ -1264,34 +1275,79 @@ async function openInterviewPanel(applicationId, ventureName) {
     beginPreparation(link.id);
   }
 
-  let reportHtml = "";
-  if (status === "finished") {
-    try {
-      const report = await apiWakingUp(`/interviews/${encodeURIComponent(link.id)}/report`, {}, waking);
-      reportHtml = renderReport(report, (link.session || {}).transcript || []);
-    } catch (err) {
-      reportHtml = `<div class="banner banner-error">The report could not be read: ${esc(err.message)}</div>`;
-    }
-  } else {
-    reportHtml = `
-      <div class="banner banner-note">
-        This interview is <strong>${esc(status)}</strong>. The findings appear here once the
-        founder has finished.
-      </div>`;
-  }
-
   panel.innerHTML = `
-    <p class="meta" style="margin-bottom:6px">Founder's link</p>
-    <input readonly value="${esc(founderLink)}" onclick="this.select()" style="margin-bottom:18px">
-    ${reportHtml}`;
+    <label class="meta" for="founderLink">Founder's link</label>
+    <input id="founderLink" readonly value="${esc(founderLink)}" onclick="this.select()">
+    <div class="review-heading">
+      <h3>Reviewer summary</h3>
+      <button type="button" class="btn-ghost" id="refreshReview">Refresh summary</button>
+    </div>
+    <div id="reviewContent" aria-live="polite"></div>`;
+
+  const content = panel.querySelector("#reviewContent");
+  const refresh = panel.querySelector("#refreshReview");
+  const path = `/interviews/${encodeURIComponent(link.id)}`;
+  // Refresh only reads saved data. It must never reserve, prepare or answer.
+  async function update(snapshot) {
+    refresh.disabled = true;
+    content.innerHTML = '<p class="hint">Reading the saved interview…</p>';
+    try {
+      const current = snapshot || await apiWakingUp(path);
+      content.innerHTML = await readReviewerSummary(current);
+    } catch (err) {
+      if ((err.status === 401 || err.status === 403) && panel.isConnected) {
+        renderSignIn("Please sign in again to read the interview.");
+      } else {
+        content.innerHTML = '<div class="banner banner-note">The interview is unavailable. Refresh to try again.</div>';
+      }
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.addEventListener("click", () => update());
+  await update(link);
 }
 
-/* What a reviewer needs is the founder's own words and a short account of what
- * the interview reached. The service's own report is written for the machine
- * that runs the interview -- criterion ids, and "unknowns" phrased as the next
- * instruction to the interviewer -- so it is translated here rather than shown
- * raw. Nothing is summarised away: the transcript is printed in full.
- */
+async function readReviewerSummary(link) {
+  const session = link.session;
+  if (!session || session.status === "preparing") {
+    return `<div class="banner banner-note">${session ? "Preparing the interview." : "The invitation is pending."}
+      Refresh to check progress.</div>`;
+  }
+  const inconsistent = '<div class="banner banner-note">The interview changed. Refresh to load a consistent summary.</div>';
+  if (!link.session_id || session.session_id !== link.session_id) return inconsistent;
+  let summary = "";
+  try {
+    const data = await apiWakingUp(`/interviews/${encodeURIComponent(link.id)}/reviewer`);
+    const view = data?.reviewer;
+    // An answer may arrive between GETs. Never pair its assessment with an older transcript.
+    if (view && (data.id !== link.id || data.application_id !== link.application_id ||
+        data.session_id !== link.session_id || view.session_id !== link.session_id ||
+        data.revision !== session.revision || view.revision !== session.revision ||
+        view.status !== session.status)) {
+      return inconsistent;
+    }
+    if (view) summary = window.renderReviewerSummary(view, esc);
+  } catch (err) {
+    if (err.status === 401 || err.status === 403) throw err;
+    // Keep the transcript usable without promoting unchecked claims from /report.
+  }
+  const events = session.transcript || [];
+  return `${summary || '<div class="banner banner-note">No reviewer summary is available. Refresh to try again.</div>'}
+    ${session.stop_reason ? `<p class="hint">Interview ended because ${esc(STOP_REASONS[session.stop_reason] || "the interview closed")}.</p>` : ""}
+    ${events.length ? renderExchange(events, !summary) : ""}`;
+}
+
+function renderExchange(events, expanded) {
+  return `<details style="margin-top:20px"${expanded ? " open" : ""}>
+    <summary>Full transcript</summary>
+    ${events.map((e) => `
+      <div class="qa" style="margin-top:16px">
+        <h3>${e.role === "interviewer" ? "Asked" : e.skip ? "Founder skipped" : "The founder answered"}</h3>
+        <p>${esc(e.text)}</p>
+      </div>`).join("")}
+  </details>`;
+}
 
 const STOP_REASONS = {
   explicit_user_request: "the founder chose to stop",
@@ -1301,6 +1357,7 @@ const STOP_REASONS = {
   no_feasible_material_action: "there was nothing useful left to ask",
 };
 
+// The recording fixture has its own report and no backend session.
 function renderReport(payload, transcript) {
   const report = payload.report || {};
   const criteria = report.criteria || [];
@@ -1372,14 +1429,7 @@ function renderReport(payload, transcript) {
       ${openBlock}
     </fieldset>
 
-    <details style="margin-top:20px"${paraphrased.length ? "" : " open"}>
-      <summary>The exchange \u2014 ${asked} question${asked === 1 ? "" : "s"}, in full</summary>
-      ${transcript.map((e) => `
-        <div class="qa" style="margin-top:16px">
-          <h3>${e.role === "interviewer" ? "Asked" : "The founder answered"}</h3>
-          <p>${esc(e.text)}</p>
-        </div>`).join("")}
-    </details>
+    ${renderExchange(transcript, !paraphrased.length)}
 
     <div class="banner banner-note" style="margin-top:20px">
       <strong>What this is not.</strong> The founder's answers are recorded as they said
