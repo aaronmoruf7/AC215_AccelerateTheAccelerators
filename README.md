@@ -78,13 +78,15 @@ coverage gate is now 70% per component.
 | **The design document** | [`docs/application-design.md`](docs/application-design.md) — the screens and flows with real screenshots, the solution and technical architectures, the data flow, one interview end to end as a sequence, the API contract and the code layout. Four hand-drawn SVG diagrams in [`docs/diagrams/`](docs/diagrams). |
 | **One origin, one backend** | nginx serves the pages and proxies `/api/`, so the browser talks to a single address and there is no CORS configuration anywhere. Nothing reaches the interview service directly — the API service forwards to it server-side, with a Google-signed IAM token when deployed. |
 | **The interview a reviewer can audit** | `GET /interviews/{id}/reviewer` returns the interpretations, concerns and information gaps, each one linked back to the exact words the founder said. A judgement can always be traced to its source. |
-| **Continuous integration** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — ruff, a build of every Python component, and pytest with coverage on every push and pull request. The job fails under 50%. |
+| **Continuous integration** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — ruff, a build of every Python component, and pytest with coverage on every push and pull request. The job fails under 70%. |
 | **System tests** | [`.github/workflows/interviewer.yml`](.github/workflows/interviewer.yml) — Playwright against a real process *and* against the built container, plus saved state surviving a restart, so a packaging mistake cannot pass. |
-| **Tests for the label** | `src/data-processor/tests/` — 15 tests on `build_label` (14 passing, 1 expected-to-fail on purpose — see known issues), including the regression a reviewer asked for by name: revenue is measured in dollars gained, not multiples. |
+| **Tests for the label** | `src/data-processor/tests/` — 25 tests (24 passing, 1 expected-to-fail on purpose — see known issues), including the regression a reviewer asked for by name: revenue is measured in dollars gained, not multiples. |
 | **Test documentation** | [`docs/testing.md`](docs/testing.md) — which tools, what each workflow does, how to run everything by hand, and the measured numbers. |
 
-Current coverage: `api-service` 93 tests at 93%, `interview-service` 850 at 92%,
-`data-processor` 15 at 60% (14 passing, 1 expected-to-fail). `data-collector` has none yet.
+Current coverage, measured 15 December 2026: `api-service` 93%, `interview-service` 91%,
+`data-processor` 98%, `model-training` 89%, `data-collector` 98%, `ml-workflow` 74%. Every Python
+component is in the CI `test` matrix and held to 70% on its own. What is still uncovered, and why,
+is in [`docs/test-coverage-gaps.md`](docs/test-coverage-gaps.md).
 
 At Milestone 4 the front end was not deployed, and that paragraph said so. It is deployed now —
 http://34.23.98.253 — and it turned out to be exactly what was predicted: the same image, with
@@ -312,14 +314,17 @@ Compiling is offline. Nothing runs until it is submitted.
 
 ## How to reach the API
 
-> **These were offline for a day and are answering again.** The course's $50 education credit ran
-> out on 1 December 2026 and the billing account closed, so Cloud Run returned 500 and
-> `accelerator-db` was suspended. The project moved to a new billing account on 2 December and both
-> came back with nothing redeployed. Nothing was lost — the rows written before the outage were
-> still there after it. The application also runs in full locally with `docker compose up --build`.
+**Deployed, the API has no public address of its own.** Only the front end does. nginx proxies
+`/api/` to the API service inside the cluster, so the base URL is the front end's:
+http://34.23.98.253/api/ — the path a browser actually takes. `api-service` is a ClusterIP service
+and cannot be reached from outside the cluster at all.
 
-Base URL is `http://localhost:9000` locally, or
-https://api-service-117015234674.us-east1.run.app on Cloud Run.
+Locally the API is directly reachable at `http://localhost:9000`, and through the front end's proxy
+at `http://localhost:3000/api/`.
+
+> The Cloud Run deployment from Milestone 3 still answers at
+> https://api-service-117015234674.us-east1.run.app, but it is the earlier deployment, not the one
+> under test. Milestone 5 runs on GKE; see [How the application is deployed](#how-the-application-is-deployed).
 
 | endpoint | who | what it does |
 |---|---|---|
