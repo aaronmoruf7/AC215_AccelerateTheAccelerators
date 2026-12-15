@@ -474,6 +474,9 @@ kubectl scale deployment/frontend-app -n accelerator --replicas=4
 kubectl get pods -n accelerator -w
 ```
 
+A recorded run, from two replicas up to four and back down to two, with the real output and the
+scaling events: [`docs/evidence/kubernetes-scaling.md`](docs/evidence/kubernetes-scaling.md).
+
 ### Before this: Cloud Run
 
 Milestones 3 and 4 deployed the API to Cloud Run, and the script below still works. It is kept
