@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [api-service, interview-service, data-collector, data-processor, ml-workflow]
+        component: [api-service, interview-service, data-collector, data-processor, ml-workflow, model-training]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

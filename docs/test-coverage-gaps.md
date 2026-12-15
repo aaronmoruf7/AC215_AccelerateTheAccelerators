@@ -1,6 +1,6 @@
 # What is not tested, and why
 
-Measured 2026-12-14 on `main` plus the data-processor tests added for issue #41. Every number here
+Measured 2026-12-15 on `main`. Every number here
 comes from this command, run inside each component's folder:
 
 ```bash
@@ -18,8 +18,8 @@ drops below **70%**.
 | interview-service | yes | 91% (887 tests, 4 skipped) |
 | data-processor | yes | 98% (25 tests, 1 deliberate xfail) |
 | ml-workflow | yes | 74% (12 tests) |
-| data-collector | yes, but has no tests | 0% |
-| model-training | **no** | not measured |
+| data-collector | yes | 98% (12 tests) |
+| model-training | yes | 89% (40 tests) |
 | frontend-app | **no** (own `node --test` job) | not measured in Python coverage |
 
 Why each gap exists is one of four reasons: **not yet needed**, **hard to test** (it needs a cloud
@@ -69,22 +69,34 @@ dropped. It is a recorded decision, not a gap. See `docs/testing.md`.
 | `pipeline.py` | `evaluate` (171-185), inside `build_pipeline` | **Covered by a different kind of test.** It is a Kubeflow component body. It runs inside a Vertex AI container, not in the test process. The threshold itself has no unit test (**genuinely missing**). The real run is in `docs/evidence/pipeline-run.log`. |
 | `pipeline.py` | `main` (249-294) | **Hard to test.** Compiles the pipeline and submits it to Vertex AI. Needs GCP credentials. |
 
-## data-collector — 0%, no tests
+## data-collector — 98%
 
-`collect.py` has one function, `main`, which downloads the GALI spreadsheet from the bucket if the
-local copy is missing or a different size. **Genuinely missing**, and **hard to test** as written,
-because it calls `google.cloud.storage` directly. CI treats "no tests collected" as a pass with a
-note in the job summary rather than a failure. It is exercised on every `docker compose up`;
-see `docs/evidence/full-stack-run.md`.
+`collect.py` has one function, `main`. The 12 tests in `tests/test_collect.py` replace
+`storage.Client` with a fake, so nothing touches the licensed bucket. They cover the three failures
+a newcomer actually hits — no credentials, no grant, no such object — and assert that each message
+names the command or the document that fixes it, because the message is the feature. They also pin
+the size-and-md5 skip that makes `docker compose up` cheap to rerun.
 
-## model-training — not in the test matrix
+| module | function | why it is not covered |
+|---|---|---|
+| `collect.py` | the `__main__` guard | **Covered by a different kind of test.** The real download runs on every `docker compose up`; see `docs/evidence/full-stack-run.md`. |
 
-`train.py` (`prepare`, `align`, `fit`, `auc`, `precision_at_k`, `decay_curve`, `provenance`,
-`tracker`, `run`, `main`) and `submit_vertex.py` (`main`) have **no unit tests**, and the component
-is in the CI `build` matrix only. **Genuinely missing.** `prepare`, `align`, `auc` and
-`precision_at_k` are pure functions and should be the first tests written. The rest need the
-processed parquet files (derived from licensed data) or W&B and Vertex AI. Training is checked by its
-outputs instead: `docs/model-validation.md` and the metrics in `docs/evidence/metrics.json`.
+## model-training — 89%
+
+`train.py` is at 88% and `submit_vertex.py` at 97%, from 40 tests. Two of them pin claims the
+model's credibility rests on: nothing recorded at follow-up may reach the features, and a category
+seen only at test time becomes missing rather than silently shifting an encoding the model learned.
+The Vertex tests put a fake `google.cloud.aiplatform` in place, which is the only way to assert what
+we send Vertex without creating a billable job.
+
+| module | function | why it is not covered |
+|---|---|---|
+| `train.py` | `tracker` (328-374) | **Hard to test.** Opens a Weights & Biases run. `_can_authenticate` is tested; the body needs a W&B account. |
+| `train.py` | the W&B logging inside `run` | **Hard to test.** Same reason; `run` is tested with tracking turned off. |
+| `submit_vertex.py` | the `__main__` guard | **Not yet needed.** |
+
+Training is also checked by its outputs: `docs/model-validation.md` and the metrics in
+`docs/evidence/metrics.json`.
 
 ## frontend-app — separate Node job
 
