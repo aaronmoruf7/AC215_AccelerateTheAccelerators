@@ -32,7 +32,7 @@ a private bucket, because that dataset is licensed and cannot be redistributed.
 With access to that bucket, `docker compose up --build` runs the full pipeline
 — collect, preprocess, train — and then serves what it just trained.
 
-How the tests run and how to run them by hand: [`docs/testing.md`](docs/testing.md).
+How the tests run and how to run them by hand: [`docs/testing.md`](docs/testing.md). What is not tested, and why: [`docs/test-coverage-gaps.md`](docs/test-coverage-gaps.md).
 
 An accelerator receives far more applications than anyone can read carefully. 1,284 in a round is
 normal, and they are read in the order they arrived. Attention runs out before the pile does.
@@ -67,8 +67,8 @@ Both halves and the flow between them are specified in [`docs/user-flows.md`](do
 **Still open, and visible in the repo:** the interview service runs in demo mode — its questions are
 templates, and one of them says so. The route to real Gemini is written and tested, but the service's
 image cannot currently be rebuilt from this repository, which is
-[issue #50](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/50). The coverage
-gate is still 50% rather than 70%. Both are tracked, not forgotten.
+[issue #50](https://github.com/aaronmoruf7/AC215_AccelerateTheAccelerators/issues/50). It is tracked, not forgotten. The
+coverage gate is now 70% per component.
 
 ## What Milestone 4 added
 
@@ -346,6 +346,79 @@ and against Cloud Run in [`docs/evidence/cloud-run-deploy.md`](docs/evidence/clo
 
 ---
 
+## Usage examples
+
+Recorded 2026-12-14 against the local stack, started with `./scripts/demo-up.sh`. Every row below is
+**synthetic**, from `scripts/seed-demo-applications.py`. No GALI row appears, because that data is
+licensed and describes identifiable ventures.
+
+**Founder, at http://localhost:3000/apply.** One form: the venture's figures, its legal status and
+country, and six written answers. Submitting stores the application and scores it straight away.
+
+**Reviewer, at http://localhost:3000/review.** Sign in with the shared reviewer password (`reviewer`
+locally). The queue is ranked by score, and each row opens the full application.
+
+Is the API up, and which model is loaded:
+
+```
+$ curl localhost:9000/health
+{"status":"ok","model_loaded":true,"model_variant":"form","n_features":25}
+```
+
+Submit an application:
+
+```
+$ curl -X POST localhost:9000/applications -H 'content-type: application/json' \
+    -d @docs/evidence/example-application.json
+{"id": "19605c0d-...", "venture_name": "Solar Kiosk Collective", "score": 43, "model_version": "form", ...}
+```
+
+Seed eight synthetic applications, then read the top of the queue:
+
+```
+$ python3 scripts/seed-demo-applications.py
+by score, as the queue returns them:
+   65  Anwa Crafts
+   51  Maji Works
+   50  Clinic Records Co
+   ...
+   33  Mazao Agritech
+
+$ curl 'localhost:9000/applications?limit=3'
+[{"rank":1,"venture_name":"Anwa Crafts","score":65,...},
+ {"rank":2,"venture_name":"Maji Works","score":51,...},
+ {"rank":3,"venture_name":"Clinic Records Co","score":50,...}]
+```
+
+The same queue through the front end's proxy is closed without the reviewer cookie:
+
+```
+$ curl -s -o /dev/null -w '%{http_code}\n' 'localhost:3000/api/applications?limit=3'
+401
+```
+
+## Known issues and limitations
+
+- **One shared reviewer password, not accounts.** `/review` is protected by a single secret
+  (`src/api-service/reviewer_auth.py`). The cookie is checked by nginx. There is no per-reviewer
+  identity, so the system cannot say who made a decision. `/apply` is open to anyone, by design.
+- **The interview runs in demo mode by default.** `GET /api/health` on the interview service reports
+  `"reasoning_provider":"scripted_demo"`. Its questions are templates from
+  `src/interview-service/src/interviewer/demo_provider.py`, and some contain the word "illustrative". The Gemini route is
+  written and tested but is not the default.
+- **One deliberate `xfail` test** in `src/data-processor/tests/test_build_label.py`. A blank profit
+  margin is documented as dropped and is no longer dropped. Fixing it would change the training rows,
+  so it is recorded as a decision (see [`docs/testing.md`](docs/testing.md)).
+- **`MODEL_SOURCE=disk` builds are not reproducible.** `src/api-service/build.sh` defaults to pulling
+  a versioned W&B artifact. With `MODEL_SOURCE=disk` it copies whichever model the build machine
+  trained last, and nothing in the image identifies that model.
+- **Cold starts.** After an idle period the first request is slow while the API loads the model and
+  the interview service loads sentence-transformers.
+- **Gaps in test coverage** are listed, with reasons, in
+  [`docs/test-coverage-gaps.md`](docs/test-coverage-gaps.md).
+
+---
+
 ## How the application is deployed
 
 **Kubernetes, on Google Kubernetes Engine, at http://34.23.98.253.** All three services run in
@@ -558,9 +631,9 @@ Every component has its own `README.md`, and every component that runs Python ha
 
 | component | Dockerfile | tests |
 |---|---|---|
-| `api-service` | ✅ | ✅ 93 pass, 93% |
-| `interview-service` | ✅ | ✅ 850 pass, 4 skip, 92% |
-| `data-processor` | ✅ | ✅ 14 pass, 1 xfail, 60% |
+| `api-service` | ✅ | ✅ 130 pass, 93% |
+| `interview-service` | ✅ | ✅ 887 pass, 4 skip, 91% |
+| `data-processor` | ✅ | ✅ 25 pass, 1 xfail, 98% |
 | `frontend-app` | ✅ | ✅ Playwright, via the interview component's browser suite |
 | `data-collector` | ✅ | — (an empty `tests/` placeholder) |
 | `model-training` | ✅ | — |
