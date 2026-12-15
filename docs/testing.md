@@ -39,7 +39,7 @@ ran twice on every push.
 3. **Build** — `uv sync --locked` and byte-compile for every Python component.
 4. **Test** — pytest with coverage for each component that has tests, and `node --test` for the
    front end. The run summary shows the
-   pass/fail line and coverage per component; the job **fails if coverage is under 50%**.
+   pass/fail line and coverage per component; the job **fails if coverage is under 70%**.
    Coverage XML and JUnit XML are uploaded as artifacts.
 
 A component with no tests yet (`data-collector`) reports "no tests yet" and does not fail; its
@@ -132,7 +132,7 @@ done
 
 `data-collector` prints "no tests ran" rather than failing: pytest exits 5 when it collects
 nothing, and CI treats that as "none yet" instead of a failure. Everything else must pass, and
-each Python component must hold 50% coverage on its own.
+each Python component must hold 70% coverage on its own (MS5). What is left uncovered, and why, is in [`test-coverage-gaps.md`](test-coverage-gaps.md).
 
 Run the images step on a laptop and you will rebuild layers Docker has already cached; it is the
 slow one, and the only one that needs Docker running.
@@ -163,17 +163,17 @@ browser tests can run in CI. They are not a second way to run the product: that 
 
 ## Current numbers
 
-Measured locally on 1 December 2026, the same way CI measures them. Combined coverage across
-the three tested Python components is **91.2%** (7,645 of 8,380 statements), against Milestone
-4's requirement of 50%.
+Measured locally on 14 December 2026, the same way CI measures them. Combined coverage across
+the three tested Python components is **91.6%** (7,904 of 8,633 statements), against Milestone
+4's requirement of 50%. Each component is now held to Milestone 5's 70% on its own.
 
 | component | tests | coverage |
 |---|---|---|
-| `api-service` | 93 pass | 93% |
-| `interview-service` | 850 pass, 4 skip | 92% |
-| `data-processor` | 14 pass, 1 xfail | 60% |
-| `frontend-app` | 11 pass (`node --test`) | not counted toward the threshold |
-| `ml-workflow` | 12 pass | 73% |
+| `api-service` | 130 pass | 93% |
+| `interview-service` | 887 pass, 4 skip | 91% |
+| `data-processor` | 25 pass, 1 xfail | 98% |
+| `frontend-app` | 13 pass (`node --test`) | not counted toward the threshold |
+| `ml-workflow` | 12 pass | 74% |
 | `data-collector` | none yet | — |
 | `model-training` | none yet | — |
 

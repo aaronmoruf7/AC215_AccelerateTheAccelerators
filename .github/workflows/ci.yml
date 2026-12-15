@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Run pytest with coverage (fails under 50%)
+      - name: Run pytest with coverage (fails under 70%)
         working-directory: src/${{ matrix.component }}
         run: |
           set +e
@@ -112,10 +112,10 @@ jobs:
             echo "### ${{ matrix.component }}"
             echo ""
             echo "- Result: $(tail -1 pytest.out)"
-            echo "- Coverage: **${total}** (gate: 50%)"
+            echo "- Coverage: **${total}** (gate: 70%)"
           } >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ] || exit "$code"
-          uv run --with coverage coverage report --rcfile=../../.coveragerc --fail-under=50 > /dev/null
+          uv run --with coverage coverage report --rcfile=../../.coveragerc --fail-under=70 > /dev/null
       - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
