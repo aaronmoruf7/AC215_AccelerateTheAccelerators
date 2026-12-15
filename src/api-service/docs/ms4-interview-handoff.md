@@ -13,11 +13,11 @@ One address, used for backend HTTP requests only:
 INTERVIEW_SERVICE_URL=http://app:8000
 ```
 
-The browser never receives this address, and there is no second origin for it to
-visit. `frontend-app` serves the pages and proxies `/api/` to this service and
-`/interview-api/` to the interview service, so a single origin answers
-everything and neither backend needs CORS. See `docs/application-design.md`
-section 4.
+The browser uses the same origin for pages and API calls. The
+[frontend proxy](../../frontend-app/nginx.conf) checks the reviewer session for
+`GET /api/interviews/{id}/reviewer` and forwards it to this service as
+`GET /interviews/{id}/reviewer`. Only the application API calls the upstream
+interview service.
 
 ## IDs and lifecycle contract
 
@@ -33,9 +33,8 @@ section 4.
 | `GET /interviews/{id}/reviewer` | Application-owned interview ID | Read versioned compact reviewer view before, during or after the interview. Provisional until finished. |
 | `GET /interviews/{id}/report` | Application-owned interview ID | Read the complete finished report and pre/post evaluations. |
 
-An application API `id` is not an upstream `session_id`. The front end uses the
-former for every request it makes; the latter is the interview service's own
-identifier and stays on the server side.
+The browser uses the interview link's `id` in the URL. The gateway uses
+`session_id` to fetch the matching upstream session and returns both identifiers.
 
 ```json
 {
@@ -85,15 +84,14 @@ an older backend fails visibly rather than fabricating a review.
 `tests/test_interview_context.py` checks the context allowlist.
 `tests/test_interviews.py` checks route shape and saved-reservation compatibility.
 `tests/test_interview_end_to_end.py` runs both real FastAPI applications through
-an in-process HTTP transport, including reserved and finished reviewer reads,
-exact answers, response loss and no inference during GET. It uses a synthetic
-test ranker and scripted interview provider; it does not test ranking quality.
+an in-process HTTP transport, including reserved, active and finished reviewer
+reads. It checks that a milestone finding links back to the founder's exact
+answer, and that an assessed answer can have an eligible quote while its
+underlying question remains unresolved. It also checks response loss and
+no inference during GET. These tests use a synthetic ranker and scripted
+interview provider.
 
 The independent browser/container tests and measured coverage are in the
 [MS4 verification record](../../interview-service/docs/ms4-verification.md).
 The API's dev dependency installs the sibling interview package for these tests;
 production `uv sync --frozen --no-dev` still uses the HTTP boundary only.
-
-The reviewer projection is read through `GET /interviews/{id}/reviewer`, like
-every other interview call, so the front end has one backend to talk to and the
-ranking model's behaviour is untouched.

@@ -2,6 +2,7 @@ name: CI/CD
 
 on:
   push:
+  # Keep this unfiltered. Even a frontend-only PR must exercise the API bridge.
   pull_request:
   # So a deploy can be re-run without an empty commit, e.g. after fixing
   # something in the cluster by hand.
@@ -27,7 +28,7 @@ jobs:
       # straight from npx against the flat config checked in beside the code.
       - name: ESLint on the front end
         working-directory: src/frontend-app
-        run: npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js
+        run: npx --yes eslint@9.17.0 --no-config-lookup -c eslint.config.mjs app.js config.js reviewer.js
 
   images:
     name: Image ${{ matrix.component }}
@@ -116,6 +117,35 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           [ "$code" -eq 0 ] || exit "$code"
           uv run --with coverage coverage report --rcfile=../../.coveragerc --fail-under=70 > /dev/null
+      # The coverage run already includes these tests. A missing sibling package
+      # can turn the entire bridge suite into a skip and still leave pytest green.
+      - name: Verify required API integration tests ran
+        if: matrix.component == 'api-service' || matrix.component == 'interview-service'
+        working-directory: src/${{ matrix.component }}
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          component = Path.cwd().name
+          required = {
+              "api-service": ["test_interview_end_to_end"],
+              "interview-service": [
+                  "test_integration",
+                  "test_consequential_integration",
+                  "test_review_batching_integration",
+              ],
+          }[component]
+          cases = ElementTree.parse("junit.xml").findall(".//testcase")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"### API integration tests · {component}", file=summary)
+              for module in required:
+                  tests = [case for case in cases if module in case.get("classname", "").split(".")]
+                  if not tests or any(child.tag in {"skipped", "failure", "error"}
+                                      for case in tests for child in case):
+                      raise SystemExit(f"Missing, skipped or failed integration tests in {module}.py")
+                  print(f"- `{module}.py` — {len(tests)} passed", file=summary)
       - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4

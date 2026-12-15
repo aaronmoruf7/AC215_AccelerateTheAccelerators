@@ -15,9 +15,9 @@ Application endpoints, each one a step in [`docs/user-flows.md`](../../docs/user
 The interview gateway adds an explicit application-to-interview handoff; see the
 contract below. It does not change scoring or queue order.
 
-MS4 adds [allowlisted context, browser handoff links and a compact reviewer GET](docs/ms4-interview-handoff.md).
-The standalone interview UI remains independently runnable; see the
-[the interview component guide](../../docs/ms4-interviewer.md).
+The [interview handoff](docs/ms4-interview-handoff.md) covers application context
+and the compact reviewer summary. The [interview component](../../docs/ms4-interviewer.md)
+can also run independently.
 
 Interactive documentation is generated from the Pydantic models and served at `/docs`;
 the OpenAPI definition is at `/openapi.json`.
@@ -130,6 +130,7 @@ application rows and ranking behavior are unchanged.
 | `POST /interviews/{id}/answers` | `expected_revision`, `client_message_id`, `answer`, optional `skip` | Save and process one founder answer. |
 | `POST /interviews/{id}/retry` | `expected_revision` | Explicitly continue a saved failed/interrupted step. |
 | `POST /interviews/{id}/finish` | `expected_revision` | Finish with the recorded evidence and remaining gaps. |
+| `GET /interviews/{id}/reviewer` | None | Read findings, evidence eligibility, open questions and counts of questions asked, answers received and answers assessed. Provisional until finish. No inference. |
 | `GET /interviews/{id}/report` | None | Read the completed report and pre/post evaluations; unfinished interviews return 409. No inference. |
 
 `POST /interviews` defaults to `generic_accelerator_demo`, the team-authored
@@ -198,20 +199,19 @@ transport exceptions are not copied into public error messages. There is no
 alternative-provider fallback. Reservation failures are represented in the saved
 link envelope described above rather than discarding the newly created local ID.
 
-Only the **six exact written answers**, each preceded by its field name and question
-label, are encoded into the upstream application. Their whitespace, quotes and
-Unicode are preserved. No score, ranking, structured model features or rewritten
-proposal is forwarded. Combined labeled text above the upstream 30,000-character
-limit is rejected without truncation; the original application remains saved.
-The create request rejects extra fields, including an application-text override.
-The immutable reservation payload is stored with the link for recovery.
+The application body preserves all **six written answers** exactly, with their
+field names and question labels. The API rejects an override or more than 30,000
+characters of labeled text and keeps the original application. New reservations
+also pass the reported sector, venture name, additional founder count and prior-year
+employee counts separately. The form collects progress in the founder's words,
+so `stage` stays blank. [The context adapter](interview_context.py) omits the
+ranking score, revenue and education. Retries reuse the saved reservation payload.
 
-The application has **no in-app authentication or per-applicant authorization**.
-UUIDs are identifiers, not access tokens. Local mode is for trusted local/container
-networking. The private MS3 deployment uses Cloud Run IAM as described below; an
-authorized caller can access all applications in that deployment. It is a staff
-integration preview, not a public founder portal. This change adds no invitation
-emails, reviewer decisions, admission recommendations or founder account system.
+The team browser uses `GET /api/interviews/{id}/reviewer` with the application-owned
+interview ID. The [frontend proxy](../frontend-app/nginx.conf) requires a reviewer
+session for this read and strips `/api` before forwarding. Keep the backend private.
+The direct API does not enforce that browser check or per-applicant authorization.
+The MS3 Cloud Run preview below uses separate service-level IAM.
 
 ## Private Cloud Run preview and service identity
 
@@ -501,13 +501,10 @@ audience separation, no credentials in local mode/health, bounded credential
 transport, safe token failures, and no redirect/retry leakage. No test obtains a
 real token or makes a Google API request.
 
-For the three optional tests using both actual API implementations, install the
-sibling component with `uv pip install -e ../interview-service`, then run
-`uv run --no-sync pytest tests/ -q`. See the
-[integration runbook](../interview-service/docs/ms3-interview-integration.md)
-for the complete demo and deployment boundary. These tests skip explicitly when
-the sibling package is absent; the application runtime still talks to it over
-HTTP and does not require an `interviewer` import.
+The dev group installs the sibling interview package. Run
+`uv run --group dev pytest tests/test_interview_end_to_end.py -q` to exercise
+both FastAPI applications, including the provisional and finished reviewer views.
+The production runtime still uses HTTP and does not import `interviewer`.
 
 ## Known issues
 
